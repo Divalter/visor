@@ -21,6 +21,7 @@ import (
 	"davlivre/internal/aparelho"
 	"davlivre/internal/digest"
 	"davlivre/internal/h26x"
+	"davlivre/internal/onvif"
 	"davlivre/internal/rtsp"
 )
 
@@ -47,7 +48,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 			return 2
 		}
 	}
-	tentativas := 2
+	tentativas := 3
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
 
 	r := &relatorio{out: out, senha: senha}
@@ -84,7 +85,30 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	r.rtsp(ctx, "RTSP /cam/realmonitor", rtsp.Opcoes{Host: host, Porta: *portaRTSP, Usuario: *usuario, Senha: senha,
 		Caminho: fmt.Sprintf("/cam/realmonitor?channel=%d&subtype=0", *canal)})
 
-	// 3. Formato antigo, com usuário e senha no endereço (sem Digest).
+	// 3. ONVIF (outro tipo de login: WS-Security). Se o login passar, pede
+	// o endereço RTSP que o próprio aparelho indica.
+	ov := onvif.Novo(host, *portaHTTP, *usuario, senha)
+	c3, cancel3 := context.WithTimeout(ctx, 30*time.Second)
+	if d, err := ov.Informacoes(c3); err != nil {
+		r.linha("ONVIF GetDeviceInformation: erro: %v", err)
+	} else {
+		r.linha("ONVIF GetDeviceInformation: OK — %s %s, firmware %s", d.Fabricante, d.Modelo, d.Firmware)
+		if ps, err := ov.Perfis(c3); err != nil {
+			r.linha("ONVIF GetProfiles: erro: %v", err)
+		} else {
+			r.linha("ONVIF GetProfiles: %d perfis", len(ps))
+			if len(ps) > 0 {
+				if u, err := ov.EnderecoRTSP(c3, ps[0].Token); err != nil {
+					r.linha("ONVIF GetStreamUri: erro: %v", err)
+				} else {
+					r.linha("ONVIF GetStreamUri (%s): %s", ps[0].Nome, semCredenciais(u))
+				}
+			}
+		}
+	}
+	cancel3()
+
+	// 4. Formato antigo, com usuário e senha no endereço (sem Digest).
 	if *legado {
 		// Sem Usuario em Opcoes: se o aparelho pedir Digest, o teste para sem
 		// assinar (não conta como login errado).
@@ -124,6 +148,18 @@ func (r *relatorio) rtsp(ctx context.Context, nome string, op rtsp.Opcoes) {
 		codec = "H.265"
 	}
 	r.linha("%s: OK, vídeo %s", nome, codec)
+}
+
+// semCredenciais tira usuário e senha de um endereço rtsp://u:s@h/...
+func semCredenciais(u string) string {
+	p, err := url.Parse(u)
+	if err != nil {
+		return "(endereço ilegível)"
+	}
+	if p.User != nil {
+		p.User = url.User("***")
+	}
+	return p.String()
 }
 
 func resumir(t string) string {

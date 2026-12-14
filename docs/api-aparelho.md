@@ -65,6 +65,20 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 
 A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
 
+## ONVIF (padrão aberto)
+
+- **Fonte:** especificações públicas ONVIF Core e Media
+  (`/onvif/device_service`, `/onvif/media_service`), e o OASIS WSS
+  UsernameToken Profile 1.0 para o login:
+  `Digest = Base64(SHA1(nonce + created + senha))`.
+- **Em uso (só no `davlivre diagnosticar`, por enquanto):**
+  `GetSystemDateAndTime` (sem login), `GetDeviceInformation`,
+  `GetProfiles`, `GetStreamUri`.
+- **Por quê:** em firmware antigo, a senha do ONVIF pode ser separada da do
+  sistema ([A], "Cybersecurity Recommendations": *"On older IP Camera
+  firmware, the ONVIF password does not change when you change the
+  system's password"*).
+
 ## Ensaios no gravador de teste
 
 Anotar modelo, firmware, data e o que foi confirmado. Há dois gravadores de
@@ -96,10 +110,11 @@ teste: um antigo e um novo.
   recebe `Invalid Authority`. Conclusão: o aparelho recusa os serviços com
   Digest para qualquer conta; não é o davlivre. Falta achar a configuração
   no aparelho (CGI, RTSP, modo de autenticação).
-- **2026-12-14, gravador novo `iNVD 7032` (10.147.50.2):** API HTTP
+- **2026-12-14, DVR novo `iNVD 7032` (10.147.50.2):** API HTTP
   (`getDeviceType` → `type=iNVD 7032`) e RTSP `/cam/realmonitor` OK com
   Digest (realm `Login to <hash>`), vídeo **H.265** no stream principal.
   O endereço legado `user=…&password=…&stream=0.sdp` não existe: pede
   Digest. Primeiro aparelho real em que o davlivre entra.
+- **Tiradentes, sem login:** responde ONVIF (`GetSystemDateAndTime` OK).
 - **10.28.50.150 (realm `Login to VC9G…`):** todos os usuários recusados
   já na API (401). Senhas a conferir ou usuário bloqueado por tentativas.
