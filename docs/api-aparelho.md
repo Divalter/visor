@@ -189,3 +189,8 @@ teste: um antigo e um novo.
   aceita autenticação **Digest** comum no HTTP. Ainda não cadastrado pelo
   ONVIF; o `diagnosticar` não foi rodado nele (usa caminhos da API
   Intelbras com login, e o aparelho bloqueia depois de poucas falhas).
+  Depois de ligar o ONVIF na interface web (o gravador reinicia, ~50 s
+  até a porta 80 voltar), `GetSystemDateAndTime` sem login em
+  `/onvif/device_service` responde 200: NTP, fuso `BRT3`, hora local =
+  UTC − 3; relógio do aparelho ~2 min atrás deste computador, mesmo com
+  NTP (o token do login usa a hora dele, ADR 0011).
