@@ -16,3 +16,4 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0009](0009-varredura-de-redes.md) | Varrer as redes digitadas (inclusive roteadas): portas, ONVIF unicast e realm HTTP, sem login; até 65.536 endereços |
 | [0010](0010-nome-visor.md) | O projeto passa a se chamar Visor; pastas antigas migram sozinhas, marca do cofre mantida |
 | [0011](0011-outras-marcas-pelo-onvif.md) | Outras marcas pelo ONVIF (ao vivo, foto, PTZ, relógio, busca e reprodução de gravações); Intelbras continua pela API HTTP |
+| [0012](0012-executavel-windows.md) | Executável para Windows (mesmo código, sem instalador nem assinatura) e ícone próprio gerado sem ferramenta de fora |

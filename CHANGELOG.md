@@ -1,8 +1,14 @@
 # Mudanças
 
-## 0.2.0 (em andamento)
+## 0.2.0 (2026-12-14)
 
 Cliente Linux para gravadores Intelbras (ADR 0007).
+
+- **Windows** (ADR 0012): `visor-windows-amd64.exe`, o mesmo programa.
+  Dois cliques (ou um `.dav` arrastado sobre ele) abrem a tela; cofre em
+  `%LOCALAPPDATA%\visor\cofre`. Sem instalador e sem assinatura.
+- **Ícone** próprio (câmera branca sobre vermelho): favicon da tela e
+  ícone do `.exe`, gerado por `scripts/icone` sem ferramenta de fora.
 
 - **Outras marcas pelo ONVIF** (ADR 0011): no cadastro, "Outras marcas
   (ONVIF)". O Visor lê câmeras e endereços de vídeo pelo ONVIF (login
@@ -36,8 +42,9 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   quando os títulos das câmeras são negados.
 - **Configurar o gravador** (ADR 0008), um por vez:
   - **Hora:** relógio do gravador × deste computador, "Acertar agora",
-    NTP (servidor, porta, intervalo, fuso), horário de verão, botão do
-    recomendado (NTP ligado, fuso 22, sem verão);
+    NTP (servidor, porta, intervalo, fuso), horário de verão, caixa da
+    configuração recomendada (NTP ligado, fuso 22, sem verão) com "Aplicar
+    o recomendado";
   - **Rede:** nome, domínio e, por interface, DHCP, IP, máscara, gateway,
     DNS e MTU; IP novo conferido antes de ir para o cadastro;
   - **Câmeras:** nome e codificação dos streams principal e extra (codec,

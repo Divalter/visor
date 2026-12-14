@@ -116,13 +116,24 @@ outras marcas, o ONVIF; nada de SDK nem de nuvem.
 navegador e da placa de vídeo. Se não tocar, a câmera avisa: mude a câmera
 para H.264 em **Configurar → Câmeras** (o stream extra costuma já ser H.264).
 
+## Windows
+
+O mesmo programa também sai para Windows (`visor-windows-amd64.exe`,
+[ADR 0012](docs/decisoes/0012-executavel-windows.md)). Não tem instalador:
+dê dois cliques no `.exe` (ou arraste um `.dav` sobre ele) e a tela abre no
+navegador; a janela preta precisa ficar aberta enquanto usa. O cofre fica
+em `%LOCALAPPDATA%\visor\cofre` e os trechos gravados em
+`%USERPROFILE%\Videos\visor`. O executável não é assinado: na primeira
+vez o Windows avisa ("O Windows protegeu o computador" → **Mais
+informações** → **Executar assim mesmo**). O foco continua no Linux.
+
 ## Compilar
 
 Precisa de Go 1.27+ e, para a tela, Node 24 com as dependências no cache do
 npm.
 
 ```sh
-scripts/build.sh            # gera bin/visor-linux-amd64 e -arm64 + SHA256SUMS
+scripts/build.sh            # gera bin/visor-linux-amd64, -arm64, visor-windows-amd64.exe + SHA256SUMS
 go test ./...               # testes do Go (arquivos .dav fictícios)
 cd web && npm test          # testes da tela
 ```
@@ -136,9 +147,11 @@ versionada em `internal/tela/dist`.
   desmontagem. O formato está descrito em
   [docs/formato-dav.md](docs/formato-dav.md) e a API do gravador em
   [docs/api-aparelho.md](docs/api-aparelho.md), a partir de fonte pública.
-- **Próxima versão (0.2.0):** acesso aos gravadores Intelbras no Linux:
-  ao vivo, busca e download de gravações e PTZ
-  ([ADR 0007](docs/decisoes/0007-cliente-linux-para-gravadores.md)).
+- **Versão 0.2.0:** acesso aos gravadores Intelbras no Linux: ao vivo,
+  busca e download de gravações, PTZ e configuração
+  ([ADR 0007](docs/decisoes/0007-cliente-linux-para-gravadores.md)); outras
+  marcas pelo ONVIF ([ADR 0011](docs/decisoes/0011-outras-marcas-pelo-onvif.md));
+  executável para Windows ([ADR 0012](docs/decisoes/0012-executavel-windows.md)).
   Compatível com os aparelhos; não é do fabricante nem aprovado por ele.
 - **Decisões:** em [docs/decisoes/](docs/decisoes/README.md).
 
