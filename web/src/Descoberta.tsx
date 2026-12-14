@@ -129,7 +129,7 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
               <IconeMais /> Cadastrar por IP
             </button>
             <button type="button" className="secundario com-icone" onClick={() => setImportando(true)}>
-              <IconeImportar /> Importar lista
+              <IconeImportar /> Importar / exportar
             </button>
             <button type="button" className="com-icone" aria-expanded={varrendo} onClick={() => setVarrendo(!varrendo)}>
               <IconeRadar /> Buscar na rede
@@ -285,7 +285,7 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
         </Modal>
       )}
       {importando && (
-        <Modal titulo="Importar lista de gravadores" fechar={() => setImportando(false)}>
+        <Modal titulo="Importar e exportar gravadores" fechar={() => setImportando(false)}>
           <PainelImportar fechar={() => setImportando(false)} />
         </Modal>
       )}
