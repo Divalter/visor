@@ -228,3 +228,16 @@ teste: um antigo e um novo.
     `rtsp://…:554/Streaming/Unicast/channels/102`. Por isso, sem
     resolução, o Visor abre os dois streams da primeira câmera para saber
     qual é o principal (ADR 0011).
+  Gravações pelo ONVIF (mesmo dia, 14:25):
+  - `GetRecordings` (serviço de gravações): **29 gravações em 0,4 s**;
+    `FindRecordings` (busca): só 21, em **23,7 s** (passou dos 15 s do
+    limite antigo). Por isso o Visor lista primeiro pelo `GetRecordings`;
+  - tokens `RecordingToken001`…, com buracos iguais aos das fontes (sem o
+    004); fonte da gravação `SourceId_1`, `SourceId_5`… — **não** igual ao
+    `VideoSourceToken001` do perfil: a câmera acha a gravação pelo número
+    no fim (ADR 0011);
+  - trilhas `VIDEO001` (Video) e `AUDIO001` (Audio) em todas;
+  - `FindEvents` com o filtro `RecordingHistory/Track/State`: 30 trechos
+    nas últimas 2 h em 1,8 s (gravação por evento: trechos de 1 a 10 min);
+    alguns colados no mesmo segundo, que o Visor junta;
+  - `GetReplayUri`: `rtsp://…:554/ONVIF/Streaming/tracks/101`.

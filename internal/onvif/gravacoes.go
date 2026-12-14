@@ -343,14 +343,26 @@ func juntar(evs []evento, video map[string]bool, de, ate time.Time) []Faixa {
 			ini = maxT(e.t, de)
 		case antes && !depois:
 			if f := minT(e.t, ate); f.After(ini) {
-				fs = append(fs, Faixa{ini, f})
+				fs = somar(fs, Faixa{ini, f})
 			}
 		}
 	}
 	if len(ativo) > 0 && ate.After(ini) {
-		fs = append(fs, Faixa{ini, ate})
+		fs = somar(fs, Faixa{ini, ate})
 	}
 	return fs
+}
+
+// colado: trechos separados por até isso viram um só (o gravador fecha e
+// abre a trilha no mesmo segundo).
+const colado = 2 * time.Second
+
+func somar(fs []Faixa, f Faixa) []Faixa {
+	if n := len(fs); n > 0 && !f.De.After(fs[n-1].Ate.Add(colado)) {
+		fs[n-1].Ate = maxT(fs[n-1].Ate, f.Ate)
+		return fs
+	}
+	return append(fs, f)
 }
 
 // EnderecoReproducao pede GetReplayUri (RTSP) para a gravação.

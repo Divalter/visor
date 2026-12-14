@@ -324,3 +324,17 @@ func TestGravacoesPorLista(t *testing.T) {
 		t.Fatalf("sem o serviço de gravações: %+v %v %d", gs, err, buscas)
 	}
 }
+
+// Trechos colados (fim e começo no mesmo segundo, como no gravador de
+// teste) viram um só; os separados ficam.
+func TestJuntarColados(t *testing.T) {
+	h := func(s string) time.Time { return horaONVIF("2026-12-14T" + s + "Z") }
+	evs := []evento{
+		{h("17:00:08"), "V", true}, {h("17:02:23"), "V", false}, {h("17:02:23"), "V", true}, {h("17:03:16"), "V", false},
+		{h("17:03:56"), "V", true}, {h("17:10:07"), "V", false},
+	}
+	fs := juntar(evs, map[string]bool{"V": true}, h("17:00:00"), h("18:00:00"))
+	if len(fs) != 2 || !fs[0].De.Equal(h("17:00:08")) || !fs[0].Ate.Equal(h("17:03:16")) || !fs[1].De.Equal(h("17:03:56")) {
+		t.Fatalf("%v", fs)
+	}
+}
