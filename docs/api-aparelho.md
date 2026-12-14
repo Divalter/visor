@@ -115,11 +115,19 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
 | Endereço RTSP de cada perfil | `GetStreamUri` (RTP-Unicast, RTSP) | mídia |
 | Foto (JPEG por HTTP, com Digest se pedir) | `GetSnapshotUri` | mídia |
 | PTZ: mover e parar (velocidade de −1 a 1) | `ContinuousMove`, `Stop` | PTZ |
+| Gravações: token, fonte de vídeo (`SourceId`), trilhas e período | `FindRecordings`, `GetRecordingSearchResults`, `EndSearch` | busca |
+| Trechos com vídeo: eventos `tns1:RecordingHistory/Track/State` (`IsDataPresent`) | `FindEvents`, `GetEventSearchResults` | busca |
+| Endereço RTSP da reprodução | `GetReplayUri` (RTP-Unicast, RTSP) | reprodução |
 
 - **Login:** se o aparelho responder 401 com desafio Digest no HTTP, o
   pedido é repetido uma vez com o Digest do HTTP (RFC 7616), que o ONVIF
   Core também prevê; Basic nunca.
 - **Sem `GetCapabilities`:** tenta a mídia no serviço do dispositivo.
+- **Fontes da busca e da reprodução:** especificações públicas ONVIF
+  Search Service, Replay Control Service e Streaming (reprodução por RTSP:
+  `Require: onvif-replay` em DESCRIBE, SETUP e PLAY; `Range:
+  clock=AAAAMMDDTHHMMSSZ-…Z` no PLAY; horas em UTC). Se o filtro de tópico
+  do `FindEvents` for recusado, o Visor busca sem ele e filtra.
 - **Media2:** `GetStreamUri` leva só `Protocol` (`RTSP`) e `ProfileToken`, e
   a resposta traz `Uri` direto (sem `MediaUri`); o mesmo no
   `GetSnapshotUri`.

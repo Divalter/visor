@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,7 +25,7 @@ import (
 )
 
 // ErrSoAPI: o recurso só existe nos gravadores cadastrados pela API HTTP.
-var ErrSoAPI = errors.New("pelo ONVIF isso ainda não está pronto: busca e download de gravações e configuração só nos gravadores cadastrados pela API HTTP")
+var ErrSoAPI = errors.New("pelo ONVIF isso ainda não está pronto: download de gravações e configuração só nos gravadores cadastrados pela API HTTP")
 
 // relogiosONVIF guarda, por gravador, quanto o relógio dele difere do
 // deste computador: o login do ONVIF leva a hora, e o aparelho recusa
@@ -46,6 +47,7 @@ func (r *relogiosONVIF) cliente(ctx context.Context, g cofre.Gravador) *onvif.Cl
 	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha)
 	if g.ONVIF != nil {
 		c.Media, c.PTZ, c.Media2, c.UsarMedia2 = g.ONVIF.Media, g.ONVIF.PTZ, g.ONVIF.Media2, g.ONVIF.UsarMedia2
+		c.Busca, c.Reproducao = g.ONVIF.Busca, g.ONVIF.Reproducao
 	}
 	r.mu.Lock()
 	v, ok := r.m[g.ID]
@@ -98,7 +100,8 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 	if err != nil {
 		return nil, err
 	}
-	g.ONVIF = &cofre.ServicosONVIF{Media: c.Media, PTZ: c.PTZ, Media2: c.Media2, UsarMedia2: c.UsarMedia2}
+	g.ONVIF = &cofre.ServicosONVIF{Media: c.Media, PTZ: c.PTZ, Media2: c.Media2, UsarMedia2: c.UsarMedia2,
+		Busca: c.Busca, Reproducao: c.Reproducao}
 	cams := onvif.Cameras(perfis)
 	if len(cams) == 0 {
 		// O detalhe ajuda a separar "perguntou no lugar errado" de "o
@@ -119,7 +122,7 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 	}
 	for i, cam := range cams {
 		k := cofre.Canal{Numero: i + 1, Nome: fmt.Sprintf("Câmera %d", i+1), Perfil: cam.Principal.Token,
-			PerfilExtra: cam.Extra.Token, PTZ: cam.Principal.PTZ != nil && c.PTZ != ""}
+			PerfilExtra: cam.Extra.Token, PTZ: cam.Principal.PTZ != nil && c.PTZ != "", Fonte: cam.Fonte}
 		u, err := c.EnderecoRTSP(ctx, cam.Principal.Token)
 		if err == nil {
 			k.RTSP, err = onvif.CaminhoRTSP(u)
@@ -137,7 +140,11 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 		}
 		info.Canais = append(info.Canais, k)
 	}
-	info.Avisos = append(info.Avisos, "Pelo ONVIF funcionam o ao vivo, a foto e o PTZ. A busca e o download de gravações e a configuração ainda não.")
+	if c.Busca != "" && c.Reproducao != "" {
+		info.Avisos = append(info.Avisos, "Pelo ONVIF funcionam o ao vivo, a foto, o PTZ e a busca e reprodução de gravações. O download do arquivo e a configuração, não.")
+	} else {
+		info.Avisos = append(info.Avisos, "Pelo ONVIF funcionam o ao vivo, a foto e o PTZ. Esse gravador não oferece a busca de gravações pelo ONVIF.")
+	}
 	s.grav.relogios.guardar(g.ID, c.Deslocamento)
 	return info, nil
 }
@@ -299,4 +306,139 @@ func (s *servidor) pegarGravadorAPI(w http.ResponseWriter, r *http.Request) (cof
 		return cofre.Gravador{}, false
 	}
 	return g, ok
+}
+
+// fusoONVIF é a hora local do gravador menos a UTC (de 15 em 15 minutos).
+func fusoONVIF(ctx context.Context, c *onvif.Cliente) (time.Duration, error) {
+	utc, local, err := c.Hora(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("o gravador não informou a hora pelo ONVIF: %w", err)
+	}
+	return local.Sub(utc).Round(15 * time.Minute), nil
+}
+
+// clienteGravacoes é o cliente com os serviços de gravações. Cadastros
+// anteriores à busca pelo ONVIF não têm os caminhos: pede de novo.
+func (s *servidor) clienteGravacoes(ctx context.Context, g cofre.Gravador) (*onvif.Cliente, error) {
+	c := s.grav.relogios.cliente(ctx, g)
+	if c.Busca == "" || c.Reproducao == "" {
+		if err := c.Servicos(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if c.Busca == "" || c.Reproducao == "" {
+		return nil, onvif.ErrSemGravacoes
+	}
+	return c, nil
+}
+
+// numeroFinal é o número no fim de um token ("VideoSourceToken005" → 5).
+func numeroFinal(s string) int {
+	i := len(s)
+	for i > 0 && s[i-1] >= '0' && s[i-1] <= '9' {
+		i--
+	}
+	n, err := strconv.Atoi(s[i:])
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// gravacaoDe acha a gravação da câmera: pela fonte de vídeo, pelo número
+// no fim da fonte, ou pela posição se houver uma gravação por câmera.
+func gravacaoDe(gs []onvif.Gravacao, g cofre.Gravador, k cofre.Canal) (onvif.Gravacao, bool) {
+	if k.Fonte != "" {
+		for _, x := range gs {
+			if x.Fonte == k.Fonte {
+				return x, true
+			}
+		}
+		if n := numeroFinal(k.Fonte); n > 0 {
+			var achadas []onvif.Gravacao
+			for _, x := range gs {
+				if numeroFinal(x.Fonte) == n {
+					achadas = append(achadas, x)
+				}
+			}
+			if len(achadas) == 1 {
+				return achadas[0], true
+			}
+		}
+	}
+	if len(gs) == len(g.Canais) {
+		ord := slices.Clone(gs)
+		slices.SortFunc(ord, func(a, b onvif.Gravacao) int { return strings.Compare(a.Token, b.Token) })
+		for i, x := range g.Canais {
+			if x.Numero == k.Numero {
+				return ord[i], true
+			}
+		}
+	}
+	return onvif.Gravacao{}, false
+}
+
+var errSemGravacaoCamera = errors.New("o gravador não tem uma gravação ligada a essa câmera pelo ONVIF")
+
+// gravacaoCamera acha a gravação da câmera e o fuso do gravador.
+func (s *servidor) gravacaoCamera(ctx context.Context, g cofre.Gravador, canal int) (*onvif.Cliente, onvif.Gravacao, time.Duration, error) {
+	c, err := s.clienteGravacoes(ctx, g)
+	if err != nil {
+		return nil, onvif.Gravacao{}, 0, err
+	}
+	fuso, err := fusoONVIF(ctx, c)
+	if err != nil {
+		return nil, onvif.Gravacao{}, 0, err
+	}
+	gs, err := c.Gravacoes(ctx)
+	if err != nil {
+		return nil, onvif.Gravacao{}, 0, err
+	}
+	k, _ := canalDe(g, canal)
+	x, ok := gravacaoDe(gs, g, k)
+	if !ok {
+		s.log.Printf("ONVIF %s câmera %d (fonte %q): %d gravações, nenhuma dela", g.Endereco, canal, k.Fonte, len(gs))
+		return nil, onvif.Gravacao{}, 0, errSemGravacaoCamera
+	}
+	return c, x, fuso, nil
+}
+
+// buscarONVIF lista os trechos gravados da câmera, na hora do gravador.
+func (s *servidor) buscarONVIF(ctx context.Context, g cofre.Gravador, canal int, de, ate time.Time) ([]aparelho.Trecho, error) {
+	c, x, fuso, err := s.gravacaoCamera(ctx, g, canal)
+	if err != nil {
+		return nil, err
+	}
+	fs, aprox, err := c.Trechos(ctx, x, de.Add(-fuso), ate.Add(-fuso))
+	if err != nil {
+		return nil, err
+	}
+	tipo := ""
+	if aprox {
+		tipo = "aproximado"
+	}
+	ts := make([]aparelho.Trecho, 0, len(fs))
+	for _, f := range fs {
+		ts = append(ts, aparelho.Trecho{Canal: canal, Inicio: f.De.Add(fuso), Fim: f.Ate.Add(fuso), Tipo: tipo})
+	}
+	return ts, nil
+}
+
+// reproducaoONVIF dá ao gerente do ao vivo o endereço da gravação.
+func (s *servidor) reproducaoONVIF(ctx context.Context, g cofre.Gravador, canal int, de, ate time.Time) (string, time.Time, time.Time, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	c, x, fuso, err := s.gravacaoCamera(ctx, g, canal)
+	if err != nil {
+		return "", time.Time{}, time.Time{}, err
+	}
+	u, err := c.EnderecoReproducao(ctx, x.Token)
+	if err != nil {
+		return "", time.Time{}, time.Time{}, err
+	}
+	caminho, err := onvif.CaminhoRTSP(u)
+	if err != nil {
+		return "", time.Time{}, time.Time{}, err
+	}
+	return caminho, de.Add(-fuso), ate.Add(-fuso), nil
 }

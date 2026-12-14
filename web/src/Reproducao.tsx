@@ -70,10 +70,6 @@ export default function Reproducao({ estado }: { estado: EstadoTela }) {
       const rs: Resultado[] = []
       // Uma busca por vez: os gravadores não gostam de muitas ao mesmo tempo.
       for (const e of escolhas) {
-        if (api.ehONVIF(g(e.gravador))) {
-          rs.push({ escolha: e, trechos: [], erro: 'Gravador cadastrado pelo ONVIF: buscar e assistir gravações por ele ainda não está pronto.' })
-          continue
-        }
         if (g(e.gravador)?.semCgi) {
           rs.push({ escolha: e, trechos: null })
           continue
@@ -321,17 +317,17 @@ function ListaTrechos({
         </thead>
         <tbody>
           {linhas.map(({ e, t }) => (
-            <tr key={`${e.gravador}-${t.caminho}`}>
+            <tr key={`${e.gravador}-${t.caminho}-${t.inicio}`}>
               <td>{nome(e)}</td>
               <td>{horaGravador(t.inicio)}</td>
               <td>{horaGravador(t.fim)}</td>
               <td>{duracao(Date.parse(t.fim) - Date.parse(t.inicio))}</td>
-              <td>{tamanho(t.tamanho)}</td>
+              <td>{t.tamanho > 0 ? tamanho(t.tamanho) : '—'}</td>
               <td className="acoes-linha">
                 <button type="button" className="secundario pequeno" onClick={() => assistir(e, t)}>
                   Assistir
                 </button>
-                {!gravador(e.gravador)?.semCgi && (
+                {!gravador(e.gravador)?.semCgi && !api.ehONVIF(gravador(e.gravador)) && (
                   <button type="button" className="secundario pequeno" disabled={baixados.includes(t.caminho)} onClick={() => baixar(e, t)}>
                     {baixados.includes(t.caminho) ? 'Na aba Arquivos' : 'Baixar'}
                   </button>

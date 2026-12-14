@@ -299,6 +299,40 @@ func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, sen
 			}
 		}
 	}
+	// Gravações (Profile G): lista e trechos das últimas 2 horas da primeira.
+	if ov.Busca == "" || ov.Reproducao == "" {
+		r.linha("gravações: o gravador não anuncia busca (%q) e reprodução (%q)", ov.Busca, ov.Reproducao)
+	} else if gs, err := ov.Gravacoes(ctx); err != nil {
+		r.linha("FindRecordings: erro: %v", err)
+	} else {
+		r.linha("FindRecordings: %d gravações", len(gs))
+		for i, x := range gs {
+			if i == 6 {
+				r.linha("  …")
+				break
+			}
+			var tr []string
+			for _, t := range x.Trilhas {
+				tr = append(tr, t.Tipo+":"+t.Token)
+			}
+			r.linha("  %q fonte %q nome %q, de %s até %s, trilhas %v, %s", x.Token, x.Fonte, x.Nome,
+				x.De.Format(time.RFC3339), x.Ate.Format(time.RFC3339), tr, x.Situacao)
+		}
+		if len(gs) > 0 {
+			ate := time.Now().UTC().Add(ov.Deslocamento)
+			fs, aprox, err := ov.Trechos(ctx, gs[0], ate.Add(-2*time.Hour), ate)
+			if err != nil {
+				r.linha("FindEvents (%s, últimas 2 h): erro: %v", gs[0].Token, err)
+			} else {
+				r.linha("FindEvents (%s, últimas 2 h): %d trechos (aproximado: %v) %v", gs[0].Token, len(fs), aprox, fs)
+			}
+			if u, err := ov.EnderecoReproducao(ctx, gs[0].Token); err != nil {
+				r.linha("GetReplayUri: erro: %v", err)
+			} else {
+				r.linha("GetReplayUri (%s): %s", gs[0].Token, semCredenciais(u))
+			}
+		}
+	}
 	r.linha("fim. Copie o relatório acima (não tem a senha).")
 	return 0
 }

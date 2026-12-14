@@ -168,6 +168,7 @@ func Servir(ctx context.Context, op Opcoes) error {
 	}
 	s.grav = &parteGravadores{caminhoCofre: op.Cofre, pastaGrav: op.PastaGravacoes, fluxos: map[string]*aovivo.Fluxo{}}
 	s.grav.gerente = aovivo.Novo(s.grav.resolver)
+	s.grav.gerente.ONVIF = s.reproducaoONVIF
 	defer s.grav.fechar()
 	for _, c := range op.Arquivos {
 		if err := s.adicionarLocal(c); err != nil {

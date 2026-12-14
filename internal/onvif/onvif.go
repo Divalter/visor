@@ -44,12 +44,18 @@ type Cliente struct {
 	// de vídeo e foto também são pedidos a ele.
 	Media2     string
 	UsarMedia2 bool
+	// Busca e Reproducao: caminhos dos serviços de busca e de reprodução
+	// de gravações (Profile G), de GetServices.
+	Busca, Reproducao string
 }
 
 const (
 	nsMedia1 = "http://www.onvif.org/ver10/media/wsdl"
 	nsMedia2 = "http://www.onvif.org/ver20/media/wsdl"
 	nsPTZ    = "http://www.onvif.org/ver20/ptz/wsdl"
+	nsBusca  = "http://www.onvif.org/ver10/search/wsdl"
+	nsReplay = "http://www.onvif.org/ver10/replay/wsdl"
+	nsTT     = "http://www.onvif.org/ver10/schema"
 )
 
 const caminhoDispositivo = "/onvif/device_service"
@@ -253,6 +259,10 @@ func (c *Cliente) Servicos(ctx context.Context) error {
 				if c.PTZ == "" {
 					c.PTZ = p
 				}
+			case nsBusca:
+				c.Busca = p
+			case nsReplay:
+				c.Reproducao = p
 			}
 		}
 	}
@@ -331,6 +341,11 @@ func (c *Cliente) uri(ctx context.Context, corpo, resposta string) (string, erro
 	if c.UsarMedia2 {
 		caminho = c.Media2
 	}
+	return c.uriEm(ctx, caminho, corpo, resposta)
+}
+
+// uriEm pede um endereço e o tira da resposta (MediaUri>Uri ou Uri).
+func (c *Cliente) uriEm(ctx context.Context, caminho, corpo, resposta string) (string, error) {
 	b, err := c.chamar(ctx, caminho, corpo)
 	if err != nil {
 		return "", err

@@ -82,8 +82,11 @@ Na aba **Gravadores** da tela:
    **Outras marcas:** escolha "Outras marcas (ONVIF)" e use a porta do
    ONVIF. Ligue antes o ONVIF no gravador e crie lá o usuário dele (em
    muitos aparelhos vem desligado e com usuários próprios). Pelo ONVIF
-   funcionam ao vivo, foto, PTZ e relógio; gravações e configuração ainda
-   não ([ADR 0011](docs/decisoes/0011-outras-marcas-pelo-onvif.md)).
+   funcionam ao vivo, foto, PTZ, relógio e, se o gravador oferecer, busca e
+   reprodução de gravações; baixar o arquivo e configurar, ainda não
+   ([ADR 0011](docs/decisoes/0011-outras-marcas-pelo-onvif.md)). Se der
+   problema, `visor diagnosticar --onvif --usuario U ENDERECO` mostra o
+   que o gravador responde (um login, sem a senha no relatório).
 3. **Ao vivo:** mosaico de 1, 4, 9 ou 16 câmeras (stream extra, mais leve);
    clique numa câmera para vê-la no stream principal, com PTZ, foto e
    **Gravar neste computador** (vai para `~/Vídeos/visor`).

@@ -26,7 +26,9 @@ especificação pública, que a maioria dos gravadores e câmeras implementa.
   - lê os caminhos dos serviços (`GetCapabilities`), os perfis
     (`GetProfiles`) e o endereço de vídeo de cada perfil (`GetStreamUri`);
   - junta os perfis pela fonte de vídeo: cada fonte é uma câmera, o perfil
-    maior é o stream principal e o menor, o extra;
+    maior é o stream principal e o menor, o extra. Se os perfis não dizem
+    a resolução, abre os dois streams da primeira câmera (dois logins
+    RTSP), vê qual é o maior e aplica a mesma ordem às outras;
   - guarda no cofre só o **caminho** de cada endereço (sem host, porta,
     usuário ou senha embutidos), e usa o endereço e a porta do cadastro.
     O aparelho pode anunciar o IP da rede interna dele.
@@ -34,10 +36,22 @@ especificação pública, que a maioria dos gravadores e câmeras implementa.
   HTTP com um desafio Digest, o mesmo pedido é repetido **uma vez** com o
   Digest do HTTP (o ONVIF Core também aceita), nunca com Basic.
 - **O que funciona pelo ONVIF agora:** ao vivo (principal e extra), foto
-  (`GetSnapshotUri`), PTZ (`ContinuousMove` e `Stop`; o foco não) e
-  relógio. **Ainda não:** busca, reprodução e download de gravações
-  (fase 3, Profile G) e configuração (fase 4). A tela esconde esses botões
-  e o servidor responde 501 com o motivo.
+  (`GetSnapshotUri`), PTZ (`ContinuousMove` e `Stop`; o foco não), relógio
+  e, se o gravador oferecer os serviços de busca e de reprodução (Profile
+  G), **busca e reprodução de gravações**:
+  - a gravação de cada câmera é a de mesma fonte de vídeo
+    (`FindRecordings`); se não bater, a de mesmo número no fim da fonte;
+    se houver uma por câmera, a da mesma posição;
+  - os trechos vêm dos eventos de dados na trilha de vídeo (`FindEvents`,
+    `RecordingHistory/Track/State`); sem eventos, o começo e o fim da
+    trilha no período, marcado como aproximado;
+  - o período vai e volta em UTC, com o fuso que o próprio gravador
+    informa (`GetSystemDateAndTime`, hora local − UTC);
+  - a reprodução usa o endereço de `GetReplayUri`, com `Require:
+    onvif-replay` e `Range: clock=…Z-…Z` no RTSP.
+- **Ainda não:** baixar o arquivo da gravação (o ONVIF não entrega o
+  `.dav`; seria gravar a reprodução) e configuração (fase 4). A tela
+  esconde esses botões e o servidor responde 501 com o motivo.
 - **Fontes:** só a especificação pública do ONVIF e ensaios nos aparelhos.
   APIs próprias de outras marcas só com documentação pública, sem NDA.
   **Nunca** SDK, programa cliente ou tráfego capturado de programa de

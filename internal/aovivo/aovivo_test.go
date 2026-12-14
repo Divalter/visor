@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -374,5 +375,18 @@ func TestCaminhoONVIF(t *testing.T) {
 	}
 	if got, _ := (Chave{Canal: 2, Extra: true}).caminhoDe(cofre.Gravador{}); got != "/cam/realmonitor?channel=2&subtype=1" {
 		t.Fatal(got)
+	}
+
+	// Reprodução ONVIF: o endereço vem do gravador, com o Range em UTC.
+	ch := Chave{Canal: 2, De: de, Ate: de.Add(10 * time.Minute)}
+	if _, err := ch.opcoes(context.Background(), gv, nil); !errors.Is(err, ErrReproducaoONVIF) {
+		t.Fatal(err)
+	}
+	rep := func(_ context.Context, _ cofre.Gravador, canal int, a, b time.Time) (string, time.Time, time.Time, error) {
+		return fmt.Sprintf("/replay/%d", canal), a.Add(3 * time.Hour), b.Add(3 * time.Hour), nil
+	}
+	op, err := ch.opcoes(context.Background(), gv, rep)
+	if err != nil || op.Caminho != "/replay/2" || op.Faixa != "clock=20261214T130000Z-20261214T131000Z" || op.Cabecalhos["Require"] != "onvif-replay" {
+		t.Fatalf("%+v %v", op, err)
 	}
 }

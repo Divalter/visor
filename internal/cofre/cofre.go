@@ -62,6 +62,8 @@ type Canal struct {
 	RTSP        string `json:"rtsp,omitempty"`
 	RTSPExtra   string `json:"rtspExtra,omitempty"`
 	PTZ         bool   `json:"ptz,omitempty"`
+	// Fonte de vídeo ONVIF da câmera: liga a câmera à gravação dela.
+	Fonte string `json:"fonte,omitempty"`
 }
 
 // Protocolos de cadastro (ADR 0011).
@@ -78,6 +80,9 @@ type ServicosONVIF struct {
 	// vieram dele.
 	Media2     string `json:"media2,omitempty"`
 	UsarMedia2 bool   `json:"usarMedia2,omitempty"`
+	// Busca e Reproducao de gravações (Profile G); vazios = sem.
+	Busca      string `json:"busca,omitempty"`
+	Reproducao string `json:"reproducao,omitempty"`
 }
 
 // Gravador é um DVR/NVR cadastrado.

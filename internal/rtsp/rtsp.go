@@ -39,6 +39,12 @@ type Opcoes struct {
 	Usuario string
 	Senha   string
 	Limite  time.Duration // para conectar e para cada resposta (padrão 10 s)
+	// Cabecalhos vão no DESCRIBE, no SETUP e no PLAY (ex.: "Require:
+	// onvif-replay" na reprodução ONVIF).
+	Cabecalhos map[string]string
+	// Faixa é o Range do PLAY (padrão "npt=0.000-"); na reprodução ONVIF,
+	// "clock=20261214T130000Z-20261214T131000Z" (UTC).
+	Faixa string
 }
 
 // Quadro é uma unidade de acesso de vídeo (as NALs de um quadro).
@@ -58,6 +64,8 @@ type Sessao struct {
 	usuario string
 	senha   string
 	limite  time.Duration
+	extras  map[string]string
+	faixa   string
 
 	cseq    int
 	desafio *digest.Desafio
@@ -97,6 +105,7 @@ func Conectar(ctx context.Context, op Opcoes) (*Sessao, error) {
 		conn: conn, br: bufio.NewReaderSize(conn, 256<<10),
 		url:     "rtsp://" + endereco + op.Caminho,
 		usuario: op.Usuario, senha: op.Senha, limite: op.Limite,
+		extras: op.Cabecalhos, faixa: op.Faixa,
 		parar: make(chan struct{}),
 	}
 	// Cancelar o ctx durante a negociação derruba a conexão.
@@ -245,7 +254,7 @@ func (s *Sessao) negociar() error {
 	if _, err := s.pedir("OPTIONS", s.url, nil); err != nil {
 		return err
 	}
-	r, err := s.pedir("DESCRIBE", s.url, map[string]string{"Accept": "application/sdp"})
+	r, err := s.pedir("DESCRIBE", s.url, s.com(map[string]string{"Accept": "application/sdp"}))
 	if err != nil {
 		return err
 	}
@@ -268,7 +277,7 @@ func (s *Sessao) negociar() error {
 	default:
 		controle = base + "/" + controle
 	}
-	r, err = s.pedir("SETUP", controle, map[string]string{"Transport": "RTP/AVP/TCP;unicast;interleaved=0-1"})
+	r, err = s.pedir("SETUP", controle, s.com(map[string]string{"Transport": "RTP/AVP/TCP;unicast;interleaved=0-1"}))
 	if err != nil {
 		return err
 	}
@@ -287,11 +296,23 @@ func (s *Sessao) negociar() error {
 			s.canal = byte(n)
 		}
 	}
-	if _, err := s.pedir("PLAY", s.url, map[string]string{"Range": "npt=0.000-"}); err != nil {
+	intervalo := s.faixa
+	if intervalo == "" {
+		intervalo = "npt=0.000-"
+	}
+	if _, err := s.pedir("PLAY", s.url, s.com(map[string]string{"Range": intervalo})); err != nil {
 		return err
 	}
 	s.mont = montador{codec: s.codec, esperarChave: true}
 	return nil
+}
+
+// com junta os cabeçalhos extras da conexão aos do pedido.
+func (s *Sessao) com(m map[string]string) map[string]string {
+	for k, v := range s.extras {
+		m[k] = v
+	}
+	return m
 }
 
 // manterViva manda GET_PARAMETER antes do fim do tempo da sessão. A resposta

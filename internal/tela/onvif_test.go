@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"visor/internal/cofre"
 )
@@ -75,6 +76,42 @@ func (o *onvifFalso) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case strings.Contains(corpo, "GetDeviceInformation"):
 		env(`<tds:GetDeviceInformationResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><tds:Manufacturer>Outra</tds:Manufacturer><tds:Model>NVR-8</tds:Model><tds:FirmwareVersion>1</tds:FirmwareVersion><tds:SerialNumber>X1</tds:SerialNumber></tds:GetDeviceInformationResponse>`)
+	case strings.Contains(corpo, "GetServices"):
+		sv := func(ns, p string) string {
+			return `<tds:Service><tds:Namespace>` + ns + `</tds:Namespace><tds:XAddr>http://192.168.1.64` + p + `</tds:XAddr></tds:Service>`
+		}
+		env(`<tds:GetServicesResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl">` +
+			sv("http://www.onvif.org/ver10/media/wsdl", "/onvif/Media") + sv("http://www.onvif.org/ver20/ptz/wsdl", "/onvif/PTZ") +
+			sv("http://www.onvif.org/ver10/search/wsdl", "/onvif/search") + sv("http://www.onvif.org/ver10/replay/wsdl", "/onvif/replay") +
+			`</tds:GetServicesResponse>`)
+	case strings.Contains(corpo, "FindRecordings"):
+		env(`<tse:FindRecordingsResponse xmlns:tse="http://www.onvif.org/ver10/search/wsdl"><tse:SearchToken>S1</tse:SearchToken></tse:FindRecordingsResponse>`)
+	case strings.Contains(corpo, "GetRecordingSearchResults"):
+		rec := func(tok, fonte string) string {
+			return `<tt:RecordingInformation><tt:RecordingToken>` + tok + `</tt:RecordingToken><tt:Source><tt:SourceId>` + fonte +
+				`</tt:SourceId><tt:Name>c</tt:Name></tt:Source><tt:EarliestRecording>2026-12-01T00:00:00Z</tt:EarliestRecording>` +
+				`<tt:LatestRecording>2026-12-14T13:00:00Z</tt:LatestRecording><tt:Track><tt:TrackToken>V1</tt:TrackToken><tt:TrackType>Video</tt:TrackType>` +
+				`<tt:DataFrom>2026-12-01T00:00:00Z</tt:DataFrom><tt:DataTo>2026-12-14T13:00:00Z</tt:DataTo></tt:Track><tt:Track><tt:TrackToken>A1</tt:TrackToken>` +
+				`<tt:TrackType>Audio</tt:TrackType></tt:Track><tt:RecordingStatus>Recording</tt:RecordingStatus></tt:RecordingInformation>`
+		}
+		env(`<tse:GetRecordingSearchResultsResponse xmlns:tse="http://www.onvif.org/ver10/search/wsdl"><tse:ResultList><tt:SearchState>Completed</tt:SearchState>` +
+			rec("Rec2", "VS2") + rec("Rec1", "VS1") + `</tse:ResultList></tse:GetRecordingSearchResultsResponse>`)
+	case strings.Contains(corpo, "FindEvents"):
+		env(`<tse:FindEventsResponse xmlns:tse="http://www.onvif.org/ver10/search/wsdl"><tse:SearchToken>E1</tse:SearchToken></tse:FindEventsResponse>`)
+	case strings.Contains(corpo, "GetEventSearchResults"):
+		ev := func(trilha, hora, v string) string {
+			return `<tt:Result><tt:RecordingToken>Rec1</tt:RecordingToken><tt:TrackToken>` + trilha + `</tt:TrackToken><tt:Time>` + hora +
+				`</tt:Time><tt:Event><wsnt:Topic xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2" Dialect="x">tns1:RecordingHistory/Track/State</wsnt:Topic>` +
+				`<wsnt:Message xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2"><tt:Message UtcTime="` + hora + `"><tt:Data><tt:SimpleItem Name="IsDataPresent" Value="` + v +
+				`"/></tt:Data></tt:Message></wsnt:Message></tt:Event><tt:StartStateEvent>false</tt:StartStateEvent></tt:Result>`
+		}
+		env(`<tse:GetEventSearchResultsResponse xmlns:tse="http://www.onvif.org/ver10/search/wsdl"><tse:ResultList><tt:SearchState>Completed</tt:SearchState>` +
+			ev("V1", "2026-12-14T13:00:00Z", "true") + ev("V1", "2026-12-14T12:30:00Z", "false") + ev("A1", "2026-12-14T12:40:00Z", "true") +
+			ev("V1", "2026-12-14T12:00:00Z", "true") + `</tse:ResultList></tse:GetEventSearchResultsResponse>`)
+	case strings.Contains(corpo, "EndSearch"):
+		env(`<tse:EndSearchResponse xmlns:tse="http://www.onvif.org/ver10/search/wsdl"/>`)
+	case strings.Contains(corpo, "GetReplayUri"):
+		env(`<trp:GetReplayUriResponse xmlns:trp="http://www.onvif.org/ver10/replay/wsdl"><trp:Uri>rtsp://192.168.1.64:554/Streaming/tracks/101</trp:Uri></trp:GetReplayUriResponse>`)
 	case strings.Contains(corpo, "GetCapabilities"):
 		env(`<tds:GetCapabilitiesResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><tds:Capabilities>` +
 			`<tt:Media><tt:XAddr>http://192.168.1.64/onvif/Media</tt:XAddr></tt:Media><tt:PTZ><tt:XAddr>http://192.168.1.64/onvif/PTZ</tt:XAddr></tt:PTZ>` +
@@ -189,8 +226,35 @@ func TestCadastroONVIF(t *testing.T) {
 		}
 	}
 
-	// Busca, configuração e reprodução ainda não.
-	if res, b := c.pedir("GET", "/api/gravadores/"+g.ID+"/busca?canal=1&de=2026-12-14T09:00&ate=2026-12-14T10:00", nil, nil); res.StatusCode != http.StatusNotImplemented || !strings.Contains(string(b), "ONVIF") {
+	// Busca: a câmera 1 (fonte VS1) é a gravação Rec1; os eventos de dados
+	// na trilha de vídeo viram trechos, na hora do gravador (UTC−3).
+	res, b = c.pedir("GET", "/api/gravadores/"+g.ID+"/busca?canal=1&de=2026-12-14T08:00&ate=2026-12-14T11:00", nil, nil)
+	var rb struct {
+		Trechos []struct{ Inicio, Fim time.Time }
+	}
+	json.Unmarshal(b, &rb)
+	ts := rb.Trechos
+	if res.StatusCode != http.StatusOK || len(ts) != 2 || ts[0].Inicio.Format("15:04") != "09:00" || ts[0].Fim.Format("15:04") != "09:30" ||
+		ts[1].Inicio.Format("15:04") != "10:00" || ts[1].Fim.Format("15:04") != "11:00" {
 		t.Fatalf("busca: %d %s", res.StatusCode, b)
+	}
+	if !strings.Contains(strings.Join(of.registro(), "\n"), "<StartPoint>2026-12-14T11:00:00Z</StartPoint><EndPoint>2026-12-14T14:00:00Z</EndPoint>") {
+		t.Fatal("a busca deve ir em UTC")
+	}
+
+	// Reprodução: endereço do GetReplayUri, Range em UTC e Require.
+	if res, b := c.postar("/api/aovivo/"+fluxo+"/assistir", map[string]any{"quadro": 2, "gravador": g.ID, "canal": 1, "de": "2026-12-14T09:00", "ate": "2026-12-14T09:30"}); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("assistir gravação: %d %s", res.StatusCode, b)
+	}
+	lerAte(t, fres.Body, 2, 'F')
+	pedidos, _ = fg.Registro()
+	todosRTSP := strings.Join(pedidos, "\n")
+	if !strings.Contains(todosRTSP, "/Streaming/tracks/101") || !strings.Contains(todosRTSP, "PLAY clock=20261214T120000Z-20261214T123000Z onvif-replay") {
+		t.Fatalf("pedidos RTSP: %v", pedidos)
+	}
+
+	// Download e configuração ainda não.
+	if res, b := c.postar("/api/gravadores/"+g.ID+"/baixar", map[string]any{"canal": 1, "caminho": "x"}); res.StatusCode != http.StatusNotImplemented || !strings.Contains(string(b), "ONVIF") {
+		t.Fatalf("baixar: %d %s", res.StatusCode, b)
 	}
 }

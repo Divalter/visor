@@ -337,7 +337,7 @@ describe('Cadastro sem CGI', () => {
 describe('Cadastro pelo ONVIF', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('manda o protocolo, troca o nome da porta e esconde o que o ONVIF ainda não faz', async () => {
+  it('manda o protocolo, troca o nome da porta e esconde a configuração', async () => {
     const corpos: string[] = []
     const onvif = { id: 'h1', nome: 'Outra marca', endereco: '10.0.0.7', portaHttp: 80, portaRtsp: 554, usuario: 'onvif', protocolo: 'onvif',
       canais: [{ numero: 1, nome: 'Câmera 1' }] }
@@ -369,11 +369,11 @@ describe('Cadastro pelo ONVIF', () => {
     expect(JSON.parse(corpos[0]).protocolo).toBe('onvif')
     fireEvent.keyDown(document, { key: 'Escape' })
 
-    // No inspetor, sem Gravações nem Configurar.
+    // No inspetor, Gravações sim (busca pelo ONVIF), Configurar não.
     fireEvent.click(await screen.findByText(/· ONVIF/))
     const insp = screen.getByRole('complementary', { name: 'Detalhes do gravador' })
     expect(within(insp).getByRole('button', { name: /Ao vivo/ })).toBeInTheDocument()
-    expect(within(insp).queryByRole('button', { name: /Gravações/ })).toBeNull()
+    expect(within(insp).getByRole('button', { name: /Gravações/ })).toBeInTheDocument()
     expect(within(insp).queryByRole('button', { name: /Configurar/ })).toBeNull()
   })
 })

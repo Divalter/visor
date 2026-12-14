@@ -324,11 +324,9 @@ function Inspetor({
         <button type="button" className="com-icone" onClick={() => abrir('aovivo')}>
           <IconePlay /> Ao vivo
         </button>
-        {!api.ehONVIF(g) && (
-          <button type="button" className="secundario com-icone" onClick={() => abrir('gravacoes')}>
-            <IconeHistorico /> {g.semCgi ? 'Reproduzir' : 'Gravações'}
-          </button>
-        )}
+        <button type="button" className="secundario com-icone" onClick={() => abrir('gravacoes')}>
+          <IconeHistorico /> {g.semCgi ? 'Reproduzir' : 'Gravações'}
+        </button>
         {!g.semCgi && !api.ehONVIF(g) && (
           <button type="button" className="secundario com-icone" onClick={() => abrir('config')}>
             <IconeAjuste /> Configurar

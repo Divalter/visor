@@ -123,11 +123,15 @@ func (g *Gravador) conexaoRTSP(c net.Conn) {
 			responder("200 OK", "Public: OPTIONS, DESCRIBE, SETUP, PLAY, TEARDOWN, GET_PARAMETER\r\n", "")
 		case "DESCRIBE":
 			g.registrar(&g.Pedidos, "RTSP "+uri)
-			reproducao = strings.Contains(uri, "/cam/playback")
+			// Reprodução: a da API ou a do ONVIF (Require: onvif-replay).
+			reproducao = strings.Contains(uri, "/cam/playback") || cab.Get("Require") == "onvif-replay"
 			responder("200 OK", "Content-Type: application/sdp\r\nContent-Base: "+uri+"/\r\n", g.sdp())
 		case "SETUP":
 			responder("200 OK", "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\nSession: 7788;timeout=60\r\n", "")
 		case "PLAY":
+			if r := cab.Get("Require"); r != "" {
+				g.registrar(&g.Pedidos, "PLAY "+cab.Get("Range")+" "+r)
+			}
 			responder("200 OK", "Session: 7788\r\nRange: npt=0.000-\r\n", "")
 			if !tocando {
 				tocando = true

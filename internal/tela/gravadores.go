@@ -268,6 +268,10 @@ func mensagemAparelho(err error, g cofre.Gravador) string {
 		return "O gravador recusou o usuário ou a senha no ONVIF. Em alguns aparelhos o ONVIF vem desligado de fábrica e tem usuários próprios, criados na configuração de rede dele; confira antes de tentar de novo."
 	case errors.Is(err, onvif.ErrSemPTZ):
 		return "Esse gravador não oferece PTZ pelo ONVIF."
+	case errors.Is(err, onvif.ErrSemGravacoes):
+		return "Esse gravador não oferece busca e reprodução de gravações pelo ONVIF."
+	case errors.Is(err, errSemGravacaoCamera):
+		return "O gravador não tem uma gravação ligada a essa câmera pelo ONVIF. Se o cadastro é de antes da busca pelo ONVIF, salve o cadastro de novo."
 	case errors.Is(err, digest.ErrSenhaRecusada):
 		return "O gravador recusou o usuário ou a senha."
 	case errors.Is(err, digest.ErrSemPermissao):
@@ -543,7 +547,7 @@ func horaTela(v string) (time.Time, error) {
 }
 
 func (s *servidor) handleBusca(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravadorAPI(w, r)
+	g, ok := s.pegarGravador(w, r)
 	if !ok {
 		return
 	}
@@ -565,7 +569,12 @@ func (s *servidor) handleBusca(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	trechos, err := aparelho.Novo(g).Buscar(ctx, canal, de, ate)
+	var trechos []aparelho.Trecho
+	if g.EhONVIF() {
+		trechos, err = s.buscarONVIF(ctx, g, canal, de, ate)
+	} else {
+		trechos, err = aparelho.Novo(g).Buscar(ctx, canal, de, ate)
+	}
 	if err != nil {
 		erroJSON(w, http.StatusBadGateway, mensagemAparelho(err, g))
 		return

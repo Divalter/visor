@@ -19,6 +19,7 @@ import (
 	"visor/internal/digest"
 	"visor/internal/h26x"
 	"visor/internal/mp4"
+	"visor/internal/onvif"
 	"visor/internal/rtsp"
 )
 
@@ -50,8 +51,31 @@ func (c Chave) caminho() string {
 	return fmt.Sprintf("/cam/realmonitor?channel=%d&subtype=%d", c.Canal, sub)
 }
 
-// ErrReproducaoONVIF: a reprodução pelo ONVIF (Profile G) ainda não existe.
-var ErrReproducaoONVIF = errors.New("a reprodução de gravações pelo ONVIF ainda não está pronta")
+// ErrReproducaoONVIF: o gravador ONVIF não oferece reprodução.
+var ErrReproducaoONVIF = errors.New("esse gravador não oferece reprodução de gravações pelo ONVIF")
+
+// ReproducaoONVIF acha o endereço RTSP da gravação de uma câmera ONVIF e
+// converte o período (na hora do gravador) para UTC.
+type ReproducaoONVIF func(ctx context.Context, gv cofre.Gravador, canal int, de, ate time.Time) (caminho string, deUTC, ateUTC time.Time, err error)
+
+// opcoes monta a conexão RTSP da câmera (ao vivo ou reprodução).
+func (c Chave) opcoes(ctx context.Context, gv cofre.Gravador, rep ReproducaoONVIF) (rtsp.Opcoes, error) {
+	op := rtsp.Opcoes{Host: gv.Endereco, Porta: gv.PortaRTSP, Usuario: gv.Usuario, Senha: gv.Senha}
+	if gv.EhONVIF() && c.Reproducao() {
+		if rep == nil {
+			return op, ErrReproducaoONVIF
+		}
+		caminho, de, ate, err := rep(ctx, gv, c.Canal, c.De, c.Ate)
+		if err != nil {
+			return op, err
+		}
+		op.Caminho, op.Cabecalhos, op.Faixa = caminho, onvif.CabecalhosReplay, onvif.FaixaReplay(de, ate)
+		return op, nil
+	}
+	var err error
+	op.Caminho, err = c.caminhoDe(gv)
+	return op, err
+}
 
 // caminhoDe escolhe o caminho RTSP para o gravador: o da API HTTP ou o que
 // o aparelho indicou no cadastro pelo ONVIF.
@@ -88,6 +112,8 @@ type Estado struct {
 // Gerente guarda as câmeras abertas.
 type Gerente struct {
 	resolver Resolver
+	// ONVIF resolve a reprodução de gravações das câmeras ONVIF.
+	ONVIF ReproducaoONVIF
 	// Espera é quanto uma câmera fica conectada sem ninguém assistindo, para
 	// trocar do mosaico para a tela cheia sem reconectar.
 	Espera time.Duration
@@ -337,7 +363,7 @@ func Mensagem(err error, gv cofre.Gravador) string {
 	case errors.Is(err, cofre.ErrNaoAchado):
 		return "Esse gravador não está mais cadastrado."
 	case errors.Is(err, ErrReproducaoONVIF):
-		return "Assistir gravações de gravadores cadastrados pelo ONVIF ainda não está pronto. O ao vivo funciona."
+		return "Esse gravador não oferece reprodução de gravações pelo ONVIF. O ao vivo funciona."
 	case errors.As(err, &ne) && ne.Timeout():
 		return "O gravador não respondeu. Tentando de novo."
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, syscall.ECONNRESET):
@@ -408,14 +434,11 @@ type pendente struct {
 // sessao toca uma conexão RTSP até ela cair. Devolve o tempo onde a próxima
 // sessão deve continuar e se chegou a tocar.
 func (c *camera) sessao(ctx context.Context, gv cofre.Gravador, base int64) (int64, bool, error) {
-	caminho, err := c.chave.caminhoDe(gv)
+	op, err := c.chave.opcoes(ctx, gv, c.g.ONVIF)
 	if err != nil {
 		return base, false, err
 	}
-	s, err := rtsp.Conectar(ctx, rtsp.Opcoes{
-		Host: gv.Endereco, Porta: gv.PortaRTSP, Caminho: caminho,
-		Usuario: gv.Usuario, Senha: gv.Senha,
-	})
+	s, err := rtsp.Conectar(ctx, op)
 	if err != nil {
 		return base, false, err
 	}

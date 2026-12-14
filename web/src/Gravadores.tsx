@@ -243,9 +243,9 @@ export function FormGravador({
       </div>
       {onvif && (
         <p className="aviso">
-          Pelo ONVIF funcionam o ao vivo, a foto e o PTZ; busca e download de gravações e configuração ainda não. Em muitos
-          gravadores o ONVIF vem desligado de fábrica e tem usuários próprios: ative-o e crie o usuário na configuração de
-          rede do próprio gravador antes de cadastrar.
+          Pelo ONVIF funcionam o ao vivo, a foto, o PTZ e a busca e reprodução de gravações (se o gravador oferecer); o
+          download do arquivo e a configuração, não. Em muitos gravadores o ONVIF vem desligado de fábrica e tem usuários
+          próprios: ative-o e crie o usuário na configuração de rede do próprio gravador antes de cadastrar.
         </p>
       )}
       {semCgi && !onvif && (
@@ -361,7 +361,7 @@ function Painel({
   abaInicial?: AbaPainel
 }) {
   const onvif = api.ehONVIF(g)
-  const [aba, setAba] = useState<AbaPainel>((g.semCgi && abaInicial === 'config') || (onvif && abaInicial !== 'aovivo') ? 'aovivo' : abaInicial)
+  const [aba, setAba] = useState<AbaPainel>((g.semCgi || onvif) && abaInicial === 'config' ? 'aovivo' : abaInicial)
   const [foco, setFoco] = useState<number | null>(null)
   const [layout, setLayout] = useState(() => (g.canais.length <= 1 ? 1 : g.canais.length <= 4 ? 4 : g.canais.length <= 9 ? 9 : 16))
   const [pagina, setPagina] = useState(0)
@@ -379,11 +379,9 @@ function Painel({
           <button type="button" role="tab" aria-selected={aba === 'aovivo'} onClick={() => setAba('aovivo')}>
             Ao vivo
           </button>
-          {!onvif && (
-            <button type="button" role="tab" aria-selected={aba === 'gravacoes'} onClick={() => setAba('gravacoes')}>
-              {g.semCgi ? 'Reproduzir período' : 'Gravações no aparelho'}
-            </button>
-          )}
+          <button type="button" role="tab" aria-selected={aba === 'gravacoes'} onClick={() => setAba('gravacoes')}>
+            {g.semCgi ? 'Reproduzir período' : 'Gravações no aparelho'}
+          </button>
           {!g.semCgi && !onvif && (
             <button type="button" role="tab" aria-selected={aba === 'config'} onClick={() => setAba('config')}>
               Configurar
@@ -613,6 +611,8 @@ function BuscaGravacoes({ gravador: g }: { gravador: Gravador }) {
   const [tocando, setTocando] = useState<Trecho | null>(null)
   const [baixados, setBaixados] = useState<string[]>([])
   const [erro, ocupado, rodar] = useAcao()
+  // Pelo ONVIF não há o arquivo para baixar, só o vídeo para assistir.
+  const onvif = api.ehONVIF(g)
 
   return (
     <section>
@@ -663,6 +663,9 @@ function BuscaGravacoes({ gravador: g }: { gravador: Gravador }) {
       )}
 
       {trechos && trechos.length === 0 && <p className="vazio">Nenhuma gravação nesse período.</p>}
+      {trechos?.some((t) => t.tipo === 'aproximado') && (
+        <p className="aviso">O gravador não informou os intervalos exatos: o trecho mostra o começo e o fim da gravação no período.</p>
+      )}
       {trechos && trechos.length > 0 && (
         <table className="info">
           <thead>
@@ -676,16 +679,16 @@ function BuscaGravacoes({ gravador: g }: { gravador: Gravador }) {
           </thead>
           <tbody>
             {trechos.map((t) => (
-              <tr key={t.caminho}>
+              <tr key={`${t.caminho}-${t.inicio}`}>
                 <td>{horaGravador(t.inicio)}</td>
                 <td>{horaGravador(t.fim)}</td>
                 <td>{duracao(Date.parse(t.fim) - Date.parse(t.inicio))}</td>
-                <td>{tamanho(t.tamanho)}</td>
+                <td>{t.tamanho > 0 ? tamanho(t.tamanho) : '—'}</td>
                 <td className="acoes-linha">
                   <button type="button" className="secundario" onClick={() => setTocando(t)}>
                     Assistir
                   </button>
-                  <button
+                  {!onvif && <button
                     type="button"
                     className="secundario"
                     disabled={baixados.includes(t.caminho)}
@@ -697,7 +700,7 @@ function BuscaGravacoes({ gravador: g }: { gravador: Gravador }) {
                     }
                   >
                     {baixados.includes(t.caminho) ? 'Na aba Arquivos' : 'Baixar'}
-                  </button>
+                  </button>}
                 </td>
               </tr>
             ))}
