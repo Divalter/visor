@@ -60,9 +60,16 @@ describe('Configuração do gravador', () => {
     const servidor = await screen.findByLabelText('Servidor de hora')
     expect(servidor).toHaveValue('pool.ntp.org')
     fireEvent.change(servidor, { target: { value: 'a.ntp.br' } })
-    fireEvent.click(screen.getByRole('button', { name: /Preencher o recomendado/ }))
-    fireEvent.click(screen.getByRole('button', { name: 'Revisar 4 alterações' }))
+    // A caixa explica cada item; a porta já está certa, os outros 3 mudam.
+    const caixa = screen.getByRole('complementary', { name: 'Configuração recomendada' })
+    expect(caixa).toHaveTextContent('3 itens mudam')
+    expect(caixa).toHaveTextContent('Porta 123')
+    expect(screen.getByRole('switch', { name: 'Sincronizar pelo NTP' })).not.toBeChecked()
+    // "Aplicar o recomendado" preenche e já abre a revisão.
+    fireEvent.click(screen.getByRole('button', { name: 'Aplicar o recomendado' }))
     expect(screen.getByRole('dialog', { name: 'Revisar alterações' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Sincronizar pelo NTP' })).toBeChecked()
+    expect(caixa).toHaveTextContent('já está com a configuração recomendada')
     fireEvent.click(screen.getByRole('button', { name: 'Gravar no gravador' }))
     expect(await screen.findByText(/Gravado e conferido/)).toBeInTheDocument()
     const corpo = JSON.parse(String(gravacoes(cs)[0].init?.body))

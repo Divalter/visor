@@ -574,20 +574,160 @@ button:disabled {
   padding: 0 4px;
 }
 
-.campo-sim {
-  margin-bottom: 10px;
-  align-self: end;
+/* Interruptor numa linha inteira: texto à esquerda, chave à direita. */
+.linha-interruptor {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--suave) 60%, transparent);
+  cursor: pointer;
+}
+
+.linha-interruptor.mudou {
+  border-color: var(--primaria);
+  box-shadow: 0 0 0 1px var(--primaria);
+}
+
+.linha-interruptor-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.linha-interruptor-texto small {
+  font-size: 0.82rem;
+}
+
+input.chave {
+  appearance: none;
+  flex: none;
+  width: 46px;
+  height: 26px;
+  margin: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fraco) 35%, transparent);
+  position: relative;
+  cursor: pointer;
+  transition: background 150ms ease-out;
+}
+
+input.chave::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  transition: transform 150ms ease-out;
+}
+
+input.chave:checked {
+  background: var(--secundaria);
+}
+
+input.chave:checked::after {
+  transform: translateX(20px);
+}
+
+input.chave:focus-visible {
+  outline: 2px solid var(--secundaria);
+  outline-offset: 2px;
+}
+
+input.chave:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Caixa da configuração recomendada. */
+.recomendado {
+  margin: 4px 0 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--secundaria) 35%, transparent);
+  background: color-mix(in srgb, var(--secundaria) 7%, transparent);
+}
+
+.recomendado-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--secundaria);
+}
+
+.recomendado-topo strong {
+  color: var(--texto);
+}
+
+.recomendado p {
+  margin: 6px 0 10px;
+}
+
+.recomendado-lista {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.recomendado-lista li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.recomendado-marca {
+  width: 1.2em;
+  flex: none;
+  text-align: center;
+  color: var(--fraco);
+}
+
+.recomendado-lista li.ok .recomendado-marca {
+  color: var(--ok);
+  font-weight: 700;
+}
+
+.recomendado .acoes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+
+.recomendado-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .campo.mudou input,
 .campo.mudou select,
-.campo-sim.mudou span,
 tr.mudou input {
   outline: 2px solid var(--primaria);
 }
 
-.campo small,
-.campo-sim small {
+.campo small {
   font-size: 0.8rem;
 }
 

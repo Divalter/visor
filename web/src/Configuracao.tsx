@@ -7,6 +7,7 @@ import type { ReactNode } from 'react'
 import * as api from './api'
 import type { Gravador, Mudanca, ResultadoConfig } from './api'
 import { duracao, horaGravador } from './formato'
+import { IconeDica } from './icones'
 
 type Valores = Record<string, string>
 
@@ -73,15 +74,20 @@ function Campo({
     const original = s.valores[k]
     const numerico = original === '0' || original === '1'
     return (
-      <label className={`interruptor campo-sim${mudou ? ' mudou' : ''}`}>
+      <label className={`linha-interruptor${mudou ? ' mudou' : ''}`}>
+        <span className="linha-interruptor-texto">
+          <strong>{rotulo}</strong>
+          {dica && <small className="fraco">{dica}</small>}
+        </span>
         <input
           type="checkbox"
+          role="switch"
+          className="chave"
+          aria-label={rotulo}
           checked={ehVerdade(v)}
           disabled={soLeitura}
           onChange={(e) => s.mudar(k, numerico ? (e.target.checked ? '1' : '0') : String(e.target.checked))}
         />
-        <span>{rotulo}</span>
-        {dica && <small className="fraco"> {dica}</small>}
       </label>
     )
   }
@@ -111,8 +117,13 @@ function Campo({
 }
 
 // Aplicar mostra o que vai mudar, grava com confirmação e oferece desfazer.
-function Aplicar({ id, s, aviso }: { id: string; s: Secao; aviso?: ReactNode }) {
+function Aplicar({ id, s, aviso, revisar = 0 }: { id: string; s: Secao; aviso?: ReactNode; revisar?: number }) {
   const [revisando, setRevisando] = useState(false)
+  // revisar muda quando alguém de fora (ex.: "Aplicar o recomendado") pede
+  // para abrir a revisão.
+  useEffect(() => {
+    if (revisar > 0) setRevisando(true)
+  }, [revisar])
   const [risco, setRisco] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
@@ -258,13 +269,7 @@ function Hora({ g }: { g: Gravador }) {
       .catch((e: Error) => setMsg(e.message))
   }, [g.id])
   useEffect(lerRelogio, [lerRelogio])
-  const recomendado = () => {
-    if (s.valores?.['NTP.Enable'] !== undefined) s.mudar('NTP.Enable', s.valores['NTP.Enable'] === '1' ? '1' : 'true')
-    if (s.valores?.['NTP.TimeZone'] !== undefined) s.mudar('NTP.TimeZone', '22')
-    if (s.valores?.['Locales.DSTEnable'] !== undefined)
-      s.mudar('Locales.DSTEnable', s.valores['Locales.DSTEnable'] === '1' ? '0' : 'false')
-    if (s.valores?.['NTP.Port'] !== undefined) s.mudar('NTP.Port', '123')
-  }
+  const [revisar, setRevisar] = useState(0)
   const desl = rel ? Math.round(rel.deslocamentoMs / 1000) : 0
   return (
     <section className="cartao">
@@ -301,8 +306,12 @@ function Hora({ g }: { g: Gravador }) {
 
       <h3>Sincronizar pela rede (NTP)</h3>
       <Estado s={s} />
+      <Recomendado
+        s={s}
+        aplicar={() => setRevisar((n) => n + 1)}
+      />
       <div className="campos">
-        <Campo s={s} k="NTP.Enable" rotulo="Sincronizar pelo NTP" tipo="sim" />
+        <Campo s={s} k="NTP.Enable" rotulo="Sincronizar pelo NTP" tipo="sim" dica="O gravador acerta a hora sozinho, pelo servidor abaixo." />
         <Campo s={s} k="NTP.Address" rotulo="Servidor de hora" />
         <Campo s={s} k="NTP.Port" rotulo="Porta" tipo="numero" />
         <Campo s={s} k="NTP.UpdatePeriod" rotulo="Intervalo (min)" tipo="numero" />
@@ -311,13 +320,81 @@ function Hora({ g }: { g: Gravador }) {
         <Campo s={s} k="Locales.DSTEnable" rotulo="Horário de verão" tipo="sim" dica="O Brasil não tem mais: deixe desligado (uma regra antiga adianta 1 hora)." />
         <Campo s={s} k="Locales.TimeFormat" rotulo="Formato da hora na imagem" />
       </div>
-      {s.valores && (
-        <button type="button" className="secundario" onClick={recomendado}>
-          Preencher o recomendado (NTP ligado, porta 123, fuso 22, sem verão)
-        </button>
-      )}
-      <Aplicar id={g.id} s={s} />
+      <Aplicar id={g.id} s={s} revisar={revisar} />
     </section>
+  )
+}
+
+// O que recomendamos na hora do gravador, item a item, com o porquê.
+const RECOMENDADO: { k: string; titulo: string; porque: string; certo: (v: string) => boolean; valor: (original: string) => string }[] = [
+  {
+    k: 'NTP.Enable',
+    titulo: 'Sincronizar pelo NTP',
+    porque: 'o gravador acerta a hora sozinho pela rede e não atrasa com o tempo',
+    certo: ehVerdade,
+    valor: (o) => (o === '0' || o === '1' ? '1' : 'true'),
+  },
+  { k: 'NTP.Port', titulo: 'Porta 123', porque: 'a porta padrão do NTP', certo: (v) => v === '123', valor: () => '123' },
+  { k: 'NTP.TimeZone', titulo: 'Fuso 22', porque: 'Brasília (GMT−3), conferido em campo', certo: (v) => v === '22', valor: () => '22' },
+  {
+    k: 'Locales.DSTEnable',
+    titulo: 'Sem horário de verão',
+    porque: 'o Brasil não tem mais; uma regra antiga adiantaria a hora em 1 hora',
+    certo: (v) => !ehVerdade(v),
+    valor: (o) => (o === '0' || o === '1' ? '0' : 'false'),
+  },
+]
+
+function Recomendado({ s, aplicar }: { s: Secao; aplicar: () => void }) {
+  if (!s.valores) return null
+  const itens = RECOMENDADO.filter((r) => s.valores && r.k in s.valores)
+  if (itens.length === 0) return null
+  const faltam = itens.filter((r) => !r.certo(s.valor(r.k)))
+  return (
+    <aside className="recomendado" aria-label="Configuração recomendada">
+      <div className="recomendado-topo">
+        <IconeDica tamanho={18} />
+        <strong>Configuração recomendada</strong>
+      </div>
+      <p className="fraco">
+        Com a hora certa, as gravações ficam com o horário real e a busca acha o que você procura. O servidor de hora fica como
+        está.
+      </p>
+      <ul className="recomendado-lista">
+        {itens.map((r) => {
+          const ok = r.certo(s.valor(r.k))
+          return (
+            <li key={r.k} className={ok ? 'ok' : ''}>
+              <span className="recomendado-marca" aria-hidden="true">
+                {ok ? '✓' : '○'}
+              </span>
+              <span>
+                <strong>{r.titulo}</strong> — {r.porque}
+                {ok && <span className="sr-only"> (já está assim)</span>}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {faltam.length > 0 ? (
+        <div className="acoes">
+          <button
+            type="button"
+            onClick={() => {
+              for (const r of faltam) s.mudar(r.k, r.valor(s.valores?.[r.k] ?? ''))
+              aplicar()
+            }}
+          >
+            Aplicar o recomendado
+          </button>
+          <span className="fraco">
+            {faltam.length} {faltam.length === 1 ? 'item muda' : 'itens mudam'}; você revisa antes de gravar.
+          </span>
+        </div>
+      ) : (
+        <p className="recomendado-ok">✓ O gravador já está com a configuração recomendada.</p>
+      )}
+    </aside>
   )
 }
 
