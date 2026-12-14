@@ -3,13 +3,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as api from './api'
 import type { EstadoTela, Gravador } from './api'
+import { Arvore, mesma } from './Arvore'
+import type { Escolha } from './Arvore'
 import { Camera, CameraFoco, useAcao } from './Gravadores'
 import { useSituacao } from './situacao'
 
-interface Escolha {
-  gravador: string
-  canal: number
-}
 
 type Layout = '1' | '4' | '9' | '16' | 'destaque'
 const LAYOUTS: [Layout, string, number][] = [
@@ -32,7 +30,6 @@ function lerGuardado(): { escolhas: Escolha[]; layout: Layout } {
   return { escolhas: [], layout: '4' }
 }
 
-const mesma = (a: Escolha, b: Escolha) => a.gravador === b.gravador && a.canal === b.canal
 
 export default function AoVivo({ estado }: { estado: EstadoTela }) {
   const gravadores = estado.gravadores
@@ -40,14 +37,6 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
   const [pagina, setPagina] = useState(0)
   const [foco, setFoco] = useState<Escolha | null>(null)
   const [aviso, setAviso] = useState('')
-  const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set())
-  const expandir = (id: string) =>
-    setExpandidos((x) => {
-      const n = new Set(x)
-      if (n.has(id)) n.delete(id)
-      else n.add(id)
-      return n
-    })
   const [erro, ocupado, rodar] = useAcao()
   const sit = useSituacao(gravadores.map((g) => g.id).join(','))
 
@@ -109,63 +98,7 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
 
   return (
     <div className="aovivo">
-      <aside className="cartao lateral" aria-label="Gravadores e câmeras">
-        <div className="lateral-topo">
-          <h2>Gravadores</h2>
-          {escolhas.length > 0 && (
-            <button type="button" className="secundario pequeno" onClick={() => mudar([])}>
-              Limpar
-            </button>
-          )}
-        </div>
-        {gravadores.map((gr) => {
-          const st = sit?.[gr.id]
-          const aberto = expandidos.has(gr.id)
-          const noMosaico = escolhas.filter((e) => e.gravador === gr.id).length
-          return (
-            <div key={gr.id} className={`arvore-gravador${aberto ? ' aberto' : ''}`}>
-              <div className="arvore-topo">
-                <button
-                  type="button"
-                  className="arvore-expandir"
-                  aria-expanded={aberto}
-                  aria-controls={`canais-${gr.id}`}
-                  onClick={() => expandir(gr.id)}
-                >
-                  <span className="seta" aria-hidden="true">
-                    ›
-                  </span>
-                  <span className={`ponto ${st ? (st.online ? 'no-ar' : 'fora') : ''}`} title={st ? (st.online ? 'No ar' : 'Fora do ar') : 'Conferindo'} />
-                  <span className="arvore-nome">
-                    <strong>{gr.nome}</strong>
-                    <span className="fraco mono">
-                      {gr.endereco} · {noMosaico > 0 ? `${noMosaico}/${gr.canais.length} no mosaico` : `${gr.canais.length} câmeras`}
-                    </span>
-                  </span>
-                </button>
-                <button type="button" className="secundario pequeno" onClick={() => todasDe(gr)} aria-label={`Todas as câmeras de ${gr.nome}`}>
-                  Todas
-                </button>
-              </div>
-              {aberto && (
-              <ul className="arvore-canais" id={`canais-${gr.id}`}>
-                {gr.canais.map((c) => {
-                  const e = { gravador: gr.id, canal: c.numero }
-                  const no = escolhas.some((x) => mesma(x, e))
-                  return (
-                    <li key={c.numero}>
-                      <button type="button" className={`canal${no ? ' escolhido' : ''}`} aria-pressed={no} onClick={() => alternar(e)}>
-                        {String(c.numero).padStart(2, '0')} · {c.nome || `Câmera ${c.numero}`}
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-              )}
-            </div>
-          )
-        })}
-      </aside>
+      <Arvore gravadores={gravadores} situacao={sit} escolhas={escolhas} alternar={alternar} todas={todasDe} limpar={() => mudar([])} />
 
       <section className="aovivo-centro">
         <div className="barra-acoes">

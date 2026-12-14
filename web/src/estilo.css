@@ -1555,3 +1555,151 @@ button.quadro:hover:not(:disabled) {
   border-radius: 14px;
   background: var(--vidro);
 }
+
+/* Gravações: período e linha do tempo */
+.periodo-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.periodo-topo p {
+  margin: 0;
+}
+
+.periodo-campos {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--borda);
+}
+
+.periodo-campos .campo {
+  margin: 0;
+}
+
+.periodo-campos button {
+  margin-bottom: 1px;
+}
+
+.linha-tempo-topo {
+  justify-content: space-between;
+}
+
+.regua,
+.linha-tempo {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.linha-tempo {
+  margin: 6px 0;
+}
+
+.linha-tempo > .erro {
+  grid-column: 2;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.regua-faixa {
+  position: relative;
+  height: 18px;
+  font-size: 0.75rem;
+  color: var(--fraco);
+  font-variant-numeric: tabular-nums;
+}
+
+.regua-faixa span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.regua-faixa span:first-child {
+  transform: none;
+}
+
+.regua-faixa span:last-child {
+  transform: translateX(-100%);
+}
+
+.regua-rotulo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.88rem;
+}
+
+.regua-rotulo strong,
+.regua-rotulo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.faixa {
+  position: relative;
+  height: 34px;
+  width: 100%;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--borda);
+  background: var(--vidro-forte);
+  overflow: hidden;
+  cursor: crosshair;
+}
+
+button.faixa:hover:not(:disabled) {
+  background: var(--cartao);
+  border-color: var(--secundaria);
+}
+
+.faixa .bloco {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  min-width: 2px;
+  border-radius: 6px;
+  background: var(--secundaria);
+  opacity: 0.85;
+}
+
+.faixa .bloco.desconhecido {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--fraco) 25%, transparent) 0 6px,
+    transparent 6px 12px
+  );
+}
+
+.trechos {
+  margin-top: 14px;
+}
+
+.trechos summary {
+  cursor: pointer;
+  color: var(--fraco);
+}
+
+.acoes-linha {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+div.quadro {
+  position: relative;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid var(--vidro-borda);
+  box-shadow: var(--sombra);
+  background: #000;
+  color: #fff;
+}

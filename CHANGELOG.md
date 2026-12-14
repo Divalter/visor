@@ -60,6 +60,12 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   Gravações, Configurar, Testar conexão, Editar, Excluir); **cadastro e
   edição num modal** (Esc fecha); "Buscar na rede" abre a varredura no
   próprio cabeçalho.
+- **Aba Gravações** (ao lado do Ao vivo): até 4 câmeras de um ou vários
+  gravadores, período com atalhos (última hora, hoje, ontem), **linha do
+  tempo** por câmera com o que há gravado; clicar numa faixa toca a partir
+  daquele ponto; **assistir todas juntas** do mesmo horário; lista de
+  trechos com assistir e baixar. Gravador só de vídeo toca o período direto.
+- A aba aberta fica no endereço (`#aovivo`, `#gravacoes`): recarregar mantém.
 - **Ao vivo:** gravadores **recolhidos** na lista, com expandir para
   escolher as câmeras e a contagem das que estão no mosaico.
 - **Aba Arquivos:** baixar o `.dav` original.

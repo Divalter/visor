@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
 import type { Arquivo, EstadoTela, Info, Saida } from './api'
 import AoVivo from './AoVivo'
-import { IconeArquivo, IconeCamera, IconeGravador, IconeLua, IconeRede, IconeSol } from './icones'
+import { IconeArquivo, IconeCamera, IconeGravador, IconeHistorico, IconeLua, IconeRede, IconeSol } from './icones'
+import Reproducao from './Reproducao'
 import { useTema } from './tema'
 import Gravadores, { Cofre } from './Gravadores'
 import { duracao, horaGravador, navegadorToca, tamanho } from './formato'
@@ -53,10 +54,23 @@ function useEstado(): [EstadoTela, boolean, () => void] {
   return [estado, conectado, atualizar]
 }
 
+type Aba = 'gravadores' | 'aovivo' | 'gravacoes' | 'arquivos'
+const ABAS: Aba[] = ['gravadores', 'aovivo', 'gravacoes', 'arquivos']
+
+// A aba fica no endereço (#aovivo, #gravacoes…): recarregar mantém a aba.
+function abaDoEndereco(): Aba {
+  const h = location.hash.slice(1) as Aba
+  return ABAS.includes(h) ? h : 'gravadores'
+}
+
 export default function App() {
   const [estado, conectado, atualizar] = useEstado()
   const arquivos = estado.arquivos
-  const [aba, setAba] = useState<'gravadores' | 'aovivo' | 'arquivos'>('gravadores')
+  const [aba, setAbaEstado] = useState<Aba>(abaDoEndereco)
+  const setAba = (a: Aba) => {
+    setAbaEstado(a)
+    history.replaceState(null, '', a === 'gravadores' ? location.pathname : `#${a}`)
+  }
   const [envios, setEnvios] = useState<Envio[]>([])
   const [arrastando, setArrastando] = useState(false)
   const [fechado, setFechado] = useState(false)
@@ -120,6 +134,9 @@ export default function App() {
             <button type="button" role="tab" aria-selected={aba === 'aovivo'} onClick={() => setAba('aovivo')}>
               <IconeCamera /> Ao vivo
             </button>
+            <button type="button" role="tab" aria-selected={aba === 'gravacoes'} onClick={() => setAba('gravacoes')}>
+              <IconeHistorico /> Gravações
+            </button>
             <button type="button" role="tab" aria-selected={aba === 'arquivos'} onClick={() => setAba('arquivos')}>
               <IconeArquivo /> Arquivos .dav{arquivos.length > 0 && ` (${arquivos.length})`}
             </button>
@@ -159,11 +176,13 @@ export default function App() {
 
       {aba === 'gravadores' ? (
         <Gravadores estado={estado} />
-      ) : aba === 'aovivo' ? (
-        estado.cofre.aberto ? (
+      ) : aba === 'aovivo' || aba === 'gravacoes' ? (
+        !estado.cofre.aberto ? (
+          <Cofre existe={estado.cofre.existe} />
+        ) : aba === 'aovivo' ? (
           <AoVivo estado={estado} />
         ) : (
-          <Cofre existe={estado.cofre.existe} />
+          <Reproducao estado={estado} />
         )
       ) : (
         <>

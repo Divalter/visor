@@ -567,13 +567,13 @@ export function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador:
 }
 
 // paraCampo escreve a data no formato do <input type="datetime-local">.
-function paraCampo(d: Date): string {
+export function paraCampo(d: Date): string {
   const dois = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T${dois(d.getHours())}:${dois(d.getMinutes())}`
 }
 
 // semFuso tira o "Z" das horas do gravador (que vêm como UTC só por formato).
-function semFuso(iso: string): string {
+export function semFuso(iso: string): string {
   return iso.replace(/Z$/, '').slice(0, 19)
 }
 
