@@ -40,6 +40,16 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   - sempre: revisão do que muda, cópia anterior em
     `~/.local/share/davlivre/copias/`, conferência depois, **Desfazer**,
     segunda confirmação para rede e protocolos, senhas nunca expostas.
+- **Aba Ao vivo:** mosaico com câmeras de **vários gravadores**, escolhidas
+  na lista ao lado (gravador → câmeras, "Todas"); layouts 1, 2×2, 3×3, 4×4
+  e **Destaque 1+5**; páginas; lembra a escolha; **Foto do mosaico** salva
+  um JPG por câmera em `<pasta das gravações>/fotos/<data-hora>/`.
+- **Lista de gravadores:** situação **No ar / Fora do ar** (só uma conexão
+  TCP, sem login, a cada 30 s), filtro e busca por nome, IP ou modelo.
+- **Cadastro:** **Testar conexão** (portas, ONVIF e realm, sem senha).
+- **Visual:** topo fixo com as redes deste computador, superfícies
+  translúcidas, botões e abas em pílula, chips. Tudo em CSS local, sem
+  fonte, ícone ou script de fora.
 - **Aba Arquivos:** baixar o `.dav` original.
 - **`abrir`:** `--cofre` e `--gravacoes`.
 - **Por baixo:** cliente RTSP (H.264/H.265, Digest/Basic), API HTTP do

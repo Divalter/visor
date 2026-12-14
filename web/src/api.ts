@@ -312,3 +312,22 @@ export const relogio = (id: string) =>
 export const acertarHora = (id: string) =>
   pedirJSON<{ relogio?: string; deslocamentoMs?: number; aviso?: string }>('POST', `/api/gravadores/${id}/hora`, {})
 export const reiniciar = (id: string) => pedir('POST', `/api/gravadores/${id}/reiniciar`, { confirmado: true })
+
+// Situação, teste de conexão e foto do mosaico.
+export interface Situacao {
+  online: boolean
+  ms?: number
+}
+export const situacao = async () =>
+  (await pedirJSON<{ situacao: Record<string, Situacao> }>('GET', '/api/gravadores/situacao')).situacao
+
+export interface Teste {
+  achado: AchadoVarredura
+  parece: boolean
+  ms: number
+}
+export const testarEndereco = (endereco: string, portaHttp: number, portaRtsp: number) =>
+  pedirJSON<Teste>('POST', '/api/rede/testar', { endereco, portaHttp, portaRtsp })
+
+export const salvarFotos = (cameras: { gravador: string; canal: number }[]) =>
+  pedirJSON<{ pasta: string; salvas: string[] | null; erros: string[] | null }>('POST', '/api/fotos', { cameras })

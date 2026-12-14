@@ -85,7 +85,11 @@ Na aba **Gravadores** da tela:
 4. **Gravações no aparelho:** escolha a câmera e o período (na hora do
    gravador), assista direto ou baixe o `.dav`, que vai para a aba
    **Arquivos .dav** para converter.
-5. **Configurar:** hora (acertar agora, NTP, fuso, horário de verão), rede,
+5. **Aba Ao vivo:** junte câmeras de vários gravadores no mesmo mosaico
+   (1, 2×2, 3×3, 4×4 ou destaque 1+5) e salve a foto de todas de uma vez
+   (vai para `fotos/` dentro da pasta das gravações). A lista de gravadores
+   mostra quem está no ar, sem fazer login.
+6. **Configurar:** hora (acertar agora, NTP, fuso, horário de verão), rede,
    câmeras (nome e codificação), protocolos (RTSP, ONVIF, SSH, UPnP, DDNS),
    sistema (nome, reiniciar) e **Avançado** (todos os campos). Toda
    gravação mostra antes o que vai mudar, guarda uma cópia da configuração

@@ -167,6 +167,61 @@ describe('Gravadores', () => {
   })
 })
 
+describe('Painel novo', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const g1 = { id: 'g1', nome: 'Loja 1', endereco: '10.0.0.5', portaHttp: 80, portaRtsp: 554, usuario: 'admin', canais: [{ numero: 1, nome: 'Portão' }, { numero: 2, nome: 'Fundos' }] }
+  const g2 = { id: 'g2', nome: 'Depósito', endereco: '10.0.1.5', portaHttp: 80, portaRtsp: 554, usuario: 'admin', canais: [{ numero: 1, nome: 'Doca' }] }
+  const base = { arquivos: [], cofre: { existe: true, aberto: true }, gravadores: [g1, g2], gravacoes: [] }
+
+  it('mostra quem está no ar, filtra e procura', async () => {
+    simular(base, { '/api/gravadores/situacao': { situacao: { g1: { online: true, ms: 3 }, g2: { online: false } } } })
+    render(<App />)
+    expect(await screen.findByRole('button', { name: 'No ar (1)' })).toBeInTheDocument()
+    expect(screen.getByRole('article', { name: 'Loja 1' })).toHaveTextContent('No ar')
+    expect(screen.getByRole('article', { name: 'Depósito' })).toHaveTextContent('Fora do ar')
+    fireEvent.click(screen.getByRole('button', { name: 'Fora do ar (1)' }))
+    expect(screen.queryByRole('article', { name: 'Loja 1' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Todos (2)' }))
+    fireEvent.change(screen.getByLabelText('Procurar gravador'), { target: { value: '10.0.0' } })
+    expect(screen.getByRole('article', { name: 'Loja 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('article', { name: 'Depósito' })).toBeNull()
+  })
+
+  it('testa a conexão sem login no cadastro', async () => {
+    simular(base, {
+      '/api/rede/testar': { parece: true, ms: 40, achado: { ip: '10.0.0.9', portas: [80, 554], realm: 'Login to XYZ' } },
+    })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar gravador' }))
+    fireEvent.change(screen.getByLabelText('Endereço (IP ou nome)'), { target: { value: '10.0.0.9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Testar conexão' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Respondeu nas portas 80, 554 · identifica-se como “Login to XYZ”')
+    const init = chamadas.find((c) => c.url === '/api/rede/testar')?.init ?? {}
+    expect(JSON.parse(String(init.body))).toEqual({ endereco: '10.0.0.9', portaHttp: 80, portaRtsp: 554 })
+  })
+
+  it('monta o mosaico com câmeras de dois gravadores e salva a foto', async () => {
+    localStorage.clear()
+    simular(base, { '/api/fotos': { pasta: '/home/x/Vídeos/davlivre/fotos/agora', salvas: ['a.jpg', 'b.jpg'], erros: null } })
+    render(<App />)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Ao vivo' }))
+    expect(screen.getByText(/Escolha câmeras na lista/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Todas as câmeras de Loja 1' }))
+    fireEvent.click(screen.getByRole('button', { name: '01 · Doca' }))
+    expect(screen.getByRole('button', { name: 'Abrir Doca (Depósito)' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: /^Abrir / })).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Destaque 1+5' }))
+    expect(JSON.parse(localStorage.getItem('davlivre.mosaico') ?? '{}').layout).toBe('destaque')
+    fireEvent.click(screen.getByRole('button', { name: 'Foto do mosaico' }))
+    expect(await screen.findByText(/2 fotos salvas em/)).toBeInTheDocument()
+    const init = chamadas.find((c) => c.url === '/api/fotos')?.init ?? {}
+    expect(JSON.parse(String(init.body)).cameras).toHaveLength(3)
+    // Tirar uma câmera.
+    fireEvent.click(screen.getByRole('button', { name: '01 · Doca' }))
+    expect(screen.getAllByRole('button', { name: /^Abrir / })).toHaveLength(2)
+  })
+})
+
 describe('Varredura de redes', () => {
   afterEach(() => vi.unstubAllGlobals())
 

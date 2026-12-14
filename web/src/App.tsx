@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
 import type { Arquivo, EstadoTela, Info, Saida } from './api'
-import Gravadores from './Gravadores'
+import AoVivo from './AoVivo'
+import Gravadores, { Cofre } from './Gravadores'
 import { duracao, horaGravador, navegadorToca, tamanho } from './formato'
 
 interface Envio {
@@ -53,11 +54,18 @@ function useEstado(): [EstadoTela, boolean, () => void] {
 export default function App() {
   const [estado, conectado, atualizar] = useEstado()
   const arquivos = estado.arquivos
-  const [aba, setAba] = useState<'gravadores' | 'arquivos'>('gravadores')
+  const [aba, setAba] = useState<'gravadores' | 'aovivo' | 'arquivos'>('gravadores')
   const [envios, setEnvios] = useState<Envio[]>([])
   const [arrastando, setArrastando] = useState(false)
   const [fechado, setFechado] = useState(false)
   const entrada = useRef<HTMLInputElement>(null)
+  const [redes, setRedes] = useState<string[]>([])
+  useEffect(() => {
+    api
+      .redesLocais()
+      .then((r) => setRedes(Array.isArray(r) ? r : []))
+      .catch(() => {})
+  }, [])
 
   const enviarTodos = async (lista: FileList | File[]) => {
     for (const f of Array.from(lista)) {
@@ -98,9 +106,16 @@ export default function App() {
           <h1>davlivre</h1>
           <p className="sub">Câmeras e gravações dos gravadores, e vídeos .dav. Tudo fica neste computador.</p>
         </div>
-        <button type="button" className="secundario" onClick={() => void fechar()}>
-          Fechar o davlivre
-        </button>
+        <div className="topo-acoes">
+          {redes.length > 0 && (
+            <span className="chip-rede mono" title="Redes deste computador">
+              {redes.join(' · ')}
+            </span>
+          )}
+          <button type="button" className="secundario" onClick={() => void fechar()}>
+            Fechar o davlivre
+          </button>
+        </div>
       </header>
 
       {!conectado && (
@@ -113,6 +128,9 @@ export default function App() {
         <button type="button" role="tab" aria-selected={aba === 'gravadores'} onClick={() => setAba('gravadores')}>
           Gravadores
         </button>
+        <button type="button" role="tab" aria-selected={aba === 'aovivo'} onClick={() => setAba('aovivo')}>
+          Ao vivo
+        </button>
         <button type="button" role="tab" aria-selected={aba === 'arquivos'} onClick={() => setAba('arquivos')}>
           Arquivos .dav{arquivos.length > 0 && ` (${arquivos.length})`}
         </button>
@@ -120,6 +138,12 @@ export default function App() {
 
       {aba === 'gravadores' ? (
         <Gravadores estado={estado} />
+      ) : aba === 'aovivo' ? (
+        estado.cofre.aberto ? (
+          <AoVivo estado={estado} />
+        ) : (
+          <Cofre existe={estado.cofre.existe} />
+        )
       ) : (
         <>
 

@@ -256,6 +256,7 @@ func (s *servidor) rotas() http.Handler {
 	m.HandleFunc("POST /api/encerrar", s.handleEncerrar)
 	s.rotasGravadores(m)
 	s.rotasConfig(m)
+	s.rotasPainel(m)
 	m.HandleFunc("GET /", s.handleTela)
 	return s.protecao(m)
 }

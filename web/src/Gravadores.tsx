@@ -5,10 +5,11 @@ import type { Cadastro, EstadoTela, Gravacao, Gravador, Trecho } from './api'
 import { assistir, mseDisponivel, Reprodutor, tipos } from './aovivo'
 import type { EstadoCamera, PedidoCamera } from './aovivo'
 import { duracao, horaGravador, tamanho } from './formato'
+import { useSituacao } from './situacao'
 import Configuracao from './Configuracao'
 
 // useAcao roda uma chamada guardando a mensagem de erro e o "ocupado".
-function useAcao(): [string, boolean, (f: () => Promise<unknown>) => Promise<boolean>, (m: string) => void] {
+export function useAcao(): [string, boolean, (f: () => Promise<unknown>) => Promise<boolean>, (m: string) => void] {
   const [erro, setErro] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const rodar = async (f: () => Promise<unknown>) => {
@@ -32,9 +33,21 @@ export default function Gravadores({ estado }: { estado: EstadoTela }) {
   const [editando, setEditando] = useState<{ gravador?: Gravador; inicial?: Partial<Cadastro> } | null>(null)
   const [erro, , rodar] = useAcao()
 
+  const [filtro, setFiltro] = useState<'todos' | 'no-ar' | 'fora'>('todos')
+  const [busca, setBusca] = useState('')
+  const sit = useSituacao(estado.gravadores.map((g) => g.id).join(','), estado.cofre.aberto && !aberto && !editando)
+
   if (!estado.cofre.aberto) return <Cofre existe={estado.cofre.existe} />
 
   const atual = estado.gravadores.find((g) => g.id === aberto)
+  const noAr = estado.gravadores.filter((g) => sit?.[g.id]?.online).length
+  const fora = sit ? estado.gravadores.filter((g) => sit[g.id] && !sit[g.id].online).length : 0
+  const termo = busca.trim().toLowerCase()
+  const lista = estado.gravadores.filter((g) => {
+    if (filtro === 'no-ar' && !sit?.[g.id]?.online) return false
+    if (filtro === 'fora' && !(sit?.[g.id] && !sit[g.id].online)) return false
+    return !termo || [g.nome, g.endereco, g.modelo ?? ''].some((x) => x.toLowerCase().includes(termo))
+  })
   return (
     <>
       <Gravacoes gravacoes={estado.gravacoes} gravadores={estado.gravadores} pasta={estado.pastaGravacoes} />
@@ -54,12 +67,43 @@ export default function Gravadores({ estado }: { estado: EstadoTela }) {
             </button>
           </div>
           {erro && <p className="erro">{erro}</p>}
-          {estado.gravadores.length === 0 && (
+          {estado.gravadores.length === 0 ? (
             <p className="vazio">Nenhum gravador cadastrado. Cadastre o primeiro com o endereço, o usuário e a senha dele.</p>
+          ) : (
+            <div className="barra-acoes filtros">
+              <div className="chips" role="group" aria-label="Filtrar gravadores">
+                {(
+                  [
+                    ['todos', `Todos (${estado.gravadores.length})`],
+                    ['no-ar', `No ar (${noAr})`],
+                    ['fora', `Fora do ar (${fora})`],
+                  ] as const
+                ).map(([k, r]) => (
+                  <button key={k} type="button" className={`chip${filtro === k ? ' ativo' : ''}`} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                className="busca-texto"
+                aria-label="Procurar gravador"
+                placeholder="Procurar por nome, IP ou modelo"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+              />
+            </div>
           )}
+          {estado.gravadores.length > 0 && lista.length === 0 && <p className="vazio">Nenhum gravador com esse filtro.</p>}
           <div className="grade-gravadores">
-            {estado.gravadores.map((g) => (
-              <CartaoGravador key={g.id} gravador={g} abrir={() => setAberto(g.id)} editar={() => setEditando({ gravador: g })} />
+            {lista.map((g) => (
+              <CartaoGravador
+                key={g.id}
+                gravador={g}
+                situacao={sit?.[g.id]}
+                abrir={() => setAberto(g.id)}
+                editar={() => setEditando({ gravador: g })}
+              />
             ))}
           </div>
           <BuscaRede
@@ -237,7 +281,7 @@ function BuscaRede({ nomeDe, cadastrar }: { nomeDe: (id: string) => string; cada
   )
 }
 
-function Cofre({ existe }: { existe: boolean }) {
+export function Cofre({ existe }: { existe: boolean }) {
   const [senha, setSenha] = useState('')
   const [repetir, setRepetir] = useState('')
   const [erro, ocupado, rodar, setErro] = useAcao()
@@ -323,13 +367,37 @@ function TrocarSenha() {
   )
 }
 
-function CartaoGravador({ gravador: g, abrir, editar }: { gravador: Gravador; abrir: () => void; editar: () => void }) {
+function Selo({ situacao: st }: { situacao?: api.Situacao }) {
+  if (!st) return <span className="selo">Conferindo…</span>
+  return st.online ? (
+    <span className="selo ok" title={`Respondeu em ${st.ms} ms`}>
+      No ar
+    </span>
+  ) : (
+    <span className="selo erro">Fora do ar</span>
+  )
+}
+
+function CartaoGravador({
+  gravador: g,
+  situacao: st,
+  abrir,
+  editar,
+}: {
+  gravador: Gravador
+  situacao?: api.Situacao
+  abrir: () => void
+  editar: () => void
+}) {
   const [erro, , rodar] = useAcao()
   return (
-    <article className="cartao" aria-label={g.nome}>
+    <article className="cartao gravador" aria-label={g.nome}>
       <header className="cartao-topo">
-        <strong>{g.nome}</strong>
-        <span className="fraco">{g.modelo}</span>
+        <div>
+          <strong>{g.nome}</strong>
+          <div className="fraco">{g.modelo}</div>
+        </div>
+        <Selo situacao={st} />
       </header>
       <p className="fraco">
         {g.endereco} · {g.canais.length} {g.canais.length === 1 ? 'câmera' : 'câmeras'} · usuário {g.usuario}
@@ -370,6 +438,19 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
   const [erro, ocupado, rodar] = useAcao()
   const [avisos, setAvisos] = useState<string[] | null>(null)
   const [semCgi, setSemCgi] = useState(!!gravador?.semCgi)
+  const [teste, setTeste] = useState<api.Teste | null>(null)
+  const [testando, setTestando] = useState(false)
+  const [erroTeste, setErroTeste] = useState('')
+  const testar = () => {
+    setTestando(true)
+    setErroTeste('')
+    setTeste(null)
+    api
+      .testarEndereco(c.endereco.trim(), c.portaHttp, c.portaRtsp)
+      .then(setTeste)
+      .catch((e: Error) => setErroTeste(e.message))
+      .finally(() => setTestando(false))
+  }
   const campo = (k: keyof Cadastro, rotulo: string, tipo = 'text', extra: Partial<InputHTMLAttributes<HTMLInputElement>> = {}) => (
     <label className="campo">
       <span>{rotulo}</span>
@@ -443,16 +524,45 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
         O davlivre confere o usuário e a senha no gravador (uma tentativa só, para não bloquear o usuário) e lê o modelo e as
         câmeras.
       </p>
+      {erroTeste && <p className="erro">{erroTeste}</p>}
+      {teste && <ResultadoTeste teste={teste} portaHttp={c.portaHttp} portaRtsp={c.portaRtsp} />}
       {erro && <p className="erro">{erro}</p>}
       <div className="acoes">
         <button type="submit" disabled={ocupado}>
           {ocupado ? 'Conferindo no gravador…' : 'Salvar'}
+        </button>
+        <button type="button" className="secundario" disabled={testando || !c.endereco.trim()} onClick={testar}>
+          {testando ? 'Testando…' : 'Testar conexão'}
         </button>
         <button type="button" className="secundario" onClick={fechar}>
           Cancelar
         </button>
       </div>
     </form>
+  )
+}
+
+// ResultadoTeste mostra o que o endereço respondeu, sem login.
+function ResultadoTeste({ teste: t, portaHttp, portaRtsp }: { teste: api.Teste; portaHttp: number; portaRtsp: number }) {
+  const a = t.achado
+  const portas = a.portas ?? []
+  if (portas.length === 0)
+    return (
+      <p className="aviso" role="status">
+        Nada respondeu nas portas {portaHttp} e {portaRtsp}. Confira o endereço, as portas e se este computador alcança essa rede.
+      </p>
+    )
+  const partes = [
+    `Respondeu nas portas ${portas.join(', ')}`,
+    !portas.includes(portaHttp) && `porta HTTP ${portaHttp} fechada`,
+    !portas.includes(portaRtsp) && `porta RTSP ${portaRtsp} fechada (sem vídeo)`,
+    a.realm && `identifica-se como “${a.realm}”`,
+    (a.modelo || a.nome) && `ONVIF: ${[a.fabricante, a.modelo, a.nome].filter(Boolean).join(' ')}`,
+  ].filter(Boolean)
+  return (
+    <p className={t.parece ? 'resultado-ok' : 'aviso'} role="status">
+      {partes.join(' · ')}.{!t.parece && ' Não parece um gravador.'} Nenhuma senha foi enviada.
+    </p>
   )
 }
 
@@ -588,7 +698,7 @@ function Painel({ gravador: g, gravacoes, voltar }: { gravador: Gravador; gravac
 }
 
 // Camera toca uma câmera (ao vivo ou trecho gravado).
-function Camera({ pedido, children }: { pedido: PedidoCamera; children?: ReactNode }) {
+export function Camera({ pedido, children }: { pedido: PedidoCamera; children?: ReactNode }) {
   const video = useRef<HTMLVideoElement>(null)
   const [estado, setEstado] = useState<EstadoCamera>({ estado: 'conectando' })
   const [falha, setFalha] = useState('')
@@ -650,7 +760,7 @@ const NOMES_PTZ: Record<string, string> = {
   FocusFar: 'Foco longe',
 }
 
-function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador: Gravador; canal: number; gravando?: Gravacao; voltar: () => void }) {
+export function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador: Gravador; canal: number; gravando?: Gravacao; voltar: () => void }) {
   const [velocidade, setVelocidade] = useState(4)
   const [erro, ocupado, rodar] = useAcao()
   const nome = g.canais.find((c) => c.numero === canal)?.nome || `Câmera ${canal}`
