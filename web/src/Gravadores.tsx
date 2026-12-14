@@ -152,7 +152,9 @@ export function FormGravador({
     usuario: gravador?.usuario ?? 'admin',
     senha: '',
     qtdCanais: gravador?.semCgi ? gravador.canais.length : undefined,
+    protocolo: gravador?.protocolo ?? inicial?.protocolo ?? '',
   })
+  const onvif = c.protocolo === 'onvif'
   const [erro, ocupado, rodar] = useAcao()
   const [avisos, setAvisos] = useState<string[] | null>(null)
   const [semCgi, setSemCgi] = useState(!!gravador?.semCgi)
@@ -200,7 +202,7 @@ export function FormGravador({
         void rodar(async () => {
           let r
           try {
-            r = await api.salvarGravador(semCgi ? c : { ...c, qtdCanais: undefined }, gravador?.id)
+            r = await api.salvarGravador(semCgi && !onvif ? c : { ...c, qtdCanais: undefined }, gravador?.id)
           } catch (e) {
             if (e instanceof api.ErroAPI && e.dados.semCgi) setSemCgi(true)
             throw e
@@ -218,10 +220,18 @@ export function FormGravador({
       }}
     >
       <h2>{gravador ? `Editar ${gravador.nome}` : 'Cadastrar gravador'}</h2>
+      <div className="chips" role="group" aria-label="Como falar com o gravador">
+        <button type="button" className={`chip${onvif ? '' : ' ativo'}`} aria-pressed={!onvif} onClick={() => setC({ ...c, protocolo: '' })}>
+          Intelbras (API HTTP)
+        </button>
+        <button type="button" className={`chip${onvif ? ' ativo' : ''}`} aria-pressed={onvif} onClick={() => setC({ ...c, protocolo: 'onvif' })}>
+          Outras marcas (ONVIF)
+        </button>
+      </div>
       <div className="campos">
         {campo('nome', 'Nome', 'text', { required: true, placeholder: 'Loja Centro' })}
         {campo('endereco', 'Endereço (IP ou nome)', 'text', { required: true, placeholder: '192.168.1.108' })}
-        {campo('portaHttp', 'Porta HTTP', 'number', { min: 1, max: 65535 })}
+        {campo('portaHttp', onvif ? 'Porta ONVIF (HTTP)' : 'Porta HTTP', 'number', { min: 1, max: 65535 })}
         {campo('portaRtsp', 'Porta RTSP', 'number', { min: 1, max: 65535 })}
         {campo('usuario', 'Usuário', 'text', { required: true, autoComplete: 'off' })}
         {campo('senha', 'Senha', 'password', {
@@ -229,9 +239,16 @@ export function FormGravador({
           autoComplete: 'new-password',
           placeholder: gravador ? 'em branco = manter a atual' : '',
         })}
-        {semCgi && campo('qtdCanais', 'Quantas câmeras o gravador tem', 'number', { min: 1, max: 256, required: true })}
+        {semCgi && !onvif && campo('qtdCanais', 'Quantas câmeras o gravador tem', 'number', { min: 1, max: 256, required: true })}
       </div>
-      {semCgi && (
+      {onvif && (
+        <p className="aviso">
+          Pelo ONVIF funcionam o ao vivo, a foto e o PTZ; busca e download de gravações e configuração ainda não. Em muitos
+          gravadores o ONVIF vem desligado de fábrica e tem usuários próprios: ative-o e crie o usuário na configuração de
+          rede do próprio gravador antes de cadastrar.
+        </p>
+      )}
+      {semCgi && !onvif && (
         <p className="aviso">
           Confira primeiro a senha: nesses gravadores, senha errada também aparece como "Invalid Authority". Se ela estiver certa,
           informe quantas câmeras o gravador tem: o Visor confere a senha pelo vídeo (RTSP) e libera o ao vivo e a reprodução
@@ -343,7 +360,8 @@ function Painel({
   voltar: () => void
   abaInicial?: AbaPainel
 }) {
-  const [aba, setAba] = useState<AbaPainel>(g.semCgi && abaInicial === 'config' ? 'aovivo' : abaInicial)
+  const onvif = api.ehONVIF(g)
+  const [aba, setAba] = useState<AbaPainel>((g.semCgi && abaInicial === 'config') || (onvif && abaInicial !== 'aovivo') ? 'aovivo' : abaInicial)
   const [foco, setFoco] = useState<number | null>(null)
   const [layout, setLayout] = useState(() => (g.canais.length <= 1 ? 1 : g.canais.length <= 4 ? 4 : g.canais.length <= 9 ? 9 : 16))
   const [pagina, setPagina] = useState(0)
@@ -361,10 +379,12 @@ function Painel({
           <button type="button" role="tab" aria-selected={aba === 'aovivo'} onClick={() => setAba('aovivo')}>
             Ao vivo
           </button>
-          <button type="button" role="tab" aria-selected={aba === 'gravacoes'} onClick={() => setAba('gravacoes')}>
-            {g.semCgi ? 'Reproduzir período' : 'Gravações no aparelho'}
-          </button>
-          {!g.semCgi && (
+          {!onvif && (
+            <button type="button" role="tab" aria-selected={aba === 'gravacoes'} onClick={() => setAba('gravacoes')}>
+              {g.semCgi ? 'Reproduzir período' : 'Gravações no aparelho'}
+            </button>
+          )}
+          {!g.semCgi && !onvif && (
             <button type="button" role="tab" aria-selected={aba === 'config'} onClick={() => setAba('config')}>
               Configurar
             </button>
@@ -491,7 +511,11 @@ const NOMES_PTZ: Record<string, string> = {
 export function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador: Gravador; canal: number; gravando?: Gravacao; voltar: () => void }) {
   const [velocidade, setVelocidade] = useState(4)
   const [erro, ocupado, rodar] = useAcao()
-  const nome = g.canais.find((c) => c.numero === canal)?.nome || `Câmera ${canal}`
+  const cam = g.canais.find((c) => c.numero === canal)
+  const nome = cam?.nome || `Câmera ${canal}`
+  const onvif = api.ehONVIF(g)
+  // Pelo ONVIF o cadastro já sabe quais câmeras têm PTZ.
+  const comPTZ = !g.semCgi && (!onvif || !!cam?.ptz)
 
   const botaoPTZ = (codigo: string, rotulo: string) => {
     if (!codigo) return <span key="meio" />
@@ -547,15 +571,17 @@ export function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador:
       {erro && <p className="erro">{erro}</p>}
       <div className="foco-corpo">
         <Camera pedido={{ gravador: g.id, canal }} />
-        {!g.semCgi && <aside className="ptz" aria-label="Mover a câmera (PTZ)">
-          <p className="fraco">Mover a câmera (só câmeras PTZ)</p>
+        {comPTZ && <aside className="ptz" aria-label="Mover a câmera (PTZ)">
+          <p className="fraco">{onvif ? 'Mover a câmera' : 'Mover a câmera (só câmeras PTZ)'}</p>
           <div className="ptz-direcoes">{PTZ.map(([c, r]) => botaoPTZ(c, r))}</div>
           <div className="ptz-linha">
             {botaoPTZ('ZoomWide', '−')} <span>Zoom</span> {botaoPTZ('ZoomTele', '+')}
           </div>
-          <div className="ptz-linha">
-            {botaoPTZ('FocusNear', '−')} <span>Foco</span> {botaoPTZ('FocusFar', '+')}
-          </div>
+          {!onvif && (
+            <div className="ptz-linha">
+              {botaoPTZ('FocusNear', '−')} <span>Foco</span> {botaoPTZ('FocusFar', '+')}
+            </div>
+          )}
           <label className="campo">
             <span>Velocidade: {velocidade}</span>
             <input type="range" min={1} max={8} value={velocidade} onChange={(e) => setVelocidade(Number(e.target.value))} />

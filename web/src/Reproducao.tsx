@@ -70,6 +70,10 @@ export default function Reproducao({ estado }: { estado: EstadoTela }) {
       const rs: Resultado[] = []
       // Uma busca por vez: os gravadores não gostam de muitas ao mesmo tempo.
       for (const e of escolhas) {
+        if (api.ehONVIF(g(e.gravador))) {
+          rs.push({ escolha: e, trechos: [], erro: 'Gravador cadastrado pelo ONVIF: buscar e assistir gravações por ele ainda não está pronto.' })
+          continue
+        }
         if (g(e.gravador)?.semCgi) {
           rs.push({ escolha: e, trechos: null })
           continue

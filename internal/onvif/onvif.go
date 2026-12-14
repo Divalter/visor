@@ -16,8 +16,11 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
+
+	"visor/internal/digest"
 )
 
 // ErrRecusado: o aparelho recusou o usuário ou a senha no ONVIF.
@@ -31,7 +34,14 @@ type Cliente struct {
 	HTTP    *http.Client
 	// Agora permite aos testes fixar a hora de criação do token.
 	Agora func() time.Time
+	// Deslocamento é o relógio do aparelho menos o deste computador: o
+	// token leva a hora do aparelho, que recusa horas muito diferentes.
+	Deslocamento time.Duration
+	// Caminhos dos serviços (de GetCapabilities). Vazio = o padrão.
+	Media, PTZ string
 }
+
+const caminhoDispositivo = "/onvif/device_service"
 
 // Novo cria o cliente para http://host:porta.
 func Novo(host string, porta int, usuario, senha string) *Cliente {
@@ -65,21 +75,27 @@ func Token(usuario, senha string, nonce []byte, criado time.Time) string {
 func (c *Cliente) chamar(ctx context.Context, caminho, corpo string) ([]byte, error) {
 	nonce := make([]byte, 16)
 	rand.Read(nonce)
-	env := `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">` +
-		`<s:Header>` + Token(c.Usuario, c.Senha, nonce, c.Agora()) + `</s:Header><s:Body>` + corpo + `</s:Body></s:Envelope>`
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Base+caminho, strings.NewReader(env))
+	return c.enviar(ctx, caminho, Token(c.Usuario, c.Senha, nonce, c.Agora().Add(c.Deslocamento)), corpo)
+}
+
+// enviar manda o envelope SOAP, com ou sem cabeçalho de segurança. Se o
+// aparelho recusar no HTTP com um desafio Digest (o ONVIF Core também
+// aceita a autenticação Digest do HTTP, RFC 7616), repete uma vez só,
+// assinando com o Digest e sem o token. Basic nunca: mandaria a senha.
+func (c *Cliente) enviar(ctx context.Context, caminho, cabecalho, corpo string) ([]byte, error) {
+	res, b, err := c.postar(ctx, caminho, cabecalho, corpo, "")
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/soap+xml; charset=utf-8")
-	res, err := c.HTTP.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return nil, err
+	if res.StatusCode == http.StatusUnauthorized && cabecalho != "" && c.Usuario != "" {
+		d, e := digest.LerDesafios(res.Header.Values("WWW-Authenticate"))
+		if e == nil && d.Esquema == "Digest" {
+			u, _ := url.Parse(c.Base + caminho)
+			res, b, err = c.postar(ctx, caminho, "", corpo, d.Autorizacao(http.MethodPost, u.RequestURI(), c.Usuario, c.Senha, 1))
+			if err != nil {
+				return nil, err
+			}
+		}
 	}
 	if res.StatusCode == http.StatusUnauthorized || bytes.Contains(b, []byte("NotAuthorized")) || bytes.Contains(b, []byte("FailedAuthentication")) {
 		return nil, ErrRecusado
@@ -88,6 +104,29 @@ func (c *Cliente) chamar(ctx context.Context, caminho, corpo string) ([]byte, er
 		return nil, fmt.Errorf("o aparelho respondeu %s no ONVIF: %s", res.Status, falha(b))
 	}
 	return b, nil
+}
+
+func (c *Cliente) postar(ctx context.Context, caminho, cabecalho, corpo, autorizacao string) (*http.Response, []byte, error) {
+	env := `<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope">` +
+		`<s:Header>` + cabecalho + `</s:Header><s:Body>` + corpo + `</s:Body></s:Envelope>`
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Base+caminho, strings.NewReader(env))
+	if err != nil {
+		return nil, nil, err
+	}
+	req.Header.Set("Content-Type", "application/soap+xml; charset=utf-8")
+	if autorizacao != "" {
+		req.Header.Set("Authorization", autorizacao)
+	}
+	res, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return nil, nil, err
+	}
+	return res, b, nil
 }
 
 // falha resume o motivo de um SOAP Fault.
@@ -115,7 +154,7 @@ type Dispositivo struct {
 
 // Informacoes pede GetDeviceInformation (exige login).
 func (c *Cliente) Informacoes(ctx context.Context) (*Dispositivo, error) {
-	b, err := c.chamar(ctx, "/onvif/device_service", `<GetDeviceInformation xmlns="http://www.onvif.org/ver10/device/wsdl"/>`)
+	b, err := c.chamar(ctx, caminhoDispositivo, `<GetDeviceInformation xmlns="http://www.onvif.org/ver10/device/wsdl"/>`)
 	if err != nil {
 		return nil, err
 	}
@@ -128,13 +167,59 @@ func (c *Cliente) Informacoes(ctx context.Context) (*Dispositivo, error) {
 
 // Perfil é um perfil de mídia (um stream de uma câmera).
 type Perfil struct {
-	Token string `xml:"token,attr"`
-	Nome  string `xml:"Name"`
+	Token   string `xml:"token,attr"`
+	Nome    string `xml:"Name"`
+	Fonte   string `xml:"VideoSourceConfiguration>SourceToken"`
+	Largura int    `xml:"VideoEncoderConfiguration>Resolution>Width"`
+	Altura  int    `xml:"VideoEncoderConfiguration>Resolution>Height"`
+	// PTZ: o perfil tem configuração de PTZ.
+	PTZ *struct{} `xml:"PTZConfiguration"`
+}
+
+func (c *Cliente) media() string {
+	if c.Media != "" {
+		return c.Media
+	}
+	return caminhoDispositivo
+}
+
+func escapar(s string) string {
+	var b bytes.Buffer
+	xml.EscapeText(&b, []byte(s))
+	return b.String()
+}
+
+// caminhoDe tira o caminho de um XAddr. O endereço que o aparelho anuncia
+// pode ser o da rede interna dele: só o caminho é usado.
+func caminhoDe(xaddr string) string {
+	u, err := url.Parse(strings.TrimSpace(xaddr))
+	if err != nil || u.Path == "" {
+		return ""
+	}
+	return u.RequestURI()
+}
+
+// Servicos pede GetCapabilities e guarda os caminhos dos serviços de mídia
+// e de PTZ.
+func (c *Cliente) Servicos(ctx context.Context) error {
+	b, err := c.chamar(ctx, caminhoDispositivo, `<GetCapabilities xmlns="http://www.onvif.org/ver10/device/wsdl"><Category>All</Category></GetCapabilities>`)
+	if err != nil {
+		return err
+	}
+	var r struct {
+		Media string `xml:"Body>GetCapabilitiesResponse>Capabilities>Media>XAddr"`
+		PTZ   string `xml:"Body>GetCapabilitiesResponse>Capabilities>PTZ>XAddr"`
+	}
+	if err := xml.Unmarshal(b, &r); err != nil {
+		return fmt.Errorf("resposta ONVIF ilegível: %w", err)
+	}
+	c.Media, c.PTZ = caminhoDe(r.Media), caminhoDe(r.PTZ)
+	return nil
 }
 
 // Perfis pede GetProfiles ao serviço de mídia.
 func (c *Cliente) Perfis(ctx context.Context) ([]Perfil, error) {
-	b, err := c.chamar(ctx, "/onvif/media_service", `<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>`)
+	b, err := c.chamar(ctx, c.media(), `<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>`)
 	if err != nil {
 		return nil, err
 	}
@@ -147,22 +232,171 @@ func (c *Cliente) Perfis(ctx context.Context) ([]Perfil, error) {
 	return r.Perfis, nil
 }
 
-// EnderecoRTSP pede GetStreamUri (RTP sobre RTSP) para o perfil.
-func (c *Cliente) EnderecoRTSP(ctx context.Context, perfil string) (string, error) {
-	var tok bytes.Buffer
-	xml.EscapeText(&tok, []byte(perfil))
-	b, err := c.chamar(ctx, "/onvif/media_service", `<GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl">`+
-		`<StreamSetup><Stream xmlns="http://www.onvif.org/ver10/schema">RTP-Unicast</Stream>`+
-		`<Transport xmlns="http://www.onvif.org/ver10/schema"><Protocol>RTSP</Protocol></Transport></StreamSetup>`+
-		`<ProfileToken>`+tok.String()+`</ProfileToken></GetStreamUri>`)
+func (c *Cliente) uri(ctx context.Context, corpo, resposta string) (string, error) {
+	b, err := c.chamar(ctx, c.media(), corpo)
 	if err != nil {
 		return "", err
 	}
 	var r struct {
-		URI string `xml:"Body>GetStreamUriResponse>MediaUri>Uri"`
+		Corpo struct {
+			Resp []struct {
+				XMLName xml.Name
+				URI     string `xml:"MediaUri>Uri"`
+			} `xml:",any"`
+		} `xml:"Body"`
 	}
-	if err := xml.Unmarshal(b, &r); err != nil || r.URI == "" {
-		return "", fmt.Errorf("resposta ONVIF sem endereço RTSP")
+	if err := xml.Unmarshal(b, &r); err == nil {
+		for _, x := range r.Corpo.Resp {
+			if x.XMLName.Local == resposta && x.URI != "" {
+				return strings.TrimSpace(x.URI), nil
+			}
+		}
 	}
-	return r.URI, nil
+	return "", fmt.Errorf("resposta ONVIF sem endereço (%s)", resposta)
+}
+
+// EnderecoRTSP pede GetStreamUri (RTP sobre RTSP) para o perfil.
+func (c *Cliente) EnderecoRTSP(ctx context.Context, perfil string) (string, error) {
+	return c.uri(ctx, `<GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl">`+
+		`<StreamSetup><Stream xmlns="http://www.onvif.org/ver10/schema">RTP-Unicast</Stream>`+
+		`<Transport xmlns="http://www.onvif.org/ver10/schema"><Protocol>RTSP</Protocol></Transport></StreamSetup>`+
+		`<ProfileToken>`+escapar(perfil)+`</ProfileToken></GetStreamUri>`, "GetStreamUriResponse")
+}
+
+// EnderecoFoto pede GetSnapshotUri (um JPEG por HTTP) para o perfil.
+func (c *Cliente) EnderecoFoto(ctx context.Context, perfil string) (string, error) {
+	return c.uri(ctx, `<GetSnapshotUri xmlns="http://www.onvif.org/ver10/media/wsdl"><ProfileToken>`+
+		escapar(perfil)+`</ProfileToken></GetSnapshotUri>`, "GetSnapshotUriResponse")
+}
+
+// CaminhoRTSP tira de um endereço rtsp:// só o caminho com a consulta
+// (sem host, porta nem usuário e senha embutidos).
+func CaminhoRTSP(endereco string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(endereco))
+	if err != nil || u.Scheme != "rtsp" {
+		return "", fmt.Errorf("endereço de vídeo inesperado: %q", semUsuario(endereco))
+	}
+	return u.RequestURI(), nil
+}
+
+// semUsuario apaga usuário e senha embutidos num endereço.
+func semUsuario(endereco string) string {
+	if u, err := url.Parse(endereco); err == nil && u.User != nil {
+		u.User = nil
+		return u.String()
+	}
+	return endereco
+}
+
+// Hora pede GetSystemDateAndTime, que dispensa login. Devolve a hora UTC
+// e a hora local do aparelho (sem fuso; igual à UTC se ele não informar).
+func (c *Cliente) Hora(ctx context.Context) (utc, local time.Time, err error) {
+	b, err := c.enviar(ctx, caminhoDispositivo, "", `<GetSystemDateAndTime xmlns="http://www.onvif.org/ver10/device/wsdl"/>`)
+	if err != nil {
+		return time.Time{}, time.Time{}, err
+	}
+	type dataHora struct {
+		Ano  int `xml:"Date>Year"`
+		Mes  int `xml:"Date>Month"`
+		Dia  int `xml:"Date>Day"`
+		Hora int `xml:"Time>Hour"`
+		Min  int `xml:"Time>Minute"`
+		Seg  int `xml:"Time>Second"`
+	}
+	var r struct {
+		UTC   *dataHora `xml:"Body>GetSystemDateAndTimeResponse>SystemDateAndTime>UTCDateTime"`
+		Local *dataHora `xml:"Body>GetSystemDateAndTimeResponse>SystemDateAndTime>LocalDateTime"`
+	}
+	if err := xml.Unmarshal(b, &r); err != nil || r.UTC == nil || r.UTC.Ano == 0 {
+		return time.Time{}, time.Time{}, errors.New("resposta ONVIF sem a hora do aparelho")
+	}
+	t := func(d *dataHora) time.Time {
+		return time.Date(d.Ano, time.Month(d.Mes), d.Dia, d.Hora, d.Min, d.Seg, 0, time.UTC)
+	}
+	utc = t(r.UTC)
+	local = utc
+	if r.Local != nil && r.Local.Ano != 0 {
+		local = t(r.Local)
+	}
+	return utc, local, nil
+}
+
+// Sincronizar acerta Deslocamento pela hora do aparelho.
+func (c *Cliente) Sincronizar(ctx context.Context) error {
+	antes := c.Agora()
+	utc, _, err := c.Hora(ctx)
+	if err != nil {
+		return err
+	}
+	meio := antes.Add(c.Agora().Sub(antes) / 2)
+	c.Deslocamento = utc.Sub(meio.UTC()).Round(time.Second)
+	return nil
+}
+
+// ErrSemPTZ: o aparelho não oferece o serviço de PTZ.
+var ErrSemPTZ = errors.New("esse gravador não oferece PTZ pelo ONVIF")
+
+// Mover começa um movimento contínuo: pan e tilt em x e y, zoom em z, de
+// -1 a 1 (ContinuousMove do serviço de PTZ).
+func (c *Cliente) Mover(ctx context.Context, perfil string, x, y, z float64) error {
+	if c.PTZ == "" {
+		return ErrSemPTZ
+	}
+	vel := ""
+	if x != 0 || y != 0 {
+		vel += fmt.Sprintf(`<PanTilt xmlns="http://www.onvif.org/ver10/schema" x="%.2f" y="%.2f"/>`, x, y)
+	}
+	if z != 0 {
+		vel += fmt.Sprintf(`<Zoom xmlns="http://www.onvif.org/ver10/schema" x="%.2f"/>`, z)
+	}
+	_, err := c.chamar(ctx, c.PTZ, `<ContinuousMove xmlns="http://www.onvif.org/ver20/ptz/wsdl"><ProfileToken>`+
+		escapar(perfil)+`</ProfileToken><Velocity>`+vel+`</Velocity></ContinuousMove>`)
+	return err
+}
+
+// Parar para o pan, o tilt e o zoom.
+func (c *Cliente) Parar(ctx context.Context, perfil string) error {
+	if c.PTZ == "" {
+		return ErrSemPTZ
+	}
+	_, err := c.chamar(ctx, c.PTZ, `<Stop xmlns="http://www.onvif.org/ver20/ptz/wsdl"><ProfileToken>`+
+		escapar(perfil)+`</ProfileToken><PanTilt>true</PanTilt><Zoom>true</Zoom></Stop>`)
+	return err
+}
+
+// Camera junta os perfis de uma mesma fonte de vídeo: o maior é o
+// principal e o menor, o extra (vazio se a fonte só tem um perfil).
+type Camera struct {
+	Fonte            string
+	Principal, Extra Perfil
+}
+
+// Cameras agrupa os perfis pela fonte de vídeo, na ordem em que aparecem.
+// Perfil sem fonte informada vira uma câmera só dele.
+func Cameras(perfis []Perfil) []Camera {
+	var cams []Camera
+	pos := map[string]int{}
+	area := func(p Perfil) int { return p.Largura * p.Altura }
+	for _, p := range perfis {
+		if p.Token == "" {
+			continue
+		}
+		i, ok := pos[p.Fonte]
+		if !ok || p.Fonte == "" {
+			pos[p.Fonte] = len(cams)
+			cams = append(cams, Camera{Fonte: p.Fonte, Principal: p})
+			continue
+		}
+		c := &cams[i]
+		switch {
+		case area(p) > area(c.Principal):
+			if c.Extra.Token == "" {
+				c.Extra = c.Principal
+			}
+			c.Principal = p
+		case c.Extra.Token == "" || area(p) < area(c.Extra):
+			c.Extra = p
+		}
+	}
+	return cams
 }

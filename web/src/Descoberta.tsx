@@ -171,6 +171,7 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
                 {g.canais.length} {g.canais.length === 1 ? 'câmera' : 'câmeras'}
                 {g.modelo && ` · ${g.modelo}`}
                 {g.semCgi && ' · só vídeo'}
+                {api.ehONVIF(g) && ' · ONVIF'}
               </p>
               <footer className="dispositivo-pe">
                 <span className="fraco mono">usuário {g.usuario}</span>
@@ -319,10 +320,12 @@ function Inspetor({
         <button type="button" className="com-icone" onClick={() => abrir('aovivo')}>
           <IconePlay /> Ao vivo
         </button>
-        <button type="button" className="secundario com-icone" onClick={() => abrir('gravacoes')}>
-          <IconeHistorico /> {g.semCgi ? 'Reproduzir' : 'Gravações'}
-        </button>
-        {!g.semCgi && (
+        {!api.ehONVIF(g) && (
+          <button type="button" className="secundario com-icone" onClick={() => abrir('gravacoes')}>
+            <IconeHistorico /> {g.semCgi ? 'Reproduzir' : 'Gravações'}
+          </button>
+        )}
+        {!g.semCgi && !api.ehONVIF(g) && (
           <button type="button" className="secundario com-icone" onClick={() => abrir('config')}>
             <IconeAjuste /> Configurar
           </button>

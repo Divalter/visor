@@ -24,6 +24,7 @@ import (
 	"visor/internal/aparelho"
 	"visor/internal/cofre"
 	"visor/internal/digest"
+	"visor/internal/onvif"
 	"visor/internal/rtsp"
 )
 
@@ -38,15 +39,18 @@ type gravadorPublico struct {
 	Canais    []cofre.Canal `json:"canais"`
 	Modelo    string        `json:"modelo,omitempty"`
 	SemCGI    bool          `json:"semCgi,omitempty"`
+	Protocolo string        `json:"protocolo,omitempty"`
 }
 
 func publico(g cofre.Gravador) gravadorPublico {
-	canais := g.Canais
-	if canais == nil {
-		canais = []cofre.Canal{}
+	// Os caminhos e perfis do ONVIF ficam só no cofre.
+	canais := make([]cofre.Canal, 0, len(g.Canais))
+	for _, k := range g.Canais {
+		canais = append(canais, cofre.Canal{Numero: k.Numero, Nome: k.Nome, PTZ: k.PTZ})
 	}
 	return gravadorPublico{ID: g.ID, Nome: g.Nome, Endereco: g.Endereco, PortaHTTP: g.PortaHTTP,
-		PortaRTSP: g.PortaRTSP, Usuario: g.Usuario, Canais: canais, Modelo: g.Modelo, SemCGI: g.SemCGI}
+		PortaRTSP: g.PortaRTSP, Usuario: g.Usuario, Canais: canais, Modelo: g.Modelo, SemCGI: g.SemCGI,
+		Protocolo: g.Protocolo}
 }
 
 type estadoCofre struct {
@@ -74,6 +78,7 @@ type parteGravadores struct {
 	caminhoCofre string
 	pastaGrav    string
 	gerente      *aovivo.Gerente
+	relogios     relogiosONVIF
 
 	mu         sync.Mutex
 	cofre      *cofre.Cofre // nil = fechado
@@ -259,6 +264,10 @@ func (s *servidor) handleCofreTrocar(w http.ResponseWriter, r *http.Request) {
 func mensagemAparelho(err error, g cofre.Gravador) string {
 	var ne net.Error
 	switch {
+	case errors.Is(err, onvif.ErrRecusado):
+		return "O gravador recusou o usuário ou a senha no ONVIF. Em alguns aparelhos o ONVIF vem desligado de fábrica e tem usuários próprios, criados na configuração de rede dele; confira antes de tentar de novo."
+	case errors.Is(err, onvif.ErrSemPTZ):
+		return "Esse gravador não oferece PTZ pelo ONVIF."
 	case errors.Is(err, digest.ErrSenhaRecusada):
 		return "O gravador recusou o usuário ou a senha."
 	case errors.Is(err, digest.ErrSemPermissao):
@@ -291,7 +300,7 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	g := pedido.Gravador
-	g.SemCGI, g.Canais, g.Modelo = false, nil, ""
+	g.SemCGI, g.Canais, g.Modelo, g.ONVIF = false, nil, "", nil
 	id := r.PathValue("id")
 	if id != "" {
 		antigo, err := c.Gravador(id)
@@ -314,10 +323,16 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 		erroJSON(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
-	info, err := aparelho.Novo(g).Identificar(ctx)
-	if errors.Is(err, digest.ErrSemPermissao) {
+	var info *aparelho.Info
+	var err error
+	if g.EhONVIF() {
+		info, err = s.cadastrarONVIF(ctx, &g)
+	} else {
+		info, err = aparelho.Novo(g).Identificar(ctx)
+	}
+	if errors.Is(err, digest.ErrSemPermissao) && !g.EhONVIF() {
 		if pedido.QtdCanais < 1 || pedido.QtdCanais > 256 {
 			escreverJSON(w, http.StatusBadGateway, map[string]any{"semCgi": true, "error": "O gravador respondeu \"Invalid Authority\". " +
 				"Nesses aparelhos isso costuma ser SENHA ERRADA: confira o usuário e a senha antes de tentar de novo (tentativas erradas bloqueiam o usuário). " +
@@ -460,7 +475,7 @@ func (s *servidor) handleFoto(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
-	b, err := aparelho.Novo(g).Foto(ctx, canal)
+	b, err := s.fotoCamera(ctx, g, canal)
 	if err != nil {
 		erroJSON(w, http.StatusBadGateway, mensagemAparelho(err, g))
 		return
@@ -481,7 +496,7 @@ func (s *servidor) handleRelogio(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	rel, desl, err := aparelho.Novo(g).Relogio(ctx)
+	rel, desl, err := s.relogio(ctx, g)
 	if err != nil {
 		erroJSON(w, http.StatusBadGateway, mensagemAparelho(err, g))
 		return
@@ -509,7 +524,7 @@ func (s *servidor) handlePTZ(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
-	if err := aparelho.Novo(g).PTZ(ctx, p.Canal, p.Codigo, p.Iniciar, p.Velocidade); err != nil {
+	if err := s.ptz(ctx, g, p.Canal, p.Codigo, p.Iniciar, p.Velocidade); err != nil {
 		erroJSON(w, http.StatusBadGateway, mensagemAparelho(err, g))
 		return
 	}
@@ -528,7 +543,7 @@ func horaTela(v string) (time.Time, error) {
 }
 
 func (s *servidor) handleBusca(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravador(w, r)
+	g, ok := s.pegarGravadorAPI(w, r)
 	if !ok {
 		return
 	}
@@ -587,7 +602,7 @@ func nomeArquivo(s string) string {
 // handleBaixarTrecho baixa uma gravação do aparelho para a lista de
 // arquivos da tela: dali ela é lida, convertida e assistida como qualquer .dav.
 func (s *servidor) handleBaixarTrecho(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravador(w, r)
+	g, ok := s.pegarGravadorAPI(w, r)
 	if !ok {
 		return
 	}

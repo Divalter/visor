@@ -96,13 +96,28 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
 
 ## ONVIF (padrão aberto)
 
-- **Fonte:** especificações públicas ONVIF Core e Media
-  (`/onvif/device_service`, `/onvif/media_service`), e o OASIS WSS
-  UsernameToken Profile 1.0 para o login:
-  `Digest = Base64(SHA1(nonce + created + senha))`.
-- **Em uso (só no `visor diagnosticar`, por enquanto):**
-  `GetSystemDateAndTime` (sem login), `GetDeviceInformation`,
-  `GetProfiles`, `GetStreamUri`.
+- **Fonte:** especificações públicas ONVIF Core, Media e PTZ
+  (onvif.org), e o OASIS WSS UsernameToken Profile 1.0 para o login:
+  `Digest = Base64(SHA1(nonce + created + senha))`. Usado no cadastro
+  "Outras marcas (ONVIF)" ([ADR 0011](decisoes/0011-outras-marcas-pelo-onvif.md))
+  e no `visor diagnosticar`.
+- **Serviço do dispositivo:** sempre em `/onvif/device_service` (Core).
+- **Em uso:**
+
+| Para quê | Pedido | Serviço |
+|---|---|---|
+| Hora do aparelho, sem login (o token leva a hora dele) | `GetSystemDateAndTime` | dispositivo |
+| Conferir a senha, fabricante e modelo | `GetDeviceInformation` | dispositivo |
+| Caminhos dos serviços de mídia e PTZ (`XAddr`; só o caminho é usado) | `GetCapabilities` (`All`) | dispositivo |
+| Câmeras: perfis, fonte de vídeo (`SourceToken`), resolução, PTZ | `GetProfiles` | mídia |
+| Endereço RTSP de cada perfil | `GetStreamUri` (RTP-Unicast, RTSP) | mídia |
+| Foto (JPEG por HTTP, com Digest se pedir) | `GetSnapshotUri` | mídia |
+| PTZ: mover e parar (velocidade de −1 a 1) | `ContinuousMove`, `Stop` | PTZ |
+
+- **Login:** se o aparelho responder 401 com desafio Digest no HTTP, o
+  pedido é repetido uma vez com o Digest do HTTP (RFC 7616), que o ONVIF
+  Core também prevê; Basic nunca.
+- **Sem `GetCapabilities`:** tenta a mídia no serviço do dispositivo.
 - **Por quê:** em firmware antigo, a senha do ONVIF pode ser separada da do
   sistema ([A], "Cybersecurity Recommendations": *"On older IP Camera
   firmware, the ONVIF password does not change when you change the
@@ -153,3 +168,7 @@ teste: um antigo e um novo.
   recusa o mesmo usuário e senha (senha do ONVIF separada, como [A] avisa).
 - **10.28.50.150 (realm `Login to VC9G…`):** todos os usuários recusados
   já na API (401). Senhas a conferir ou usuário bloqueado por tentativas.
+- **2026-12-14, gravador Hikvision (172.18.3.10):** segundo quem usa,
+  aceita autenticação **Digest** comum no HTTP. Ainda não cadastrado pelo
+  ONVIF; o `diagnosticar` não foi rodado nele (usa caminhos da API
+  Intelbras com login, e o aparelho bloqueia depois de poucas falhas).

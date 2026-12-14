@@ -105,7 +105,12 @@ async function pedirJSON<T>(metodo: string, caminho: string, corpo?: unknown): P
 export interface Canal {
   numero: number
   nome: string
+  ptz?: boolean // só nos gravadores pelo ONVIF: a câmera tem PTZ
 }
+
+// Como o Visor fala com o gravador: API HTTP (Intelbras) ou ONVIF.
+export type Protocolo = '' | 'onvif'
+export const ehONVIF = (g?: { protocolo?: Protocolo }) => g?.protocolo === 'onvif'
 
 export interface Gravador {
   id: string
@@ -117,6 +122,7 @@ export interface Gravador {
   canais: Canal[]
   modelo?: string
   semCgi?: boolean // o aparelho só libera o vídeo (RTSP)
+  protocolo?: Protocolo
 }
 
 export interface Gravacao {
@@ -176,6 +182,7 @@ export interface Cadastro {
   usuario: string
   senha: string
   qtdCanais?: number // só quando o aparelho não libera a API (CGI)
+  protocolo?: Protocolo
 }
 
 export interface InfoAparelho {

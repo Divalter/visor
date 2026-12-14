@@ -2,13 +2,16 @@ package onvif
 
 import (
 	"context"
+	"crypto/md5"
 	"crypto/sha1"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -77,5 +80,143 @@ func TestCliente(t *testing.T) {
 	c.Senha = "errada"
 	if _, err := c.Informacoes(context.Background()); !errors.Is(err, ErrRecusado) {
 		t.Fatalf("senha errada: %v", err)
+	}
+}
+
+const envIni = `<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" xmlns:tt="http://www.onvif.org/ver10/schema"><s:Body>`
+const envFim = `</s:Body></s:Envelope>`
+
+// nvr imita um gravador de duas câmeras com serviços fora do caminho
+// padrão. Guarda o caminho e o corpo de cada pedido.
+func nvr(t *testing.T, pedidos *[]string) *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		corpo := string(b)
+		*pedidos = append(*pedidos, r.URL.Path+" "+corpo)
+		if !strings.Contains(corpo, "GetSystemDateAndTime") && !strings.Contains(corpo, "PasswordDigest") {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		io.WriteString(w, envIni)
+		switch {
+		case strings.Contains(corpo, "GetSystemDateAndTime"):
+			io.WriteString(w, `<tds:GetSystemDateAndTimeResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><tds:SystemDateAndTime>`+
+				`<tt:UTCDateTime><tt:Time><tt:Hour>13</tt:Hour><tt:Minute>0</tt:Minute><tt:Second>30</tt:Second></tt:Time><tt:Date><tt:Year>2026</tt:Year><tt:Month>12</tt:Month><tt:Day>14</tt:Day></tt:Date></tt:UTCDateTime>`+
+				`<tt:LocalDateTime><tt:Time><tt:Hour>10</tt:Hour><tt:Minute>0</tt:Minute><tt:Second>30</tt:Second></tt:Time><tt:Date><tt:Year>2026</tt:Year><tt:Month>12</tt:Month><tt:Day>14</tt:Day></tt:Date></tt:LocalDateTime>`+
+				`</tds:SystemDateAndTime></tds:GetSystemDateAndTimeResponse>`)
+		case strings.Contains(corpo, "GetCapabilities"):
+			io.WriteString(w, `<tds:GetCapabilitiesResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><tds:Capabilities>`+
+				`<tt:Media><tt:XAddr>http://10.0.0.9/onvif/Media</tt:XAddr></tt:Media><tt:PTZ><tt:XAddr>http://10.0.0.9/onvif/PTZ</tt:XAddr></tt:PTZ>`+
+				`</tds:Capabilities></tds:GetCapabilitiesResponse>`)
+		case strings.Contains(corpo, "GetProfiles"):
+			perfil := func(tok, fonte string, l, a int, ptz bool) string {
+				p := ""
+				if ptz {
+					p = `<tt:PTZConfiguration token="z"/>`
+				}
+				return `<trt:Profiles token="` + tok + `"><tt:Name>` + tok + `</tt:Name><tt:VideoSourceConfiguration token="v"><tt:SourceToken>` + fonte +
+					`</tt:SourceToken></tt:VideoSourceConfiguration><tt:VideoEncoderConfiguration token="e"><tt:Resolution><tt:Width>` +
+					strconv.Itoa(l) + `</tt:Width><tt:Height>` + strconv.Itoa(a) + `</tt:Height></tt:Resolution></tt:VideoEncoderConfiguration>` + p + `</trt:Profiles>`
+			}
+			io.WriteString(w, `<trt:GetProfilesResponse xmlns:trt="http://www.onvif.org/ver10/media/wsdl">`+
+				perfil("p1b", "f1", 640, 360, false)+perfil("p1a", "f1", 1920, 1080, false)+perfil("p2a", "f2", 1280, 720, true)+
+				`</trt:GetProfilesResponse>`)
+		case strings.Contains(corpo, "GetSnapshotUri"):
+			io.WriteString(w, `<trt:GetSnapshotUriResponse xmlns:trt="http://www.onvif.org/ver10/media/wsdl"><trt:MediaUri><tt:Uri>http://10.0.0.9/onvif-http/snapshot?Profile_1</tt:Uri></trt:MediaUri></trt:GetSnapshotUriResponse>`)
+		case strings.Contains(corpo, "ContinuousMove"):
+			io.WriteString(w, `<tptz:ContinuousMoveResponse xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"/>`)
+		case strings.Contains(corpo, "<Stop"):
+			io.WriteString(w, `<tptz:StopResponse xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl"/>`)
+		}
+		io.WriteString(w, envFim)
+	}))
+}
+
+func TestServicosPerfisFotoPTZ(t *testing.T) {
+	var pedidos []string
+	s := nvr(t, &pedidos)
+	defer s.Close()
+	ctx := context.Background()
+	c := Novo("x", 1, "u", "s")
+	c.Base = s.URL
+	c.Agora = func() time.Time { return time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC) }
+
+	if err := c.Sincronizar(ctx); err != nil || c.Deslocamento != 30*time.Second {
+		t.Fatalf("deslocamento %v %v", c.Deslocamento, err)
+	}
+	if strings.Contains(pedidos[0], "Security") {
+		t.Fatal("a hora deve ser pedida sem login")
+	}
+	if _, local, _ := c.Hora(ctx); local.Hour() != 10 {
+		t.Fatalf("hora local %v", local)
+	}
+	if err := c.Servicos(ctx); err != nil || c.Media != "/onvif/Media" || c.PTZ != "/onvif/PTZ" {
+		t.Fatalf("%q %q %v", c.Media, c.PTZ, err)
+	}
+	if !strings.Contains(pedidos[len(pedidos)-1], "<wsu:Created>2026-12-14T13:00:30Z<") {
+		t.Fatal("o token deve levar a hora do aparelho")
+	}
+	ps, err := c.Perfis(ctx)
+	if err != nil || len(ps) != 3 || !strings.HasPrefix(pedidos[len(pedidos)-1], "/onvif/Media ") {
+		t.Fatalf("%+v %v", ps, err)
+	}
+	cams := Cameras(ps)
+	if len(cams) != 2 || cams[0].Principal.Token != "p1a" || cams[0].Extra.Token != "p1b" ||
+		cams[1].Principal.Token != "p2a" || cams[1].Extra.Token != "" || cams[1].Principal.PTZ == nil || cams[0].Principal.PTZ != nil {
+		t.Fatalf("%+v", cams)
+	}
+	u, err := c.EnderecoFoto(ctx, "p1a")
+	if err != nil || u != "http://10.0.0.9/onvif-http/snapshot?Profile_1" {
+		t.Fatalf("%q %v", u, err)
+	}
+	if err := c.Mover(ctx, "p2a", -0.5, 0, 0); err != nil || !strings.Contains(pedidos[len(pedidos)-1], `x="-0.50" y="0.00"`) ||
+		!strings.HasPrefix(pedidos[len(pedidos)-1], "/onvif/PTZ ") {
+		t.Fatalf("mover: %v %s", err, pedidos[len(pedidos)-1])
+	}
+	if err := c.Parar(ctx, "p2a"); err != nil {
+		t.Fatal(err)
+	}
+	c.PTZ = ""
+	if err := c.Mover(ctx, "p2a", 1, 0, 0); !errors.Is(err, ErrSemPTZ) {
+		t.Fatal(err)
+	}
+}
+
+func TestCaminhoRTSP(t *testing.T) {
+	c, err := CaminhoRTSP("rtsp://adm:segredo@10.0.0.9:554/Streaming/Channels/101?transportmode=unicast&profile=Profile_1")
+	if err != nil || c != "/Streaming/Channels/101?transportmode=unicast&profile=Profile_1" {
+		t.Fatalf("%q %v", c, err)
+	}
+	if _, err := CaminhoRTSP("http://adm:segredo@x/y"); err == nil || strings.Contains(err.Error(), "segredo") {
+		t.Fatalf("%v", err)
+	}
+}
+
+// Aparelho que só aceita o Digest do HTTP: a segunda tentativa vai sem o
+// token e com o Digest; senha errada para depois dela.
+func TestDigestHTTP(t *testing.T) {
+	md := func(s string) string { h := md5.Sum([]byte(s)); return hex.EncodeToString(h[:]) }
+	pedidos := 0
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pedidos++
+		b, _ := io.ReadAll(r.Body)
+		quer := md(md("u:r:certa") + ":n1:" + md("POST:"+r.URL.RequestURI()))
+		if a := r.Header.Get("Authorization"); !strings.Contains(a, `response="`+quer+`"`) || strings.Contains(string(b), "Security") {
+			w.Header().Set("WWW-Authenticate", `Digest realm="r", nonce="n1"`)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		io.WriteString(w, envIni+`<tds:GetDeviceInformationResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><tds:Model>NVR</tds:Model></tds:GetDeviceInformationResponse>`+envFim)
+	}))
+	defer s.Close()
+	c := Novo("x", 1, "u", "certa")
+	c.Base = s.URL
+	if d, err := c.Informacoes(context.Background()); err != nil || d.Modelo != "NVR" || pedidos != 2 {
+		t.Fatalf("%+v %v %d", d, err, pedidos)
+	}
+	pedidos = 0
+	c.Senha = "errada"
+	if _, err := c.Informacoes(context.Background()); !errors.Is(err, ErrRecusado) || pedidos != 2 {
+		t.Fatalf("%v %d", err, pedidos)
 	}
 }

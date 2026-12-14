@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"visor/internal/aparelho"
 	"visor/internal/descoberta"
 )
 
@@ -152,7 +151,7 @@ func (s *servidor) handleFotos(w http.ResponseWriter, r *http.Request) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			b, err := aparelho.Novo(g).Foto(ctx, cam.Canal)
+			b, err := s.fotoCamera(ctx, g, cam.Canal)
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {

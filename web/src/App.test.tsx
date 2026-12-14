@@ -1,4 +1,4 @@
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 import type { Arquivo, EstadoTela } from './api'
@@ -331,6 +331,50 @@ describe('Cadastro sem CGI', () => {
     expect(await screen.findByText('só vídeo')).toBeInTheDocument()
     expect(JSON.parse(corpos[0]).qtdCanais).toBeUndefined()
     expect(JSON.parse(corpos[1]).qtdCanais).toBe(8)
+  })
+})
+
+describe('Cadastro pelo ONVIF', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('manda o protocolo, troca o nome da porta e esconde o que o ONVIF ainda não faz', async () => {
+    const corpos: string[] = []
+    const onvif = { id: 'h1', nome: 'Outra marca', endereco: '10.0.0.7', portaHttp: 80, portaRtsp: 554, usuario: 'onvif', protocolo: 'onvif',
+      canais: [{ numero: 1, nome: 'Câmera 1' }] }
+    vi.stubGlobal('EventSource', undefined)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/estado')
+          return new Response(JSON.stringify({ arquivos: [], cofre: { existe: true, aberto: true }, gravadores: [onvif], gravacoes: [] }))
+        if (url === '/api/gravadores') {
+          corpos.push(String(init?.body))
+          return new Response(JSON.stringify({ gravador: onvif, info: { deslocamento: 0, soBasic: false, avisos: ['pelo ONVIF'] } }))
+        }
+        if (url === '/api/gravadores/situacao') return new Response(JSON.stringify({}))
+        return new Response(null, { status: 204 })
+      }),
+    )
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar por IP' }))
+    expect(screen.getByLabelText('Porta HTTP')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Outras marcas (ONVIF)' }))
+    expect(screen.getByLabelText('Porta ONVIF (HTTP)')).toBeInTheDocument()
+    expect(screen.getByText(/ONVIF vem desligado de fábrica/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Outra marca' } })
+    fireEvent.change(screen.getByLabelText('Endereço (IP ou nome)'), { target: { value: '10.0.0.7' } })
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('pelo ONVIF')).toBeInTheDocument()
+    expect(JSON.parse(corpos[0]).protocolo).toBe('onvif')
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    // No inspetor, sem Gravações nem Configurar.
+    fireEvent.click(await screen.findByText(/· ONVIF/))
+    const insp = screen.getByRole('complementary', { name: 'Detalhes do gravador' })
+    expect(within(insp).getByRole('button', { name: /Ao vivo/ })).toBeInTheDocument()
+    expect(within(insp).queryByRole('button', { name: /Gravações/ })).toBeNull()
+    expect(within(insp).queryByRole('button', { name: /Configurar/ })).toBeNull()
   })
 })
 

@@ -1,7 +1,7 @@
 # Visor
 
 Acessa os gravadores de câmeras (DVR/NVR) no Linux — compatível com
-gravadores Intelbras — e abre e converte os vídeos `.dav` exportados por
+gravadores Intelbras e, pelo ONVIF, com os de outras marcas — e abre e converte os vídeos `.dav` exportados por
 eles. É software livre (GPL-3.0), um binário só, sem instalar nada e sem
 mandar nada para fora do computador.
 
@@ -79,6 +79,11 @@ Na aba **Gravadores** da tela:
    sem enviar senha nenhuma, lista o que parece gravador ou câmera e
    preenche o endereço; usuário e senha continuam por sua conta
    ([ADR 0009](docs/decisoes/0009-varredura-de-redes.md)).
+   **Outras marcas:** escolha "Outras marcas (ONVIF)" e use a porta do
+   ONVIF. Ligue antes o ONVIF no gravador e crie lá o usuário dele (em
+   muitos aparelhos vem desligado e com usuários próprios). Pelo ONVIF
+   funcionam ao vivo, foto, PTZ e relógio; gravações e configuração ainda
+   não ([ADR 0011](docs/decisoes/0011-outras-marcas-pelo-onvif.md)).
 3. **Ao vivo:** mosaico de 1, 4, 9 ou 16 câmeras (stream extra, mais leve);
    clique numa câmera para vê-la no stream principal, com PTZ, foto e
    **Gravar neste computador** (vai para `~/Vídeos/visor`).
@@ -100,9 +105,9 @@ Na aba **Gravadores** da tela:
    protocolos pedem uma confirmação a mais
    ([ADR 0008](docs/decisoes/0008-configurar-o-gravador.md)).
 
-**Como fala com o gravador:** só RTSP e a API HTTP pública
-([ADR 0005](docs/decisoes/0005-api-publica-dos-aparelhos.md)); nada de SDK
-nem de nuvem.
+**Como fala com o gravador:** só RTSP, a API HTTP pública
+([ADR 0005](docs/decisoes/0005-api-publica-dos-aparelhos.md)) e, nas
+outras marcas, o ONVIF; nada de SDK nem de nuvem.
 
 **Vídeo no navegador:** H.264 toca em qualquer navegador; H.265 depende do
 navegador e da placa de vídeo. Se não tocar, a câmera avisa: mude a câmera

@@ -89,10 +89,20 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	// o endereço RTSP que o próprio aparelho indica.
 	ov := onvif.Novo(host, *portaHTTP, *usuario, senha)
 	c3, cancel3 := context.WithTimeout(ctx, 30*time.Second)
+	if err := ov.Sincronizar(c3); err != nil {
+		r.linha("ONVIF GetSystemDateAndTime (sem login): erro: %v", err)
+	} else {
+		r.linha("ONVIF GetSystemDateAndTime (sem login): relógio do aparelho %+v em relação a este computador", ov.Deslocamento)
+	}
 	if d, err := ov.Informacoes(c3); err != nil {
 		r.linha("ONVIF GetDeviceInformation: erro: %v", err)
 	} else {
 		r.linha("ONVIF GetDeviceInformation: OK — %s %s, firmware %s", d.Fabricante, d.Modelo, d.Firmware)
+		if err := ov.Servicos(c3); err != nil {
+			r.linha("ONVIF GetCapabilities: erro: %v", err)
+		} else {
+			r.linha("ONVIF GetCapabilities: mídia em %q, PTZ em %q", ov.Media, ov.PTZ)
+		}
 		if ps, err := ov.Perfis(c3); err != nil {
 			r.linha("ONVIF GetProfiles: erro: %v", err)
 		} else {

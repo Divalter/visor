@@ -4,6 +4,10 @@
 
 Cliente Linux para gravadores Intelbras (ADR 0007).
 
+- **Outras marcas pelo ONVIF** (ADR 0011): no cadastro, "Outras marcas
+  (ONVIF)". O Visor lê câmeras e endereços de vídeo pelo ONVIF (login
+  WS-Security ou Digest do HTTP, uma tentativa só) e libera ao vivo, foto,
+  PTZ e relógio. Busca e download de gravações e configuração ainda não.
 - **Novo nome: Visor** (antes davlivre; ADR 0010). Comando `visor`; cofre
   e gravações migram sozinhos das pastas antigas na primeira vez.
 

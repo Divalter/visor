@@ -45,7 +45,7 @@ func semSegredos(c map[string]string) (map[string]string, []string) {
 }
 
 func (s *servidor) handleLerConfig(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravador(w, r)
+	g, ok := s.pegarGravadorAPI(w, r)
 	if !ok {
 		return
 	}
@@ -78,7 +78,7 @@ func (s *servidor) handleLerConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *servidor) handleCaps(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravador(w, r)
+	g, ok := s.pegarGravadorAPI(w, r)
 	if !ok {
 		return
 	}
@@ -124,7 +124,7 @@ type Mudanca struct {
 //   - lê antes e guarda cópia; grava só o que mudou; lê de novo e confere;
 //   - rede e protocolos exigem confirmarRisco.
 func (s *servidor) handleGravarConfig(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravador(w, r)
+	g, ok := s.pegarGravadorAPI(w, r)
 	if !ok {
 		return
 	}
@@ -353,7 +353,7 @@ func (s *servidor) guardarCopia(g cofre.Gravador, grupos []string, antes map[str
 }
 
 func (s *servidor) handleAcertarHora(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravador(w, r)
+	g, ok := s.pegarGravadorAPI(w, r)
 	if !ok {
 		return
 	}
@@ -375,7 +375,7 @@ func (s *servidor) handleAcertarHora(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *servidor) handleReiniciar(w http.ResponseWriter, r *http.Request) {
-	g, ok := s.pegarGravador(w, r)
+	g, ok := s.pegarGravadorAPI(w, r)
 	if !ok {
 		return
 	}

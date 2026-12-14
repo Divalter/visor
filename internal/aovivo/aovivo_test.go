@@ -19,6 +19,7 @@ import (
 	"visor/internal/falso"
 	"visor/internal/h26x"
 	"visor/internal/mp4"
+	"visor/internal/rtsp"
 )
 
 func quadros() []falso.Quadro {
@@ -344,5 +345,34 @@ func TestTransmitir(t *testing.T) {
 	}
 	if err := f.Assistir(1, Chave{Gravador: "x", Canal: 1}); err == nil {
 		t.Fatal("assistiu num fluxo fechado")
+	}
+}
+
+func TestCaminhoONVIF(t *testing.T) {
+	gv := cofre.Gravador{Protocolo: cofre.ProtocoloONVIF, Canais: []cofre.Canal{
+		{Numero: 1, RTSP: "/Streaming/Channels/101", RTSPExtra: "/Streaming/Channels/102"},
+		{Numero: 2, RTSP: "/Streaming/Channels/201"},
+	}}
+	for _, c := range []struct {
+		ch   Chave
+		quer string
+	}{
+		{Chave{Canal: 1}, "/Streaming/Channels/101"},
+		{Chave{Canal: 1, Extra: true}, "/Streaming/Channels/102"},
+		{Chave{Canal: 2, Extra: true}, "/Streaming/Channels/201"},
+	} {
+		if got, err := c.ch.caminhoDe(gv); err != nil || got != c.quer {
+			t.Fatalf("%+v: %q %v", c.ch, got, err)
+		}
+	}
+	if _, err := (Chave{Canal: 3}).caminhoDe(gv); !errors.Is(err, rtsp.ErrNaoAchado) {
+		t.Fatal(err)
+	}
+	de := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	if _, err := (Chave{Canal: 1, De: de, Ate: de.Add(time.Minute)}).caminhoDe(gv); !errors.Is(err, ErrReproducaoONVIF) {
+		t.Fatal(err)
+	}
+	if got, _ := (Chave{Canal: 2, Extra: true}).caminhoDe(cofre.Gravador{}); got != "/cam/realmonitor?channel=2&subtype=1" {
+		t.Fatal(got)
 	}
 }

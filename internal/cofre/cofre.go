@@ -55,6 +55,25 @@ var (
 type Canal struct {
 	Numero int    `json:"numero"` // começa em 1
 	Nome   string `json:"nome"`
+	// Só nos gravadores pelo ONVIF, lidos no cadastro: os perfis de mídia
+	// e os caminhos RTSP (sem host) do stream principal e do extra.
+	Perfil      string `json:"perfil,omitempty"`
+	PerfilExtra string `json:"perfilExtra,omitempty"`
+	RTSP        string `json:"rtsp,omitempty"`
+	RTSPExtra   string `json:"rtspExtra,omitempty"`
+	PTZ         bool   `json:"ptz,omitempty"`
+}
+
+// Protocolos de cadastro (ADR 0011).
+const (
+	ProtocoloAPI   = ""      // API HTTP dos gravadores Intelbras
+	ProtocoloONVIF = "onvif" // padrão aberto, para as demais marcas
+)
+
+// ServicosONVIF são os caminhos dos serviços, lidos no cadastro.
+type ServicosONVIF struct {
+	Media string `json:"media,omitempty"`
+	PTZ   string `json:"ptz,omitempty"`
 }
 
 // Gravador é um DVR/NVR cadastrado.
@@ -72,7 +91,14 @@ type Gravador struct {
 	// vídeo por RTSP (ao vivo e reprodução) funciona.
 	SemCGI   bool      `json:"semCgi,omitempty"`
 	CriadoEm time.Time `json:"criadoEm"`
+	// Protocolo: ProtocoloAPI ou ProtocoloONVIF (a PortaHTTP é então a
+	// do ONVIF).
+	Protocolo string         `json:"protocolo,omitempty"`
+	ONVIF     *ServicosONVIF `json:"onvif,omitempty"`
 }
+
+// EhONVIF diz se o gravador foi cadastrado pelo ONVIF.
+func (g Gravador) EhONVIF() bool { return g.Protocolo == ProtocoloONVIF }
 
 // Dados é o conteúdo do cofre.
 type Dados struct {
@@ -341,6 +367,8 @@ func Validar(g *Gravador) error {
 		return errors.New("informe o endereço do gravador (IP ou nome, sem http://)")
 	case g.Usuario == "":
 		return errors.New("informe o usuário do gravador")
+	case g.Protocolo != ProtocoloAPI && g.Protocolo != ProtocoloONVIF:
+		return fmt.Errorf("protocolo desconhecido: %q", g.Protocolo)
 	}
 	if g.PortaHTTP == 0 {
 		g.PortaHTTP = 80
