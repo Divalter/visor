@@ -90,7 +90,11 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 	if m, err := url.PathUnescape(modelo); err == nil {
 		modelo = m // há aparelho que manda "K4%2F16P"
 	}
-	info.Modelo = strings.TrimSpace(d.Fabricante + " " + modelo)
+	// Só o modelo: a razão social do fabricante é longa e não ajuda.
+	info.Modelo = strings.TrimSpace(modelo)
+	if info.Modelo == "" {
+		info.Modelo = strings.TrimSpace(d.Fabricante)
+	}
 	info.Serie = d.Serie
 	if err := c.Servicos(ctx); err != nil {
 		// Sem GetCapabilities, tenta tudo no serviço do dispositivo.

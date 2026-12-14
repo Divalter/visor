@@ -1158,6 +1158,7 @@ button.chip.ativo:hover {
 
 .dispositivo p {
   margin: 0;
+  overflow-wrap: anywhere; /* modelo ou endereço comprido não sai da caixa */
 }
 
 .dispositivo-topo {
@@ -1253,6 +1254,18 @@ button.chip.ativo:hover {
 
 .inspetor-topo p {
   margin: 0;
+}
+
+.inspetor {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspetor .selo,
+.dispositivo .selo {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .selos {

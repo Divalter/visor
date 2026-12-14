@@ -176,7 +176,7 @@ func TestCadastroONVIF(t *testing.T) {
 	var r struct{ Gravador gravadorPublico }
 	json.Unmarshal(b, &r)
 	g := r.Gravador
-	if g.Protocolo != "onvif" || g.Modelo != "Outra NVR-8" || len(g.Canais) != 2 || g.Canais[0].PTZ || !g.Canais[1].PTZ {
+	if g.Protocolo != "onvif" || g.Modelo != "NVR-8" || len(g.Canais) != 2 || g.Canais[0].PTZ || !g.Canais[1].PTZ {
 		t.Fatalf("gravador: %+v", g)
 	}
 	// Os caminhos e perfis ficam só no cofre.
