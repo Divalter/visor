@@ -1,0 +1,14 @@
+# Decisões (ADRs)
+
+Cada decisão de arquitetura, escopo ou segurança vira um arquivo numerado,
+com o contexto e o porquê. Próximo número = maior existente + 1.
+
+| # | Decisão |
+|---|---|
+| [0001](0001-sala-limpa-e-escopo.md) | Sala limpa (nada de fabricante) e escopo da primeira versão (revista em parte pela 0007) |
+| [0002](0002-stack-e-licenca.md) | Go só com a biblioteca padrão, tela React embutida, GPL-3.0 |
+| [0003](0003-audio.md) | Áudio: AAC no MP4, G.711/PCM num WAV à parte |
+| [0004](0004-tela-local.md) | Tela local só em 127.0.0.1, token de uso único, pasta temporária apagada ao sair |
+| [0005](0005-api-publica-dos-aparelhos.md) | Falar com o gravador só por RTSP e pela API HTTP pública |
+| [0006](0006-cofre-de-gravadores.md) | Cofre cifrado (AES-GCM + senha mestra) para os gravadores cadastrados |
+| [0007](0007-cliente-linux-para-gravadores.md) | Escopo: cliente Linux para gravadores Intelbras; sala limpa mantida, nome do fabricante só para compatibilidade |

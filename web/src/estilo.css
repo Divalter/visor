@@ -1,0 +1,263 @@
+:root {
+  --fundo: #f6f7f9;
+  --cartao: #ffffff;
+  --texto: #1d2330;
+  --fraco: #5b6473;
+  --borda: #d8dde5;
+  --primaria: #1f5fbf;
+  --primaria-texto: #ffffff;
+  --erro: #b42318;
+  --aviso-fundo: #fff6e0;
+  --aviso-texto: #6b4a00;
+  --ok: #17803d;
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--texto);
+  background: var(--fundo);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #14171c;
+    --cartao: #1d2128;
+    --texto: #e6e9ee;
+    --fraco: #a0a8b5;
+    --borda: #343a45;
+    --primaria: #5b9bff;
+    --primaria-texto: #0d1117;
+    --erro: #ff7b72;
+    --aviso-fundo: #3a2f12;
+    --aviso-texto: #f5d78a;
+    --ok: #56d364;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+.pagina {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.sub,
+.fraco {
+  color: var(--fraco);
+}
+
+.sub {
+  margin: 4px 0 0;
+}
+
+button,
+.botao {
+  font: inherit;
+  border: 1px solid var(--primaria);
+  background: var(--primaria);
+  color: var(--primaria-texto);
+  padding: 7px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+button.secundario {
+  background: transparent;
+  color: var(--primaria);
+}
+
+button:focus-visible,
+.botao:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--primaria);
+  outline-offset: 2px;
+}
+
+.soltar {
+  border: 2px dashed var(--borda);
+  border-radius: 10px;
+  padding: 28px;
+  text-align: center;
+  background: var(--cartao);
+  margin-bottom: 20px;
+}
+
+.soltar.ativo {
+  border-color: var(--primaria);
+}
+
+.soltar p {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+.cartao {
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.cartao-topo,
+.saida-topo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.selo {
+  font-size: 0.85rem;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--borda);
+}
+
+.selo.convertido {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.selo.erro {
+  color: var(--erro);
+  border-color: var(--erro);
+}
+
+.info {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 12px 0 4px;
+  font-size: 0.93rem;
+}
+
+.info th,
+.info td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--borda);
+}
+
+.info th {
+  color: var(--fraco);
+  font-weight: 600;
+}
+
+.acoes {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.barra progress {
+  width: 260px;
+  height: 10px;
+}
+
+.interruptor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.interruptor input {
+  appearance: none;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--borda);
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.interruptor input::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: left 0.15s;
+}
+
+.interruptor input:checked {
+  background: var(--primaria);
+}
+
+.interruptor input:checked::after {
+  left: 18px;
+}
+
+.resultados {
+  margin-top: 14px;
+  border-top: 1px solid var(--borda);
+  padding-top: 12px;
+}
+
+.saida {
+  margin-bottom: 18px;
+}
+
+.saida video {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  margin-top: 8px;
+  background: #000;
+  border-radius: 6px;
+}
+
+.saida audio {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.erro {
+  color: var(--erro);
+}
+
+.aviso,
+.alerta {
+  background: var(--aviso-fundo);
+  color: var(--aviso-texto);
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+
+.vazio {
+  color: var(--fraco);
+  text-align: center;
+}

@@ -1,0 +1,319 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import * as api from './api'
+import type { Arquivo, Info, Saida } from './api'
+import { duracao, horaGravador, navegadorToca, tamanho } from './formato'
+
+interface Envio {
+  nome: string
+  fracao: number
+  erro?: string
+}
+
+const ROTULO_ESTADO: Record<api.Estado, string> = {
+  lendo: 'Lendo',
+  pronto: 'Pronto',
+  convertendo: 'Convertendo',
+  convertido: 'Convertido',
+  erro: 'Com problema',
+}
+
+// useEstado acompanha a lista de arquivos pelos eventos do servidor (ou,
+// se o navegador não tiver EventSource, perguntando a cada segundo).
+function useEstado(): [Arquivo[], boolean, () => void] {
+  const [arquivos, setArquivos] = useState<Arquivo[]>([])
+  const [conectado, setConectado] = useState(true)
+  const atualizar = useCallback(() => {
+    api
+      .lerEstado()
+      .then((a) => {
+        setArquivos(a)
+        setConectado(true)
+      })
+      .catch(() => setConectado(false))
+  }, [])
+  useEffect(() => {
+    if (typeof EventSource === 'undefined') {
+      atualizar()
+      const t = setInterval(atualizar, 1000)
+      return () => clearInterval(t)
+    }
+    const es = new EventSource('/api/eventos')
+    es.onmessage = (e) => {
+      setArquivos((JSON.parse(e.data as string) as { arquivos: Arquivo[] }).arquivos)
+      setConectado(true)
+    }
+    es.onerror = () => setConectado(false)
+    return () => es.close()
+  }, [atualizar])
+  return [arquivos, conectado, atualizar]
+}
+
+export default function App() {
+  const [arquivos, conectado, atualizar] = useEstado()
+  const [envios, setEnvios] = useState<Envio[]>([])
+  const [arrastando, setArrastando] = useState(false)
+  const [fechado, setFechado] = useState(false)
+  const entrada = useRef<HTMLInputElement>(null)
+
+  const enviarTodos = async (lista: FileList | File[]) => {
+    for (const f of Array.from(lista)) {
+      setEnvios((e) => [...e, { nome: f.name, fracao: 0 }])
+      try {
+        await api.enviar(f, (fracao) =>
+          setEnvios((e) => e.map((x) => (x.nome === f.name ? { ...x, fracao } : x))),
+        )
+        setEnvios((e) => e.filter((x) => x.nome !== f.name))
+        atualizar()
+      } catch (err) {
+        setEnvios((e) => e.map((x) => (x.nome === f.name ? { ...x, erro: (err as Error).message } : x)))
+      }
+    }
+  }
+
+  const fechar = async () => {
+    try {
+      await api.encerrar()
+    } finally {
+      setFechado(true)
+    }
+  }
+
+  if (fechado) {
+    return (
+      <main className="pagina">
+        <h1>davlivre</h1>
+        <p>O davlivre foi fechado e os arquivos temporários foram apagados. Pode fechar esta aba.</p>
+      </main>
+    )
+  }
+
+  return (
+    <main className="pagina">
+      <header className="topo">
+        <div>
+          <h1>davlivre</h1>
+          <p className="sub">Abra e converta vídeos .dav de gravadores. Tudo fica neste computador.</p>
+        </div>
+        <button type="button" className="secundario" onClick={() => void fechar()}>
+          Fechar o davlivre
+        </button>
+      </header>
+
+      {!conectado && (
+        <p className="alerta" role="alert">
+          Sem contato com o davlivre. Ele pode ter sido fechado no terminal.
+        </p>
+      )}
+
+      <section
+        className={`soltar${arrastando ? ' ativo' : ''}`}
+        onDragOver={(e) => {
+          e.preventDefault()
+          setArrastando(true)
+        }}
+        onDragLeave={() => setArrastando(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setArrastando(false)
+          void enviarTodos(e.dataTransfer.files)
+        }}
+      >
+        <p>Arraste arquivos .dav para cá</p>
+        <button type="button" onClick={() => entrada.current?.click()}>
+          Escolher arquivos
+        </button>
+        <input
+          ref={entrada}
+          type="file"
+          accept=".dav,.DAV"
+          multiple
+          hidden
+          aria-label="Arquivos .dav"
+          onChange={(e) => {
+            if (e.target.files) void enviarTodos(e.target.files)
+            e.target.value = ''
+          }}
+        />
+      </section>
+
+      {envios.map((e) => (
+        <div key={e.nome} className="cartao">
+          <strong>{e.nome}</strong>
+          {e.erro ? (
+            <p className="erro">Não foi possível abrir: {e.erro}</p>
+          ) : (
+            <Barra rotulo="Abrindo" fracao={e.fracao} />
+          )}
+        </div>
+      ))}
+
+      {arquivos.length === 0 && envios.length === 0 && <p className="vazio">Nenhum arquivo aberto ainda.</p>}
+
+      {arquivos.map((a) => (
+        <CartaoArquivo key={a.id} arquivo={a} />
+      ))}
+    </main>
+  )
+}
+
+function Barra({ rotulo, fracao }: { rotulo: string; fracao: number }) {
+  const pct = Math.round(fracao * 100)
+  return (
+    <div className="barra">
+      <progress max={100} value={pct} aria-label={rotulo} />
+      <span>
+        {rotulo}… {pct}%
+      </span>
+    </div>
+  )
+}
+
+function temAudioSemMP4(info?: Info): boolean {
+  return !!info?.canais.some((c) => c.audio && c.audio !== 'AAC' && c.audio !== 'desconhecido')
+}
+
+function CartaoArquivo({ arquivo: a }: { arquivo: Arquivo }) {
+  const [audio, setAudio] = useState(true)
+  const [erro, setErro] = useState('')
+  const agir = (f: () => Promise<void>) => {
+    setErro('')
+    f().catch((e: Error) => setErro(e.message))
+  }
+  const comWav = temAudioSemMP4(a.info)
+
+  return (
+    <article className="cartao" aria-label={a.nome}>
+      <header className="cartao-topo">
+        <div>
+          <strong>{a.nome}</strong> <span className="fraco">{tamanho(a.tamanho)}</span>
+        </div>
+        <span className={`selo ${a.estado}`}>{ROTULO_ESTADO[a.estado]}</span>
+      </header>
+
+      {a.estado === 'lendo' && <Barra rotulo="Lendo o arquivo" fracao={a.progresso} />}
+      {a.erro && <p className="erro">{a.erro}</p>}
+      {a.info && <TabelaInfo info={a.info} />}
+
+      <div className="acoes">
+        {(a.estado === 'pronto' || a.estado === 'convertido' || (a.estado === 'erro' && a.info)) && (
+          <>
+            {comWav && (
+              <label className="interruptor">
+                <input type="checkbox" checked={audio} onChange={(e) => setAudio(e.target.checked)} />
+                <span>Gerar o áudio em .wav</span>
+              </label>
+            )}
+            <button type="button" onClick={() => agir(() => api.converter(a.id, comWav && audio))}>
+              {a.estado === 'convertido' ? 'Converter de novo' : 'Converter para MP4'}
+            </button>
+          </>
+        )}
+        {a.estado === 'convertendo' && (
+          <>
+            <Barra rotulo="Convertendo" fracao={a.progresso} />
+            <button type="button" className="secundario" onClick={() => agir(() => api.cancelar(a.id))}>
+              Cancelar
+            </button>
+          </>
+        )}
+        {a.estado !== 'convertendo' && a.estado !== 'lendo' && (
+          <button type="button" className="secundario" onClick={() => agir(() => api.remover(a.id))}>
+            Tirar da lista
+          </button>
+        )}
+      </div>
+      {erro && <p className="erro">{erro}</p>}
+
+      {a.resultado && <Resultados id={a.id} saidas={a.resultado.saidas} avisos={a.resultado.avisos} />}
+    </article>
+  )
+}
+
+function TabelaInfo({ info }: { info: Info }) {
+  return (
+    <>
+      <table className="info">
+        <thead>
+          <tr>
+            <th>Canal</th>
+            <th>Vídeo</th>
+            <th>Início (hora do gravador)</th>
+            <th>Fim</th>
+            <th>Duração</th>
+            <th>Áudio</th>
+            <th>Sem gravação</th>
+          </tr>
+        </thead>
+        <tbody>
+          {info.canais.map((c) => (
+            <tr key={c.canal}>
+              <td>{c.canal}</td>
+              <td>
+                {c.video}
+                {c.largura > 0 && ` ${c.largura}×${c.altura}`}
+                {c.qps > 0 && `, ${c.qps} quadros/s`}
+              </td>
+              <td>{horaGravador(c.inicio)}</td>
+              <td>{horaGravador(c.fim)}</td>
+              <td>{duracao(c.duracaoMs)}</td>
+              <td>{c.audio ? `${c.audio}${c.taxaAudio ? `, ${c.taxaAudio} Hz` : ''}` : 'sem áudio'}</td>
+              <td>
+                {c.buracos.length === 0
+                  ? 'nenhum trecho'
+                  : c.buracos.length === 1
+                    ? `1 trecho (${duracao(Date.parse(c.buracos[0].ate) - Date.parse(c.buracos[0].de))})`
+                    : `${c.buracos.length} trechos`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {info.descartados > 0 && (
+        <p className="fraco">
+          {tamanho(info.descartados)} do arquivo foram ignorados por não formarem vídeo (arquivo cortado ou com trechos
+          estragados).
+        </p>
+      )}
+    </>
+  )
+}
+
+function Resultados({ id, saidas, avisos }: { id: string; saidas: Saida[]; avisos: string[] }) {
+  return (
+    <section className="resultados">
+      {avisos.map((a) => (
+        <p key={a} className="aviso">
+          {a}
+        </p>
+      ))}
+      {saidas.map((s, n) => (
+        <div key={s.nome} className="saida">
+          <div className="saida-topo">
+            <div>
+              <strong>{s.nome}</strong>{' '}
+              <span className="fraco">
+                Canal {s.canal}
+                {s.parte > 1 && `, parte ${s.parte}`}
+                {s.tipo === 'video' ? `, ${s.largura}×${s.altura}` : `, áudio ${s.codec}`}, {duracao(s.duracaoMs)},{' '}
+                {tamanho(s.tamanho)}
+              </span>
+            </div>
+            <a className="botao" href={api.enderecoSaida(id, n, true)} download={s.nome}>
+              Baixar
+            </a>
+          </div>
+          {s.tipo === 'audio' ? (
+            <audio controls preload="metadata" src={api.enderecoSaida(id, n)} />
+          ) : navegadorToca(s.codec) ? (
+            <video controls preload="metadata" src={api.enderecoSaida(id, n)} />
+          ) : (
+            <p className="aviso">
+              Este navegador não toca {s.codec === 'hvc1' ? 'H.265' : 'este vídeo'}. Baixe o MP4 e abra no VLC ou no
+              mpv.
+            </p>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}

@@ -1,0 +1,313 @@
+// davlivre abre e converte vídeos .dav exportados por gravadores (DVR/NVR).
+//
+// Copyright (C) 2026 os autores do davlivre.
+// Este programa é software livre: GPL-3.0, sem garantia nenhuma. Ver LICENSE.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"time"
+
+	"davlivre/internal/converter"
+	"davlivre/internal/dhav"
+	"davlivre/internal/tela"
+)
+
+var versao = "dev"
+
+const ajuda = `davlivre: abre e converte vídeos .dav de gravadores (DVR/NVR).
+
+Uso:
+  davlivre info [--json] ARQUIVO.dav...
+      Mostra canais, codec, resolução, início, fim, duração, áudio e buracos.
+
+  davlivre converter [-o PASTA] [--audio] ARQUIVO.dav...
+      Gera um MP4 por canal (ARQUIVO-c1.mp4, ...). Com --audio, o áudio
+      G.711/PCM sai num .wav ao lado (o MP4 só leva áudio AAC).
+
+  davlivre abrir [--porta N] [--sem-navegador] [ARQUIVO.dav...]
+      Abre a tela no navegador, só neste computador (127.0.0.1).
+
+  davlivre versao
+
+Nada é enviado para fora do computador. Licença GPL-3.0.
+`
+
+func main() {
+	os.Exit(rodar(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func rodar(args []string, out, errOut io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(errOut, ajuda)
+		return 2
+	}
+	ctx, parar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer parar()
+	switch args[0] {
+	case "info":
+		return cmdInfo(args[1:], out, errOut)
+	case "converter":
+		return cmdConverter(ctx, args[1:], out, errOut)
+	case "abrir":
+		return cmdAbrir(ctx, args[1:], out, errOut)
+	case "versao", "--versao", "-v":
+		fmt.Fprintf(out, "davlivre %s\n", versao)
+		return 0
+	case "ajuda", "-h", "--help", "help":
+		fmt.Fprint(out, ajuda)
+		return 0
+	}
+	fmt.Fprintf(errOut, "comando desconhecido: %q\n\n%s", args[0], ajuda)
+	return 2
+}
+
+func novoFlags(nome string, errOut io.Writer) *flag.FlagSet {
+	fs := flag.NewFlagSet(nome, flag.ContinueOnError)
+	fs.SetOutput(errOut)
+	fs.Usage = func() { fmt.Fprint(errOut, ajuda) }
+	return fs
+}
+
+func cmdInfo(args []string, out, errOut io.Writer) int {
+	fs := novoFlags("info", errOut)
+	comoJSON := fs.Bool("json", false, "saída em JSON")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() == 0 {
+		fmt.Fprint(errOut, "informe ao menos um arquivo .dav\n")
+		return 2
+	}
+	codigo := 0
+	todos := map[string]*dhav.Info{}
+	for _, c := range fs.Args() {
+		info, err := lerInfo(c)
+		if err != nil {
+			fmt.Fprintf(errOut, "%s: %v\n", c, err)
+			codigo = 1
+			continue
+		}
+		if *comoJSON {
+			todos[c] = info
+			continue
+		}
+		imprimirInfo(out, c, info)
+	}
+	if *comoJSON {
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		enc.Encode(todos)
+	}
+	return codigo
+}
+
+func lerInfo(caminho string) (*dhav.Info, error) {
+	f, err := os.Open(caminho)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	return dhav.LerInfo(f, st.Size(), nil)
+}
+
+func imprimirInfo(out io.Writer, caminho string, in *dhav.Info) {
+	fmt.Fprintf(out, "%s  (%s, %d registros)\n", caminho, Tamanho(in.Tamanho), in.Registros)
+	for _, c := range in.Canais {
+		fmt.Fprintf(out, "  Canal %d: %s", c.Canal, c.Video)
+		if c.Largura > 0 {
+			fmt.Fprintf(out, " %d×%d", c.Largura, c.Altura)
+		}
+		if c.QPS > 0 {
+			fmt.Fprintf(out, ", %d quadros/s", c.QPS)
+		}
+		fmt.Fprintln(out)
+		if !c.Inicio.IsZero() {
+			fmt.Fprintf(out, "    Início    %s (hora do gravador)\n", c.Inicio.Format("02/01/2006 15:04:05"))
+			fmt.Fprintf(out, "    Fim       %s\n", c.Fim.Format("02/01/2006 15:04:05"))
+		}
+		fmt.Fprintf(out, "    Duração   %s\n", Duracao(time.Duration(c.DuracaoMs)*time.Millisecond))
+		fmt.Fprintf(out, "    Quadros   %d (%d quadros-chave)\n", c.Quadros, c.QuadrosChave)
+		if c.Audio != "" {
+			fmt.Fprintf(out, "    Áudio     %s", c.Audio)
+			if c.TaxaAudio > 0 {
+				fmt.Fprintf(out, ", %d Hz", c.TaxaAudio)
+			}
+			fmt.Fprintln(out)
+		}
+		if n := len(c.Buracos); n > 0 {
+			fmt.Fprintf(out, "    Buracos   %d sem gravação:\n", n)
+			for i, b := range c.Buracos {
+				if i == 10 {
+					fmt.Fprintf(out, "              … e mais %d\n", n-10)
+					break
+				}
+				fmt.Fprintf(out, "              %s → %s (%s)\n", b.De.Format("02/01 15:04:05"), b.Ate.Format("02/01 15:04:05"), Duracao(b.Ate.Sub(b.De)))
+			}
+		}
+	}
+	if in.Descartados > 0 {
+		fmt.Fprintf(out, "  %s ignorados por não formarem registro (arquivo cortado ou com trechos estragados)\n", Tamanho(in.Descartados))
+	}
+}
+
+func cmdConverter(ctx context.Context, args []string, out, errOut io.Writer) int {
+	fs := novoFlags("converter", errOut)
+	pasta := fs.String("o", "", "pasta de saída (padrão: a do arquivo)")
+	audio := fs.Bool("audio", false, "gerar .wav com o áudio G.711/PCM")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() == 0 {
+		fmt.Fprint(errOut, "informe ao menos um arquivo .dav\n")
+		return 2
+	}
+	if *pasta != "" {
+		if err := os.MkdirAll(*pasta, 0o755); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 1
+		}
+	}
+	codigo := 0
+	terminal := ehTerminal(errOut)
+	for _, c := range fs.Args() {
+		nome := filepath.Base(c)
+		ultimo := -1
+		op := converter.Opcoes{Pasta: *pasta, Audio: *audio}
+		if terminal {
+			// Fora do terminal (log, pipe) a barra só faria sujeira.
+			op.Progresso = func(lidos, total int64) {
+				if p := int(100 * lidos / max(total, 1)); p != ultimo {
+					ultimo = p
+					fmt.Fprintf(errOut, "\r%s: %3d%%", nome, p)
+				}
+			}
+		}
+		res, err := converter.Converter(ctx, c, op)
+		if ultimo >= 0 {
+			fmt.Fprintln(errOut)
+		}
+		if res != nil {
+			for _, s := range res.Saidas {
+				fmt.Fprintf(out, "%s  %s\n", s.Caminho, descreverSaida(s))
+			}
+			for _, a := range res.Avisos {
+				fmt.Fprintf(errOut, "%s: aviso: %s\n", nome, a)
+			}
+			if res.Descartados > 0 {
+				fmt.Fprintf(errOut, "%s: %s ignorados por não formarem registro\n", nome, Tamanho(res.Descartados))
+			}
+		}
+		if err != nil {
+			if errors.Is(err, context.Canceled) {
+				fmt.Fprintln(errOut, "cancelado")
+				return 130
+			}
+			fmt.Fprintf(errOut, "%s: %v\n", c, err)
+			codigo = 1
+		}
+	}
+	return codigo
+}
+
+func ehTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	st, err := f.Stat()
+	return err == nil && st.Mode()&os.ModeCharDevice != 0
+}
+
+func descreverSaida(s converter.Saida) string {
+	d := Duracao(time.Duration(s.DuracaoMs) * time.Millisecond)
+	if s.Tipo == "audio" {
+		return fmt.Sprintf("(canal %d, áudio %s, %s)", s.Canal, s.Codec, d)
+	}
+	t := fmt.Sprintf("(canal %d, %d×%d, %s, %d quadros", s.Canal, s.Largura, s.Altura, d, s.Quadros)
+	if s.ComAudio {
+		t += ", com áudio"
+	}
+	return t + ")"
+}
+
+func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
+	fs := novoFlags("abrir", errOut)
+	porta := fs.Int("porta", 0, "porta local (padrão: uma livre)")
+	semNavegador := fs.Bool("sem-navegador", false, "não abrir o navegador")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	err := tela.Servir(ctx, tela.Opcoes{
+		Endereco: fmt.Sprintf("127.0.0.1:%d", *porta),
+		Arquivos: fs.Args(),
+		Log:      errOut,
+		Pronto: func(u string) {
+			fmt.Fprintf(out, "Tela do davlivre aberta. Se o navegador não abrir sozinho, use este endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C ou o botão \"Fechar o davlivre\".\n", u)
+			if !*semNavegador {
+				abrirNavegador(u, errOut)
+			}
+		},
+	})
+	if err != nil {
+		fmt.Fprintln(errOut, err)
+		return 1
+	}
+	return 0
+}
+
+func abrirNavegador(u string, errOut io.Writer) {
+	cmd := exec.Command("xdg-open", u)
+	cmd.Stdout, cmd.Stderr = nil, nil
+	if err := cmd.Start(); err != nil {
+		fmt.Fprintln(errOut, "não consegui abrir o navegador; copie o endereço acima")
+		return
+	}
+	go cmd.Wait()
+}
+
+// Tamanho formata bytes em unidades legíveis (1,5 GB).
+func Tamanho(n int64) string {
+	unidades := []string{"bytes", "KB", "MB", "GB", "TB"}
+	v := float64(n)
+	i := 0
+	for v >= 1024 && i < len(unidades)-1 {
+		v /= 1024
+		i++
+	}
+	if i == 0 {
+		return fmt.Sprintf("%d bytes", n)
+	}
+	return strings.Replace(fmt.Sprintf("%.1f %s", v, unidades[i]), ".", ",", 1)
+}
+
+// Duracao formata como 1h02min03s.
+func Duracao(d time.Duration) string {
+	s := int64(d.Round(time.Second) / time.Second)
+	h, m, seg := s/3600, s/60%60, s%60
+	switch {
+	case h > 0:
+		return fmt.Sprintf("%dh%02dmin%02ds", h, m, seg)
+	case m > 0:
+		return fmt.Sprintf("%dmin%02ds", m, seg)
+	}
+	if d < time.Second && d > 0 {
+		return fmt.Sprintf("%d ms", d.Milliseconds())
+	}
+	return fmt.Sprintf("%ds", seg)
+}
