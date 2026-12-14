@@ -26,7 +26,8 @@ import (
 
 var versao = "dev"
 
-const ajuda = `davlivre: abre e converte vídeos .dav de gravadores (DVR/NVR).
+const ajuda = `davlivre: câmeras e gravações dos gravadores (DVR/NVR) no Linux, e
+vídeos .dav.
 
 Uso:
   davlivre info [--json] ARQUIVO.dav...
@@ -36,8 +37,11 @@ Uso:
       Gera um MP4 por canal (ARQUIVO-c1.mp4, ...). Com --audio, o áudio
       G.711/PCM sai num .wav ao lado (o MP4 só leva áudio AAC).
 
-  davlivre abrir [--porta N] [--sem-navegador] [ARQUIVO.dav...]
-      Abre a tela no navegador, só neste computador (127.0.0.1).
+  davlivre abrir [--porta N] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]
+      Abre a tela no navegador, só neste computador (127.0.0.1): gravadores
+      (ao vivo, PTZ, busca e download de gravações) e arquivos .dav.
+      --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/davlivre/cofre).
+      --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/davlivre).
 
   davlivre versao
 
@@ -250,13 +254,17 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 	fs := novoFlags("abrir", errOut)
 	porta := fs.Int("porta", 0, "porta local (padrão: uma livre)")
 	semNavegador := fs.Bool("sem-navegador", false, "não abrir o navegador")
+	arqCofre := fs.String("cofre", "", "arquivo do cofre dos gravadores")
+	gravacoes := fs.String("gravacoes", "", "pasta dos trechos gravados ao vivo")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	err := tela.Servir(ctx, tela.Opcoes{
-		Endereco: fmt.Sprintf("127.0.0.1:%d", *porta),
-		Arquivos: fs.Args(),
-		Log:      errOut,
+		Endereco:       fmt.Sprintf("127.0.0.1:%d", *porta),
+		Arquivos:       fs.Args(),
+		Cofre:          *arqCofre,
+		PastaGravacoes: *gravacoes,
+		Log:            errOut,
 		Pronto: func(u string) {
 			fmt.Fprintf(out, "Tela do davlivre aberta. Se o navegador não abrir sozinho, use este endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C ou o botão \"Fechar o davlivre\".\n", u)
 			if !*semNavegador {

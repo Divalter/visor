@@ -4,15 +4,23 @@
 
 Cliente Linux para gravadores Intelbras (ADR 0007).
 
-- **Pronto, com testes, ainda fora da tela e do CLI:**
-  - cliente RTSP (H.264/H.265, Digest/Basic) e ao vivo no navegador por MP4
-    fragmentado; gravação de trechos em MP4;
-  - API HTTP do gravador: identificação, canais, relógio, foto, busca e
-    download de gravações, PTZ (ADR 0005);
-  - cofre cifrado dos gravadores cadastrados (ADR 0006);
-  - gravador fictício para ensaios.
-- **Falta:** ligar na tela e no CLI; fonte pública de cada endpoint em
-  `docs/api-aparelho.md`; ensaio num gravador real.
+- **Tela, aba Gravadores:**
+  - cofre cifrado com senha mestra (criar, abrir, trancar, trocar a senha)
+    (ADR 0006);
+  - cadastro conferido no aparelho (uma tentativa só), com aviso de
+    relógio fora de hora e de login sem cifra (Basic);
+  - ao vivo em mosaico (1/4/9/16, stream extra) e câmera em destaque
+    (stream principal), por MSE numa só conexão por aba;
+  - PTZ (direções, zoom, foco, velocidade) e foto;
+  - gravar trecho ao vivo em MP4 em `~/Vídeos/davlivre`;
+  - busca de gravações no aparelho, assistir direto ou baixar o `.dav`
+    para a aba Arquivos.
+- **Aba Arquivos:** baixar o `.dav` original.
+- **`abrir`:** `--cofre` e `--gravacoes`.
+- **Por baixo:** cliente RTSP (H.264/H.265, Digest/Basic), API HTTP do
+  gravador (ADR 0005), gravador fictício para os testes.
+- **Falta:** fonte pública de cada endpoint em `docs/api-aparelho.md`;
+  ensaio nos gravadores de teste (um antigo e um novo).
 
 ## 0.1.0 (não publicada)
 

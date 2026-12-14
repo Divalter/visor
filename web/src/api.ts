@@ -51,7 +51,7 @@ export interface Resultado {
   avisos: string[]
 }
 
-export type Estado = 'lendo' | 'pronto' | 'convertendo' | 'convertido' | 'erro'
+export type Estado = 'baixando' | 'lendo' | 'pronto' | 'convertendo' | 'convertido' | 'erro'
 
 export interface Arquivo {
   id: string
@@ -67,6 +67,10 @@ export interface Arquivo {
 const CABECALHO = { 'X-Davlivre': '1' }
 
 async function pedir(metodo: string, caminho: string, corpo?: unknown): Promise<void> {
+  await pedirJSON(metodo, caminho, corpo)
+}
+
+async function pedirJSON<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
   const r = await fetch(caminho, {
     method: metodo,
     headers: corpo === undefined ? CABECALHO : { ...CABECALHO, 'Content-Type': 'application/json' },
@@ -82,19 +86,122 @@ async function pedir(metodo: string, caminho: string, corpo?: unknown): Promise<
     }
     throw new Error(msg)
   }
+  if (r.status === 204) return undefined as T
+  const texto = await r.text()
+  return (texto ? JSON.parse(texto) : undefined) as T
 }
 
-export async function lerEstado(): Promise<Arquivo[]> {
+export interface Canal {
+  numero: number
+  nome: string
+}
+
+export interface Gravador {
+  id: string
+  nome: string
+  endereco: string
+  portaHttp: number
+  portaRtsp: number
+  usuario: string
+  canais: Canal[]
+  modelo?: string
+}
+
+export interface Gravacao {
+  id: string
+  gravador: string
+  canal: number
+  destino: string
+  inicio: string
+  quadros: number
+  parada: boolean
+  motivo?: string
+  terminada: boolean
+  duracaoMs?: number
+  erro?: string
+}
+
+export interface EstadoTela {
+  arquivos: Arquivo[]
+  cofre: { existe: boolean; aberto: boolean }
+  gravadores: Gravador[]
+  gravacoes: Gravacao[]
+  pastaGravacoes: string
+}
+
+export const estadoVazio: EstadoTela = {
+  arquivos: [],
+  cofre: { existe: false, aberto: false },
+  gravadores: [],
+  gravacoes: [],
+  pastaGravacoes: '',
+}
+
+export async function lerEstado(): Promise<EstadoTela> {
   const r = await fetch('/api/estado')
   if (!r.ok) throw new Error(`erro ${r.status}`)
-  const j = (await r.json()) as { arquivos: Arquivo[] }
-  return j.arquivos
+  return { ...estadoVazio, ...((await r.json()) as Partial<EstadoTela>) }
 }
 
 export const converter = (id: string, audio: boolean) => pedir('POST', `/api/arquivos/${id}/converter`, { audio })
 export const cancelar = (id: string) => pedir('POST', `/api/arquivos/${id}/cancelar`)
 export const remover = (id: string) => pedir('DELETE', `/api/arquivos/${id}`)
 export const encerrar = () => pedir('POST', '/api/encerrar')
+
+export const enderecoOriginal = (id: string) => `/api/arquivos/${id}/original`
+
+// Cofre e gravadores.
+export const criarCofre = (senha: string) => pedir('POST', '/api/cofre/criar', { senha })
+export const abrirCofre = (senha: string) => pedir('POST', '/api/cofre/abrir', { senha })
+export const fecharCofre = () => pedir('POST', '/api/cofre/fechar')
+export const trocarSenhaCofre = (atual: string, nova: string) => pedir('POST', '/api/cofre/trocar-senha', { atual, nova })
+
+export interface Cadastro {
+  nome: string
+  endereco: string
+  portaHttp: number
+  portaRtsp: number
+  usuario: string
+  senha: string
+}
+
+export interface InfoAparelho {
+  modelo: string
+  serie?: string
+  canais: Canal[]
+  relogio: string
+  deslocamento: number // nanossegundos (relógio do gravador − deste computador)
+  soBasic: boolean
+}
+
+export const salvarGravador = (c: Cadastro, id?: string) =>
+  pedirJSON<{ gravador: Gravador; info: InfoAparelho }>(id ? 'PUT' : 'POST', id ? `/api/gravadores/${id}` : '/api/gravadores', c)
+export const excluirGravador = (id: string) => pedir('DELETE', `/api/gravadores/${id}`)
+export const enderecoFoto = (id: string, canal: number, baixar = false) =>
+  `/api/gravadores/${id}/foto/${canal}${baixar ? '?baixar=1' : ''}`
+export const ptz = (id: string, canal: number, codigo: string, iniciar: boolean, velocidade: number) =>
+  pedir('POST', `/api/gravadores/${id}/ptz`, { canal, codigo, iniciar, velocidade })
+
+export interface Trecho {
+  canal: number
+  inicio: string
+  fim: string
+  caminho: string
+  tamanho: number
+  tipo?: string
+}
+
+export async function buscar(id: string, canal: number, de: string, ate: string): Promise<Trecho[]> {
+  const q = new URLSearchParams({ canal: String(canal), de, ate })
+  const r = await pedirJSON<{ trechos: Trecho[] }>('GET', `/api/gravadores/${id}/busca?${q.toString()}`)
+  return r.trechos
+}
+export const baixarTrecho = (id: string, t: Trecho) => pedirJSON<{ id: string }>('POST', `/api/gravadores/${id}/baixar`, t)
+
+export const gravar = (gravador: string, canal: number) =>
+  pedirJSON<{ id: string; destino: string }>('POST', '/api/gravacoes', { gravador, canal })
+export const pararGravacao = (id: string) => pedir('POST', `/api/gravacoes/${id}/parar`)
+export const esquecerGravacao = (id: string) => pedir('DELETE', `/api/gravacoes/${id}`)
 
 export const enderecoSaida = (id: string, n: number, baixar = false) =>
   `/api/arquivos/${id}/saidas/${n}${baixar ? '?baixar=1' : ''}`

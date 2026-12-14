@@ -71,7 +71,7 @@ func TestTela(t *testing.T) {
 	pronto := make(chan string, 1)
 	fim := make(chan error, 1)
 	go func() {
-		fim <- Servir(ctx, Opcoes{Pronto: func(u string) { pronto <- u }, Log: io.Discard})
+		fim <- Servir(ctx, Opcoes{Pronto: func(u string) { pronto <- u }, Log: io.Discard, Cofre: filepath.Join(t.TempDir(), "cofre")})
 	}()
 	entrada := <-pronto
 	u, _ := url.Parse(entrada)
@@ -172,7 +172,7 @@ func TestSoNoProprioComputador(t *testing.T) {
 func TestOcioso(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	fim := make(chan error, 1)
-	go func() { fim <- Servir(context.Background(), Opcoes{Ocioso: 200 * time.Millisecond, Log: io.Discard}) }()
+	go func() { fim <- Servir(context.Background(), Opcoes{Ocioso: 200 * time.Millisecond, Log: io.Discard, Cofre: filepath.Join(t.TempDir(), "cofre")}) }()
 	select {
 	case <-fim:
 	case <-time.After(5 * time.Second):

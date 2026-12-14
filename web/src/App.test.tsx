@@ -1,7 +1,8 @@
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
-import type { Arquivo } from './api'
+import type { Arquivo, EstadoTela } from './api'
+import { Leitor } from './aovivo'
 import { duracao, horaGravador, tamanho, tipoMime } from './formato'
 
 const convertido: Arquivo = {
@@ -52,24 +53,102 @@ describe('formato', () => {
   })
 })
 
-describe('App', () => {
-  let chamadas: { url: string; init?: RequestInit }[]
-  beforeEach(() => {
-    chamadas = []
-    vi.stubGlobal('EventSource', undefined)
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (url: string, init?: RequestInit) => {
-        chamadas.push({ url, init })
-        if (url === '/api/estado') return new Response(JSON.stringify({ arquivos: [convertido] }))
-        return new Response(null, { status: 202 })
-      }),
-    )
+describe('Leitor do fluxo de vídeo', () => {
+  it('separa mensagens que chegam em pedaços', () => {
+    const msg = (quadro: number, tipo: number, dados: number[]) => {
+      const b = new Uint8Array(9 + dados.length)
+      const v = new DataView(b.buffer)
+      v.setUint32(0, quadro)
+      b[4] = tipo
+      v.setUint32(5, dados.length)
+      b.set(dados, 9)
+      return b
+    }
+    const tudo = new Uint8Array([...msg(3, 0x45, [1, 2, 3]), ...msg(4, 0x46, []), ...msg(3, 0x49, [9])])
+    const vistos: string[] = []
+    const l = new Leitor((q, t, d) => vistos.push(`${q}${String.fromCharCode(t)}${d.join(',')}`))
+    l.receber(tudo.slice(0, 5))
+    l.receber(tudo.slice(5, 11))
+    expect(vistos).toEqual([])
+    l.receber(tudo.slice(11))
+    expect(vistos).toEqual(['3E1,2,3', '4F', '3I9'])
   })
+})
+
+let chamadas: { url: string; init?: RequestInit }[]
+
+function simular(estado: Partial<EstadoTela>) {
+  chamadas = []
+  vi.stubGlobal('EventSource', undefined)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      chamadas.push({ url, init })
+      if (url === '/api/estado') return new Response(JSON.stringify(estado))
+      return new Response(null, { status: 204 })
+    }),
+  )
+}
+
+describe('Gravadores', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('cria o cofre conferindo a repetição da senha', async () => {
+    simular({ arquivos: [], cofre: { existe: false, aberto: false } })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Criar o cofre' })).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Senha mestra'), { target: { value: 'senha-mestra-1' } })
+    fireEvent.change(screen.getByLabelText('Repita a senha'), { target: { value: 'outra-coisa-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar o cofre' }))
+    expect(await screen.findByText('As duas senhas não são iguais.')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Repita a senha'), { target: { value: 'senha-mestra-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Criar o cofre' }))
+    await waitFor(() => expect(chamadas.some((c) => c.url === '/api/cofre/criar')).toBe(true))
+    const init = chamadas.find((c) => c.url === '/api/cofre/criar')?.init ?? {}
+    expect(init.body).toBe(JSON.stringify({ senha: 'senha-mestra-1' }))
+  })
+
+  it('lista os gravadores e abre o mosaico', async () => {
+    simular({
+      arquivos: [],
+      cofre: { existe: true, aberto: true },
+      gravadores: [
+        {
+          id: 'g1',
+          nome: 'Loja 1',
+          endereco: '10.0.0.5',
+          portaHttp: 80,
+          portaRtsp: 554,
+          usuario: 'admin',
+          modelo: 'NVR-TESTE',
+          canais: [
+            { numero: 1, nome: 'Portão' },
+            { numero: 2, nome: 'Fundos' },
+          ],
+        },
+      ],
+      gravacoes: [],
+    })
+    render(<App />)
+    const cartao = await screen.findByRole('article', { name: 'Loja 1' })
+    expect(cartao).toHaveTextContent('10.0.0.5 · 2 câmeras')
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir' }))
+    expect(await screen.findByText('1. Portão')).toBeInTheDocument()
+    expect(screen.getByText('2. Fundos')).toBeInTheDocument()
+    // jsdom não tem MSE: a câmera avisa em vez de quebrar.
+    expect(screen.getAllByText(/não consegue tocar o vídeo ao vivo/)).toHaveLength(2)
+    fireEvent.click(screen.getByRole('tab', { name: 'Gravações no aparelho' }))
+    expect(await screen.findByRole('button', { name: 'Buscar' })).toBeInTheDocument()
+  })
+})
+
+describe('App', () => {
+  beforeEach(() => simular({ arquivos: [convertido] }))
   afterEach(() => vi.unstubAllGlobals())
 
   it('mostra o arquivo, os dados e o aviso de H.265', async () => {
     render(<App />)
+    fireEvent.click(await screen.findByRole('tab', { name: /Arquivos .dav/ }))
     expect(await screen.findByText('camera.dav')).toBeInTheDocument()
     expect(screen.getByText('H.265 1920×1080, 25 quadros/s')).toBeInTheDocument()
     expect(screen.getByText('30/11/2026 23:59:50')).toBeInTheDocument()
@@ -82,6 +161,7 @@ describe('App', () => {
 
   it('converte de novo com o áudio em .wav e o cabeçalho da tela', async () => {
     render(<App />)
+    fireEvent.click(await screen.findByRole('tab', { name: /Arquivos .dav/ }))
     fireEvent.click(await screen.findByRole('button', { name: 'Converter de novo' }))
     await waitFor(() => expect(chamadas.some((c) => c.url === '/api/arquivos/a1/converter')).toBe(true))
     const init = chamadas.find((x) => x.url === '/api/arquivos/a1/converter')?.init ?? {}

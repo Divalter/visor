@@ -30,6 +30,11 @@ versão e seção) de onde o endpoint saiu.
 
 - RTSP (RFC 2326), RTP (RFC 3550), H.264 (RFC 6184), H.265 (RFC 7798).
 
+| Para quê | Caminho RTSP | Fonte |
+|---|---|---|
+| Ao vivo | `/cam/realmonitor?channel=N&subtype=0\|1` (0 = principal, 1 = extra) | **pendente** |
+| Reprodução | `/cam/playback?channel=N&subtype=0&starttime=AAAA_MM_DD_hh_mm_ss&endtime=...` | **pendente** |
+
 ## Ensaios no gravador de teste
 
 Nenhum ainda. Anotar modelo, firmware, data e o que foi confirmado.

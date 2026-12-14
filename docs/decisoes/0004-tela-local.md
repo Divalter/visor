@@ -28,7 +28,8 @@ que ser o de dado sensível.
   - **pedidos que mudam algo:** exigem o cabeçalho `X-Davlivre: 1`, que
     outra origem não consegue mandar sem pré-autorização.
 - **Página:**
-  - CSP só com `'self'`;
+  - CSP só com `'self'` (e `blob:` em `media-src`, para o vídeo ao vivo
+    por Media Source Extensions);
   - nada de fora: sem CDN e sem fontes externas;
   - `X-Frame-Options: DENY`;
   - `nosniff`;
@@ -51,3 +52,8 @@ que ser o de dado sensível.
   `davlivre converter -o PASTA`.
 - **Outra aba:** o endereço não abre uma segunda aba (o token já foi
   usado). Uma tela nova pede rodar o comando de novo.
+- **Gravadores (ADR 0007):** a senha dos gravadores fica no servidor da tela;
+  o navegador só recebe o cadastro sem a senha. O vídeo ao vivo vem numa
+  só conexão por aba, com as câmeras multiplexadas. Os trechos gravados ao
+  vivo vão para `~/Vídeos/davlivre` e **ficam** ao fechar a tela; com
+  gravação em curso ou vídeo aberto, a tela não desliga por ociosidade.

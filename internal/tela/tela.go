@@ -25,6 +25,8 @@ import (
 	"sync"
 	"time"
 
+	"davlivre/internal/aovivo"
+	"davlivre/internal/cofre"
 	"davlivre/internal/converter"
 	"davlivre/internal/dhav"
 )
@@ -39,12 +41,17 @@ type Opcoes struct {
 	Endereco string        // "127.0.0.1:0" se vazio
 	Arquivos []string      // .dav abertos pela linha de comando
 	Ocioso   time.Duration // desliga depois desse tempo sem uso (0 = 30 min)
-	Pronto   func(url string)
-	Log      io.Writer
+	// Cofre é o arquivo dos gravadores cadastrados ("" = o padrão).
+	Cofre string
+	// PastaGravacoes recebe os trechos gravados ao vivo ("" = ~/Vídeos/davlivre).
+	PastaGravacoes string
+	Pronto         func(url string)
+	Log            io.Writer
 }
 
 // Estados de um arquivo na tela.
 const (
+	Baixando    = "baixando" // vindo do gravador
 	Lendo       = "lendo"
 	Pronto      = "pronto"
 	Convertendo = "convertendo"
@@ -84,6 +91,7 @@ type servidor struct {
 	assets    fs.FS
 	trabalhos sync.WaitGroup
 	ctx       context.Context
+	grav      *parteGravadores
 }
 
 func aleatorio(n int) string {
@@ -124,6 +132,19 @@ func Servir(ctx context.Context, op Opcoes) error {
 	}
 	defer os.RemoveAll(pasta)
 
+	if op.Cofre == "" {
+		if op.Cofre, err = cofre.CaminhoPadrao(); err != nil {
+			ln.Close()
+			return err
+		}
+	}
+	if op.PastaGravacoes == "" {
+		op.PastaGravacoes = pastaGravacoesPadrao()
+	}
+	if abs, err := filepath.Abs(op.PastaGravacoes); err == nil {
+		op.PastaGravacoes = abs
+	}
+
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	assets, _ := fs.Sub(dist, "dist")
@@ -133,6 +154,9 @@ func Servir(ctx context.Context, op Opcoes) error {
 		ultimoUso: time.Now(), encerrar: cancel, log: log.New(op.Log, "", log.LstdFlags),
 		assets: assets, ctx: ctx,
 	}
+	s.grav = &parteGravadores{caminhoCofre: op.Cofre, pastaGrav: op.PastaGravacoes, fluxos: map[string]*aovivo.Fluxo{}}
+	s.grav.gerente = aovivo.Novo(s.grav.resolver)
+	defer s.grav.fechar()
 	for _, c := range op.Arquivos {
 		if err := s.adicionarLocal(c); err != nil {
 			s.log.Printf("não abri %s: %v", c, err)
@@ -147,6 +171,7 @@ func Servir(ctx context.Context, op Opcoes) error {
 		srv.Shutdown(desligar)
 	}()
 	go s.vigiarOcioso(ctx, op.Ocioso)
+	go s.vigiarGravacoes(ctx)
 
 	u := fmt.Sprintf("http://%s/?t=%s", s.host, s.entrada)
 	if op.Pronto != nil {
@@ -181,6 +206,23 @@ func (s *servidor) vigiarOcioso(ctx context.Context, limite time.Duration) {
 	}
 }
 
+// vigiarGravacoes atualiza a tela a cada segundo enquanto há gravação (a
+// contagem de quadros muda sem outro aviso).
+func (s *servidor) vigiarGravacoes(ctx context.Context) {
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if len(s.grav.gerente.Gravacoes()) > 0 {
+				s.avisar()
+			}
+		}
+	}
+}
+
 func (s *servidor) usar(delta int) {
 	s.mu.Lock()
 	s.ultimoUso = time.Now()
@@ -209,7 +251,9 @@ func (s *servidor) rotas() http.Handler {
 	m.HandleFunc("POST /api/arquivos/{id}/cancelar", s.handleCancelar)
 	m.HandleFunc("DELETE /api/arquivos/{id}", s.handleRemover)
 	m.HandleFunc("GET /api/arquivos/{id}/saidas/{n}", s.handleSaida)
+	m.HandleFunc("GET /api/arquivos/{id}/original", s.handleOriginal)
 	m.HandleFunc("POST /api/encerrar", s.handleEncerrar)
+	s.rotasGravadores(m)
 	m.HandleFunc("GET /", s.handleTela)
 	return s.protecao(m)
 }
@@ -219,7 +263,7 @@ func (s *servidor) rotas() http.Handler {
 func (s *servidor) protecao(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
@@ -308,13 +352,18 @@ func erroJSON(w http.ResponseWriter, status int, msg string) {
 }
 
 type estado struct {
-	Arquivos []*arquivo `json:"arquivos"`
+	Arquivos       []*arquivo        `json:"arquivos"`
+	Cofre          estadoCofre       `json:"cofre"`
+	Gravadores     []gravadorPublico `json:"gravadores"`
+	Gravacoes      []gravacaoPublica `json:"gravacoes"`
+	PastaGravacoes string            `json:"pastaGravacoes"`
 }
 
 func (s *servidor) foto() []byte {
+	e := estado{Arquivos: []*arquivo{}}
+	s.estadoGravadores(&e)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	e := estado{Arquivos: []*arquivo{}}
 	for _, id := range s.ordem {
 		e.Arquivos = append(e.Arquivos, s.arquivos[id])
 	}
@@ -553,7 +602,7 @@ func (s *servidor) handleRemover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.mu.Lock()
-	if a.Estado == Convertendo || a.Estado == Lendo {
+	if a.Estado == Convertendo || a.Estado == Lendo || a.Estado == Baixando {
 		s.mu.Unlock()
 		erroJSON(w, http.StatusConflict, "espere terminar (ou cancele) antes de tirar o arquivo da lista")
 		return
@@ -614,6 +663,36 @@ func (s *servidor) handleSaida(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf("%s; filename*=UTF-8''%s", disp, url.PathEscape(saida.Nome)))
 	w.Header().Set("Cache-Control", "no-store")
 	http.ServeContent(w, r, saida.Nome, st.ModTime(), f)
+}
+
+// handleOriginal entrega o próprio .dav (útil para o que veio do gravador).
+func (s *servidor) handleOriginal(w http.ResponseWriter, r *http.Request) {
+	a := s.pegar(w, r)
+	if a == nil {
+		return
+	}
+	s.mu.Lock()
+	pronto := a.Estado != Baixando
+	s.mu.Unlock()
+	if !pronto {
+		erroJSON(w, http.StatusConflict, "o arquivo ainda está chegando")
+		return
+	}
+	f, err := os.Open(a.caminho)
+	if err != nil {
+		erroJSON(w, http.StatusNotFound, "arquivo não encontrado")
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		erroJSON(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(a.Nome))
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeContent(w, r, a.Nome, st.ModTime(), f)
 }
 
 func (s *servidor) handleEncerrar(w http.ResponseWriter, r *http.Request) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
-import type { Arquivo, Info, Saida } from './api'
+import type { Arquivo, EstadoTela, Info, Saida } from './api'
+import Gravadores from './Gravadores'
 import { duracao, horaGravador, navegadorToca, tamanho } from './formato'
 
 interface Envio {
@@ -10,6 +11,7 @@ interface Envio {
 }
 
 const ROTULO_ESTADO: Record<api.Estado, string> = {
+  baixando: 'Baixando do gravador',
   lendo: 'Lendo',
   pronto: 'Pronto',
   convertendo: 'Convertendo',
@@ -17,16 +19,16 @@ const ROTULO_ESTADO: Record<api.Estado, string> = {
   erro: 'Com problema',
 }
 
-// useEstado acompanha a lista de arquivos pelos eventos do servidor (ou,
-// se o navegador não tiver EventSource, perguntando a cada segundo).
-function useEstado(): [Arquivo[], boolean, () => void] {
-  const [arquivos, setArquivos] = useState<Arquivo[]>([])
+// useEstado acompanha o estado da tela pelos eventos do servidor (ou, se o
+// navegador não tiver EventSource, perguntando a cada segundo).
+function useEstado(): [EstadoTela, boolean, () => void] {
+  const [estado, setEstado] = useState<EstadoTela>(api.estadoVazio)
   const [conectado, setConectado] = useState(true)
   const atualizar = useCallback(() => {
     api
       .lerEstado()
-      .then((a) => {
-        setArquivos(a)
+      .then((e) => {
+        setEstado(e)
         setConectado(true)
       })
       .catch(() => setConectado(false))
@@ -39,17 +41,19 @@ function useEstado(): [Arquivo[], boolean, () => void] {
     }
     const es = new EventSource('/api/eventos')
     es.onmessage = (e) => {
-      setArquivos((JSON.parse(e.data as string) as { arquivos: Arquivo[] }).arquivos)
+      setEstado({ ...api.estadoVazio, ...(JSON.parse(e.data as string) as Partial<EstadoTela>) })
       setConectado(true)
     }
     es.onerror = () => setConectado(false)
     return () => es.close()
   }, [atualizar])
-  return [arquivos, conectado, atualizar]
+  return [estado, conectado, atualizar]
 }
 
 export default function App() {
-  const [arquivos, conectado, atualizar] = useEstado()
+  const [estado, conectado, atualizar] = useEstado()
+  const arquivos = estado.arquivos
+  const [aba, setAba] = useState<'gravadores' | 'arquivos'>('gravadores')
   const [envios, setEnvios] = useState<Envio[]>([])
   const [arrastando, setArrastando] = useState(false)
   const [fechado, setFechado] = useState(false)
@@ -92,7 +96,7 @@ export default function App() {
       <header className="topo">
         <div>
           <h1>davlivre</h1>
-          <p className="sub">Abra e converta vídeos .dav de gravadores. Tudo fica neste computador.</p>
+          <p className="sub">Câmeras e gravações dos gravadores, e vídeos .dav. Tudo fica neste computador.</p>
         </div>
         <button type="button" className="secundario" onClick={() => void fechar()}>
           Fechar o davlivre
@@ -104,6 +108,20 @@ export default function App() {
           Sem contato com o davlivre. Ele pode ter sido fechado no terminal.
         </p>
       )}
+
+      <nav className="abas principal" role="tablist">
+        <button type="button" role="tab" aria-selected={aba === 'gravadores'} onClick={() => setAba('gravadores')}>
+          Gravadores
+        </button>
+        <button type="button" role="tab" aria-selected={aba === 'arquivos'} onClick={() => setAba('arquivos')}>
+          Arquivos .dav{arquivos.length > 0 && ` (${arquivos.length})`}
+        </button>
+      </nav>
+
+      {aba === 'gravadores' ? (
+        <Gravadores estado={estado} />
+      ) : (
+        <>
 
       <section
         className={`soltar${arrastando ? ' ativo' : ''}`}
@@ -152,6 +170,8 @@ export default function App() {
       {arquivos.map((a) => (
         <CartaoArquivo key={a.id} arquivo={a} />
       ))}
+        </>
+      )}
     </main>
   )
 }
@@ -190,6 +210,7 @@ function CartaoArquivo({ arquivo: a }: { arquivo: Arquivo }) {
         <span className={`selo ${a.estado}`}>{ROTULO_ESTADO[a.estado]}</span>
       </header>
 
+      {a.estado === 'baixando' && <Barra rotulo="Baixando do gravador" fracao={a.progresso} />}
       {a.estado === 'lendo' && <Barra rotulo="Lendo o arquivo" fracao={a.progresso} />}
       {a.erro && <p className="erro">{a.erro}</p>}
       {a.info && <TabelaInfo info={a.info} />}
@@ -208,6 +229,11 @@ function CartaoArquivo({ arquivo: a }: { arquivo: Arquivo }) {
             </button>
           </>
         )}
+        {a.estado === 'baixando' && (
+          <button type="button" className="secundario" onClick={() => agir(() => api.cancelar(a.id))}>
+            Cancelar
+          </button>
+        )}
         {a.estado === 'convertendo' && (
           <>
             <Barra rotulo="Convertendo" fracao={a.progresso} />
@@ -216,7 +242,12 @@ function CartaoArquivo({ arquivo: a }: { arquivo: Arquivo }) {
             </button>
           </>
         )}
-        {a.estado !== 'convertendo' && a.estado !== 'lendo' && (
+        {a.estado !== 'convertendo' && a.estado !== 'lendo' && a.estado !== 'baixando' && (
+          <a className="botao secundario" href={api.enderecoOriginal(a.id)} download={a.nome}>
+            Baixar o .dav
+          </a>
+        )}
+        {a.estado !== 'convertendo' && a.estado !== 'lendo' && a.estado !== 'baixando' && (
           <button type="button" className="secundario" onClick={() => agir(() => api.remover(a.id))}>
             Tirar da lista
           </button>

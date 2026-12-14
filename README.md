@@ -1,8 +1,13 @@
 # davlivre
 
-Abre e converte vídeos `.dav` exportados por gravadores de câmeras (DVR/NVR)
-no Linux. É software livre (GPL-3.0), um binário só, sem instalar nada e sem
+Acessa os gravadores de câmeras (DVR/NVR) no Linux — compatível com
+gravadores Intelbras — e abre e converte os vídeos `.dav` exportados por
+eles. É software livre (GPL-3.0), um binário só, sem instalar nada e sem
 mandar nada para fora do computador.
+
+- **Gravadores (pela tela, `abrir`):** câmeras ao vivo em mosaico, PTZ, foto,
+  gravação de trechos ao vivo em MP4, busca de gravações no aparelho para
+  assistir ou baixar.
 
 - **`info`:** mostra os canais, o codec, a resolução, o início e o fim (hora
   do gravador), a duração, o áudio e os trechos sem gravação.
@@ -57,6 +62,32 @@ antes.
 - o botão **Fechar o davlivre**;
 - Ctrl+C no terminal;
 - ou ela desliga sozinha depois de 30 min sem uso.
+
+## Gravadores
+
+Na aba **Gravadores** da tela:
+
+1. **Cofre:** na primeira vez, crie uma senha mestra. Endereço, usuário e
+   senha de cada gravador ficam cifrados em `~/.local/share/davlivre/cofre`
+   ([ADR 0006](docs/decisoes/0006-cofre-de-gravadores.md)). A senha mestra
+   não é guardada: se esquecer, cadastre os gravadores de novo.
+2. **Cadastrar:** nome, IP, portas (HTTP 80 e RTSP 554 por padrão), usuário e
+   senha. O davlivre confere a senha no aparelho com **uma tentativa só**
+   (para não bloquear o usuário) e lê o modelo e as câmeras.
+3. **Ao vivo:** mosaico de 1, 4, 9 ou 16 câmeras (stream extra, mais leve);
+   clique numa câmera para vê-la no stream principal, com PTZ, foto e
+   **Gravar neste computador** (vai para `~/Vídeos/davlivre`).
+4. **Gravações no aparelho:** escolha a câmera e o período (na hora do
+   gravador), assista direto ou baixe o `.dav`, que vai para a aba
+   **Arquivos .dav** para converter.
+
+**Como fala com o gravador:** só RTSP e a API HTTP pública
+([ADR 0005](docs/decisoes/0005-api-publica-dos-aparelhos.md)); nada de SDK
+nem de nuvem.
+
+**Vídeo no navegador:** H.264 toca em qualquer navegador; H.265 depende do
+navegador e da placa de vídeo. Se não tocar, a câmera avisa: mude a câmera
+para H.264 no gravador (o stream extra costuma já ser H.264).
 
 ## Compilar
 
