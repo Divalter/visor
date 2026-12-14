@@ -31,12 +31,13 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	portaHTTP := fs.Int("porta-http", 80, "porta HTTP")
 	portaRTSP := fs.Int("porta-rtsp", 554, "porta RTSP")
 	canal := fs.Int("canal", 1, "câmera para o teste de vídeo")
+	soONVIF := fs.Bool("onvif", false, "testar só o ONVIF (gravadores de outras marcas): um login, sem os caminhos da API Intelbras")
 	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(errOut, "uso: visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO")
+		fmt.Fprintln(errOut, "uso: visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado | --onvif] ENDERECO")
 		return 2
 	}
 	host := fs.Arg(0)
@@ -47,6 +48,9 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 			fmt.Fprintln(errOut, "senha não informada")
 			return 2
 		}
+	}
+	if *soONVIF {
+		return diagnosticarONVIF(ctx, host, *portaHTTP, *usuario, senha, out, errOut)
 	}
 	tentativas := 3
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
@@ -226,4 +230,75 @@ func lerSenha(in io.Reader, errOut io.Writer, pergunta string) (string, error) {
 		return "", err
 	}
 	return strings.TrimRight(linha, "\r\n"), nil
+}
+
+// diagnosticarONVIF testa só o ONVIF: a hora sem login, um pedido com login
+// e, se ele passar, os serviços e as câmeras (perfis), com um trecho das
+// respostas cruas. Se o login falhar, para.
+func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, senha string, out, errOut io.Writer) int {
+	fmt.Fprintln(errOut, "Atenção: é 1 login no gravador pelo ONVIF; se a senha estiver errada, o diagnóstico para.")
+	fmt.Fprintln(errOut)
+	r := &relatorio{out: out, senha: senha}
+	r.linha("visor %s — diagnóstico ONVIF de %s:%d (usuário %q, senha com %d caracteres%s)", versao, host, porta, usuario, len([]rune(senha)), especiais(senha))
+	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
+	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	ov := onvif.Novo(host, porta, usuario, senha)
+	if err := ov.Sincronizar(ctx); err != nil {
+		r.linha("GetSystemDateAndTime (sem login): erro: %v", err)
+	} else {
+		r.linha("GetSystemDateAndTime (sem login): relógio do aparelho %+v em relação a este computador", ov.Deslocamento)
+	}
+	d, err := ov.Informacoes(ctx)
+	if err != nil {
+		r.linha("GetDeviceInformation: erro: %v", err)
+		r.linha("fim (login não passou; nada mais foi tentado).")
+		return 1
+	}
+	r.linha("GetDeviceInformation: OK — %s %s, firmware %s", d.Fabricante, d.Modelo, d.Firmware)
+	if err := ov.Servicos(ctx); err != nil {
+		r.linha("GetCapabilities/GetServices: erro: %v", err)
+	}
+	r.linha("serviços: mídia %q, Media2 %q, PTZ %q", ov.Media, ov.Media2, ov.PTZ)
+	cru := func(nome, caminho, corpo string) {
+		if caminho == "" {
+			caminho = "/onvif/device_service"
+		}
+		b, err := ov.Pedir(ctx, caminho, corpo)
+		if err != nil {
+			r.linha("%s em %s: erro: %v", nome, caminho, err)
+			return
+		}
+		r.linha("%s em %s: %d bytes, %d perfis. Início da resposta:", nome, caminho, len(b), strings.Count(string(b), "Profiles token="))
+		t := string(b)
+		if i := strings.Index(t, "Body>"); i >= 0 {
+			t = t[i+5:]
+		}
+		if len(t) > 2500 {
+			t = t[:2500] + "…"
+		}
+		r.linha("  %s", t)
+	}
+	cru("GetServices", "", `<GetServices xmlns="http://www.onvif.org/ver10/device/wsdl"><IncludeCapability>false</IncludeCapability></GetServices>`)
+	cru("GetProfiles (Media)", ov.Media, `<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>`)
+	if ov.Media2 != "" {
+		cru("GetProfiles (Media2)", ov.Media2, `<GetProfiles xmlns="http://www.onvif.org/ver20/media/wsdl"><Type>All</Type></GetProfiles>`)
+	}
+	cru("GetVideoSources (Media)", ov.Media, `<GetVideoSources xmlns="http://www.onvif.org/ver10/media/wsdl"/>`)
+	ps, err := ov.Perfis(ctx)
+	if err != nil {
+		r.linha("Perfis: erro: %v", err)
+	} else {
+		cams := onvif.Cameras(ps)
+		r.linha("câmeras para o Visor: %d (de %d perfis; Media2: %v)", len(cams), len(ps), ov.UsarMedia2)
+		if len(cams) > 0 {
+			if u, err := ov.EnderecoRTSP(ctx, cams[0].Principal.Token); err != nil {
+				r.linha("GetStreamUri (câmera 1): erro: %v", err)
+			} else {
+				r.linha("GetStreamUri (câmera 1): %s", semCredenciais(u))
+			}
+		}
+	}
+	r.linha("fim. Copie o relatório acima (não tem a senha).")
+	return 0
 }

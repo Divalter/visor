@@ -42,7 +42,7 @@ const validadeRelogio = 10 * time.Minute
 func (r *relogiosONVIF) cliente(ctx context.Context, g cofre.Gravador) *onvif.Cliente {
 	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha)
 	if g.ONVIF != nil {
-		c.Media, c.PTZ = g.ONVIF.Media, g.ONVIF.PTZ
+		c.Media, c.PTZ, c.Media2, c.UsarMedia2 = g.ONVIF.Media, g.ONVIF.PTZ, g.ONVIF.Media2, g.ONVIF.UsarMedia2
 	}
 	r.mu.Lock()
 	v, ok := r.m[g.ID]
@@ -87,14 +87,22 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 		// Sem GetCapabilities, tenta tudo no serviço do dispositivo.
 		info.Avisos = append(info.Avisos, "O gravador não listou os serviços ONVIF; usando o caminho padrão.")
 	}
-	g.ONVIF = &cofre.ServicosONVIF{Media: c.Media, PTZ: c.PTZ}
 	perfis, err := c.Perfis(ctx)
 	if err != nil {
 		return nil, err
 	}
+	g.ONVIF = &cofre.ServicosONVIF{Media: c.Media, PTZ: c.PTZ, Media2: c.Media2, UsarMedia2: c.UsarMedia2}
 	cams := onvif.Cameras(perfis)
 	if len(cams) == 0 {
-		return nil, errors.New("o gravador não informou nenhuma câmera pelo ONVIF")
+		// O detalhe ajuda a separar "perguntou no lugar errado" de "o
+		// aparelho não repassa as câmeras pelo ONVIF".
+		s.log.Printf("cadastro ONVIF %s: %d perfis; mídia %q, Media2 %q", g.Endereco, len(perfis), c.Media, c.Media2)
+		media2 := "não oferece o serviço de mídia novo (Media2)"
+		if c.Media2 != "" {
+			media2 = "o serviço de mídia novo (Media2, em " + c.Media2 + ") também veio vazio"
+		}
+		return nil, fmt.Errorf("o login pelo ONVIF funcionou, mas o gravador não informou nenhuma câmera: o serviço de mídia (em %s) respondeu %d perfis com vídeo, e %s. "+
+			"Em alguns gravadores o ONVIF não repassa as câmeras ligadas a eles; rode \"visor diagnosticar --onvif\" para ver a resposta", orPadrao(c.Media), len(perfis), media2)
 	}
 	if len(cams) > 256 {
 		cams = cams[:256]
@@ -122,6 +130,13 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 	info.Avisos = append(info.Avisos, "Pelo ONVIF funcionam o ao vivo, a foto e o PTZ. A busca e o download de gravações e a configuração ainda não.")
 	s.grav.relogios.guardar(g.ID, c.Deslocamento)
 	return info, nil
+}
+
+func orPadrao(caminho string) string {
+	if caminho == "" {
+		return "/onvif/device_service"
+	}
+	return caminho
 }
 
 func canalDe(g cofre.Gravador, numero int) (cofre.Canal, bool) {

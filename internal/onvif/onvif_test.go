@@ -220,3 +220,56 @@ func TestDigestHTTP(t *testing.T) {
 		t.Fatalf("%v %d", err, pedidos)
 	}
 }
+
+// Gravador cujo serviço de mídia antigo vem vazio e as câmeras estão só no
+// Media2 (achado por GetServices).
+func TestMedia2(t *testing.T) {
+	var pedidos []string
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		corpo := string(b)
+		pedidos = append(pedidos, r.URL.Path+" "+corpo[strings.Index(corpo, "<s:Body>")+8:])
+		io.WriteString(w, envIni)
+		switch {
+		case strings.Contains(corpo, "GetCapabilities"):
+			io.WriteString(w, `<tds:GetCapabilitiesResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><tds:Capabilities><tt:Media><tt:XAddr>http://h/onvif/Media</tt:XAddr></tt:Media></tds:Capabilities></tds:GetCapabilitiesResponse>`)
+		case strings.Contains(corpo, "GetServices"):
+			io.WriteString(w, `<tds:GetServicesResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl">`+
+				`<tds:Service><tds:Namespace>http://www.onvif.org/ver10/media/wsdl</tds:Namespace><tds:XAddr>http://h/onvif/Media</tds:XAddr></tds:Service>`+
+				`<tds:Service><tds:Namespace>http://www.onvif.org/ver20/media/wsdl</tds:Namespace><tds:XAddr>http://h/onvif/Media2</tds:XAddr></tds:Service>`+
+				`<tds:Service><tds:Namespace>http://www.onvif.org/ver20/ptz/wsdl</tds:Namespace><tds:XAddr>http://h/onvif/PTZ</tds:XAddr></tds:Service>`+
+				`</tds:GetServicesResponse>`)
+		case strings.Contains(corpo, "GetProfiles") && r.URL.Path == "/onvif/Media":
+			io.WriteString(w, `<trt:GetProfilesResponse xmlns:trt="http://www.onvif.org/ver10/media/wsdl"/>`)
+		case strings.Contains(corpo, "GetProfiles") && r.URL.Path == "/onvif/Media2":
+			io.WriteString(w, `<tr2:GetProfilesResponse xmlns:tr2="http://www.onvif.org/ver20/media/wsdl">`+
+				`<tr2:Profiles token="M1" fixed="true"><tr2:Name>principal</tr2:Name><tr2:Configurations><tr2:VideoSource token="v"><tt:SourceToken>VS1</tt:SourceToken></tr2:VideoSource>`+
+				`<tr2:VideoEncoder token="e"><tt:Resolution><tt:Width>2560</tt:Width><tt:Height>1440</tt:Height></tt:Resolution></tr2:VideoEncoder><tr2:PTZ token="p"/></tr2:Configurations></tr2:Profiles>`+
+				`<tr2:Profiles token="M2"><tr2:Name>extra</tr2:Name><tr2:Configurations><tr2:VideoSource token="v"><tt:SourceToken>VS1</tt:SourceToken></tr2:VideoSource>`+
+				`<tr2:VideoEncoder token="e"><tt:Resolution><tt:Width>640</tt:Width><tt:Height>360</tt:Height></tt:Resolution></tr2:VideoEncoder></tr2:Configurations></tr2:Profiles>`+
+				`</tr2:GetProfilesResponse>`)
+		case strings.Contains(corpo, "GetStreamUri") && r.URL.Path == "/onvif/Media2":
+			io.WriteString(w, `<tr2:GetStreamUriResponse xmlns:tr2="http://www.onvif.org/ver20/media/wsdl"><tr2:Uri>rtsp://h:554/Streaming/Channels/101</tr2:Uri></tr2:GetStreamUriResponse>`)
+		}
+		io.WriteString(w, envFim)
+	}))
+	defer s.Close()
+	ctx := context.Background()
+	c := Novo("x", 1, "u", "s")
+	c.Base = s.URL
+	if err := c.Servicos(ctx); err != nil || c.Media != "/onvif/Media" || c.Media2 != "/onvif/Media2" || c.PTZ != "/onvif/PTZ" {
+		t.Fatalf("%q %q %q %v", c.Media, c.Media2, c.PTZ, err)
+	}
+	ps, err := c.Perfis(ctx)
+	if err != nil || !c.UsarMedia2 {
+		t.Fatalf("%+v %v", ps, err)
+	}
+	cams := Cameras(ps)
+	if len(cams) != 1 || cams[0].Principal.Token != "M1" || cams[0].Extra.Token != "M2" || cams[0].Principal.PTZ == nil {
+		t.Fatalf("%+v", cams)
+	}
+	u, err := c.EnderecoRTSP(ctx, "M1")
+	if err != nil || u != "rtsp://h:554/Streaming/Channels/101" || !strings.Contains(pedidos[len(pedidos)-1], `<Protocol>RTSP</Protocol><ProfileToken>M1<`) {
+		t.Fatalf("%q %v %s", u, err, pedidos[len(pedidos)-1])
+	}
+}

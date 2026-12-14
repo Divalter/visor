@@ -39,7 +39,18 @@ type Cliente struct {
 	Deslocamento time.Duration
 	// Caminhos dos serviços (de GetCapabilities). Vazio = o padrão.
 	Media, PTZ string
+	// Media2 é o caminho do serviço de mídia novo (ONVIF Media2, ver20),
+	// de GetServices. UsarMedia2: os perfis vieram dele, e os endereços
+	// de vídeo e foto também são pedidos a ele.
+	Media2     string
+	UsarMedia2 bool
 }
+
+const (
+	nsMedia1 = "http://www.onvif.org/ver10/media/wsdl"
+	nsMedia2 = "http://www.onvif.org/ver20/media/wsdl"
+	nsPTZ    = "http://www.onvif.org/ver20/ptz/wsdl"
+)
 
 const caminhoDispositivo = "/onvif/device_service"
 
@@ -199,27 +210,84 @@ func caminhoDe(xaddr string) string {
 	return u.RequestURI()
 }
 
-// Servicos pede GetCapabilities e guarda os caminhos dos serviços de mídia
-// e de PTZ.
+// Servicos guarda os caminhos dos serviços de mídia (antigo e novo) e de
+// PTZ: pede GetCapabilities (Core, todas as versões) e GetServices (Core
+// 2.x em diante, o único que lista o Media2). Erro só se os dois falharem.
 func (c *Cliente) Servicos(ctx context.Context) error {
-	b, err := c.chamar(ctx, caminhoDispositivo, `<GetCapabilities xmlns="http://www.onvif.org/ver10/device/wsdl"><Category>All</Category></GetCapabilities>`)
-	if err != nil {
-		return err
+	b, err1 := c.chamar(ctx, caminhoDispositivo, `<GetCapabilities xmlns="http://www.onvif.org/ver10/device/wsdl"><Category>All</Category></GetCapabilities>`)
+	if err1 == nil {
+		var r struct {
+			Media string `xml:"Body>GetCapabilitiesResponse>Capabilities>Media>XAddr"`
+			PTZ   string `xml:"Body>GetCapabilitiesResponse>Capabilities>PTZ>XAddr"`
+		}
+		if err := xml.Unmarshal(b, &r); err != nil {
+			err1 = fmt.Errorf("resposta ONVIF ilegível: %w", err)
+		} else {
+			c.Media, c.PTZ = caminhoDe(r.Media), caminhoDe(r.PTZ)
+		}
 	}
-	var r struct {
-		Media string `xml:"Body>GetCapabilitiesResponse>Capabilities>Media>XAddr"`
-		PTZ   string `xml:"Body>GetCapabilitiesResponse>Capabilities>PTZ>XAddr"`
+	if errors.Is(err1, ErrRecusado) {
+		return err1
 	}
-	if err := xml.Unmarshal(b, &r); err != nil {
-		return fmt.Errorf("resposta ONVIF ilegível: %w", err)
+	b, err2 := c.chamar(ctx, caminhoDispositivo, `<GetServices xmlns="http://www.onvif.org/ver10/device/wsdl"><IncludeCapability>false</IncludeCapability></GetServices>`)
+	if err2 == nil {
+		var r struct {
+			Servicos []struct {
+				NS    string `xml:"Namespace"`
+				XAddr string `xml:"XAddr"`
+			} `xml:"Body>GetServicesResponse>Service"`
+		}
+		if err := xml.Unmarshal(b, &r); err != nil {
+			err2 = fmt.Errorf("resposta ONVIF ilegível: %w", err)
+		}
+		for _, s := range r.Servicos {
+			p := caminhoDe(s.XAddr)
+			switch strings.TrimSpace(s.NS) {
+			case nsMedia1:
+				if c.Media == "" {
+					c.Media = p
+				}
+			case nsMedia2:
+				c.Media2 = p
+			case nsPTZ:
+				if c.PTZ == "" {
+					c.PTZ = p
+				}
+			}
+		}
 	}
-	c.Media, c.PTZ = caminhoDe(r.Media), caminhoDe(r.PTZ)
+	if err1 != nil && err2 != nil {
+		return err1
+	}
 	return nil
 }
 
-// Perfis pede GetProfiles ao serviço de mídia.
+// Pedir manda um corpo SOAP qualquer e devolve a resposta crua (para o
+// diagnóstico).
+func (c *Cliente) Pedir(ctx context.Context, caminho, corpo string) ([]byte, error) {
+	return c.chamar(ctx, caminho, corpo)
+}
+
+// Perfis pede GetProfiles ao serviço de mídia. Se ele não der nenhum e o
+// aparelho tiver o Media2, pede a este (e passa a usá-lo).
 func (c *Cliente) Perfis(ctx context.Context) ([]Perfil, error) {
-	b, err := c.chamar(ctx, c.media(), `<GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/>`)
+	ps, err := c.perfis1(ctx)
+	if errors.Is(err, ErrRecusado) || (err == nil && len(ps) > 0) || c.Media2 == "" {
+		return ps, err
+	}
+	ps2, err2 := c.perfis2(ctx)
+	if err2 == nil && len(ps2) > 0 {
+		c.UsarMedia2 = true
+		return ps2, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return ps, err2
+}
+
+func (c *Cliente) perfis1(ctx context.Context) ([]Perfil, error) {
+	b, err := c.chamar(ctx, c.media(), `<GetProfiles xmlns="`+nsMedia1+`"/>`)
 	if err != nil {
 		return nil, err
 	}
@@ -232,8 +300,38 @@ func (c *Cliente) Perfis(ctx context.Context) ([]Perfil, error) {
 	return r.Perfis, nil
 }
 
+// perfis2 pede GetProfiles ao Media2 (ONVIF Media2 Service, ver20).
+func (c *Cliente) perfis2(ctx context.Context) ([]Perfil, error) {
+	b, err := c.chamar(ctx, c.Media2, `<GetProfiles xmlns="`+nsMedia2+`"><Type>All</Type></GetProfiles>`)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Perfis []struct {
+			Token   string    `xml:"token,attr"`
+			Nome    string    `xml:"Name"`
+			Fonte   string    `xml:"Configurations>VideoSource>SourceToken"`
+			Largura int       `xml:"Configurations>VideoEncoder>Resolution>Width"`
+			Altura  int       `xml:"Configurations>VideoEncoder>Resolution>Height"`
+			PTZ     *struct{} `xml:"Configurations>PTZ"`
+		} `xml:"Body>GetProfilesResponse>Profiles"`
+	}
+	if err := xml.Unmarshal(b, &r); err != nil {
+		return nil, fmt.Errorf("resposta ONVIF ilegível: %w", err)
+	}
+	ps := make([]Perfil, 0, len(r.Perfis))
+	for _, p := range r.Perfis {
+		ps = append(ps, Perfil{Token: p.Token, Nome: p.Nome, Fonte: p.Fonte, Largura: p.Largura, Altura: p.Altura, PTZ: p.PTZ})
+	}
+	return ps, nil
+}
+
 func (c *Cliente) uri(ctx context.Context, corpo, resposta string) (string, error) {
-	b, err := c.chamar(ctx, c.media(), corpo)
+	caminho := c.media()
+	if c.UsarMedia2 {
+		caminho = c.Media2
+	}
+	b, err := c.chamar(ctx, caminho, corpo)
 	if err != nil {
 		return "", err
 	}
@@ -241,14 +339,18 @@ func (c *Cliente) uri(ctx context.Context, corpo, resposta string) (string, erro
 		Corpo struct {
 			Resp []struct {
 				XMLName xml.Name
-				URI     string `xml:"MediaUri>Uri"`
+				URI     string `xml:"MediaUri>Uri"` // Media
+				URI2    string `xml:"Uri"`          // Media2
 			} `xml:",any"`
 		} `xml:"Body"`
 	}
 	if err := xml.Unmarshal(b, &r); err == nil {
 		for _, x := range r.Corpo.Resp {
-			if x.XMLName.Local == resposta && x.URI != "" {
-				return strings.TrimSpace(x.URI), nil
+			if x.XMLName.Local != resposta {
+				continue
+			}
+			if u := strings.TrimSpace(x.URI + x.URI2); u != "" {
+				return u, nil
 			}
 		}
 	}
@@ -257,6 +359,10 @@ func (c *Cliente) uri(ctx context.Context, corpo, resposta string) (string, erro
 
 // EnderecoRTSP pede GetStreamUri (RTP sobre RTSP) para o perfil.
 func (c *Cliente) EnderecoRTSP(ctx context.Context, perfil string) (string, error) {
+	if c.UsarMedia2 {
+		return c.uri(ctx, `<GetStreamUri xmlns="`+nsMedia2+`"><Protocol>RTSP</Protocol><ProfileToken>`+
+			escapar(perfil)+`</ProfileToken></GetStreamUri>`, "GetStreamUriResponse")
+	}
 	return c.uri(ctx, `<GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl">`+
 		`<StreamSetup><Stream xmlns="http://www.onvif.org/ver10/schema">RTP-Unicast</Stream>`+
 		`<Transport xmlns="http://www.onvif.org/ver10/schema"><Protocol>RTSP</Protocol></Transport></StreamSetup>`+
@@ -265,7 +371,11 @@ func (c *Cliente) EnderecoRTSP(ctx context.Context, perfil string) (string, erro
 
 // EnderecoFoto pede GetSnapshotUri (um JPEG por HTTP) para o perfil.
 func (c *Cliente) EnderecoFoto(ctx context.Context, perfil string) (string, error) {
-	return c.uri(ctx, `<GetSnapshotUri xmlns="http://www.onvif.org/ver10/media/wsdl"><ProfileToken>`+
+	ns := nsMedia1
+	if c.UsarMedia2 {
+		ns = nsMedia2
+	}
+	return c.uri(ctx, `<GetSnapshotUri xmlns="`+ns+`"><ProfileToken>`+
 		escapar(perfil)+`</ProfileToken></GetSnapshotUri>`, "GetSnapshotUriResponse")
 }
 

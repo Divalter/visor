@@ -74,6 +74,10 @@ const (
 type ServicosONVIF struct {
 	Media string `json:"media,omitempty"`
 	PTZ   string `json:"ptz,omitempty"`
+	// Media2: caminho do serviço de mídia novo; UsarMedia2: as câmeras
+	// vieram dele.
+	Media2     string `json:"media2,omitempty"`
+	UsarMedia2 bool   `json:"usarMedia2,omitempty"`
 }
 
 // Gravador é um DVR/NVR cadastrado.

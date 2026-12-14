@@ -109,6 +109,8 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
 | Hora do aparelho, sem login (o token leva a hora dele) | `GetSystemDateAndTime` | dispositivo |
 | Conferir a senha, fabricante e modelo | `GetDeviceInformation` | dispositivo |
 | Caminhos dos serviços de mídia e PTZ (`XAddr`; só o caminho é usado) | `GetCapabilities` (`All`) | dispositivo |
+| Lista dos serviços por namespace; único que mostra o Media2 (`ver20/media`) | `GetServices` | dispositivo |
+| Câmeras pelo Media2, se a mídia antiga vier vazia (`Type=All`) | `GetProfiles` | Media2 |
 | Câmeras: perfis, fonte de vídeo (`SourceToken`), resolução, PTZ | `GetProfiles` | mídia |
 | Endereço RTSP de cada perfil | `GetStreamUri` (RTP-Unicast, RTSP) | mídia |
 | Foto (JPEG por HTTP, com Digest se pedir) | `GetSnapshotUri` | mídia |
@@ -118,6 +120,12 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
   pedido é repetido uma vez com o Digest do HTTP (RFC 7616), que o ONVIF
   Core também prevê; Basic nunca.
 - **Sem `GetCapabilities`:** tenta a mídia no serviço do dispositivo.
+- **Media2:** `GetStreamUri` leva só `Protocol` (`RTSP`) e `ProfileToken`, e
+  a resposta traz `Uri` direto (sem `MediaUri`); o mesmo no
+  `GetSnapshotUri`.
+- **`visor diagnosticar --onvif`:** só o ONVIF, um login; mostra os
+  serviços, a quantidade de perfis da mídia antiga e do Media2 e o início
+  das respostas cruas.
 - **Gravadores Hikvision** (fontes públicas do fabricante, sem NDA; não
   versionadas, só os fatos):
   - [H1] "Network/Digital Video Recorder Communication Matrix", Baseline,
