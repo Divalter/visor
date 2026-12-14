@@ -116,5 +116,8 @@ teste: um antigo e um novo.
   O endereço legado `user=…&password=…&stream=0.sdp` não existe: pede
   Digest. Primeiro aparelho real em que o davlivre entra.
 - **Tiradentes, sem login:** responde ONVIF (`GetSystemDateAndTime` OK).
+- **2026-12-14, `MHDX 1016` (10.37.50.4), usuário `Central`:** API HTTP
+  (`type=MHDX 1016`) e RTSP `/cam/realmonitor` OK, vídeo **H.264**. ONVIF
+  recusa o mesmo usuário e senha (senha do ONVIF separada, como [A] avisa).
 - **10.28.50.150 (realm `Login to VC9G…`):** todos os usuários recusados
   já na API (401). Senhas a conferir ou usuário bloqueado por tentativas.
