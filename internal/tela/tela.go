@@ -20,6 +20,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -372,10 +373,11 @@ type estado struct {
 	Gravadores     []gravadorPublico `json:"gravadores"`
 	Gravacoes      []gravacaoPublica `json:"gravacoes"`
 	PastaGravacoes string            `json:"pastaGravacoes"`
+	Sistema        string            `json:"sistema"` // linux, windows…
 }
 
 func (s *servidor) foto() []byte {
-	e := estado{Arquivos: []*arquivo{}}
+	e := estado{Arquivos: []*arquivo{}, Sistema: runtime.GOOS}
 	s.estadoGravadores(&e)
 	s.mu.Lock()
 	defer s.mu.Unlock()

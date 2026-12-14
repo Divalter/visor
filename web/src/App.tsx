@@ -58,6 +58,8 @@ type Aba = 'gravadores' | 'aovivo' | 'gravacoes' | 'arquivos'
 const ABAS: Aba[] = ['gravadores', 'aovivo', 'gravacoes', 'arquivos']
 
 // A aba fica no endereço (#aovivo, #gravacoes…): recarregar mantém a aba.
+const NOME_SISTEMA: Record<string, string> = { linux: 'Linux', windows: 'Windows', darwin: 'macOS' }
+
 function abaDoEndereco(): Aba {
   const h = location.hash.slice(1) as Aba
   return ABAS.includes(h) ? h : 'gravadores'
@@ -125,7 +127,7 @@ export default function App() {
               <IconeCamera tamanho={20} />
             </span>
             <span className="marca-nome">Visor</span>
-            <span className="marca-selo">Linux</span>
+            {estado.sistema && <span className="marca-selo">{NOME_SISTEMA[estado.sistema] ?? estado.sistema}</span>}
           </div>
           <nav className="abas principal" role="tablist" aria-label="Navegação principal">
             <button type="button" role="tab" aria-selected={aba === 'gravadores'} onClick={() => setAba('gravadores')}>

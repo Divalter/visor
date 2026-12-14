@@ -145,6 +145,7 @@ export interface EstadoTela {
   gravadores: Gravador[]
   gravacoes: Gravacao[]
   pastaGravacoes: string
+  sistema?: string // linux, windows…
 }
 
 export const estadoVazio: EstadoTela = {

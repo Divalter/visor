@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -125,9 +126,13 @@ type Cofre struct {
 	dados   Dados
 }
 
-// CaminhoPadrao devolve onde o cofre fica: $XDG_DATA_HOME/visor/cofre.
+// CaminhoPadrao devolve onde o cofre fica: $XDG_DATA_HOME/visor/cofre
+// (~/.local/share/visor/cofre); no Windows, %LOCALAPPDATA%\visor\cofre.
 func CaminhoPadrao() (string, error) {
 	base := os.Getenv("XDG_DATA_HOME")
+	if runtime.GOOS == "windows" {
+		base = os.Getenv("LOCALAPPDATA")
+	}
 	if base == "" {
 		casa, err := os.UserHomeDir()
 		if err != nil {

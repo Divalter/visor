@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"os/exec"
 	"strconv"
 	"strings"
 	"time"
@@ -214,13 +213,9 @@ func especiais(s string) string {
 func lerSenha(in io.Reader, errOut io.Writer, pergunta string) (string, error) {
 	fmt.Fprint(errOut, pergunta)
 	if f, ok := in.(*os.File); ok && ehTerminal(f) {
-		desligar := exec.Command("stty", "-echo")
-		desligar.Stdin = f
-		if desligar.Run() == nil {
+		if religar := semEco(f); religar != nil {
 			defer func() {
-				ligar := exec.Command("stty", "echo")
-				ligar.Stdin = f
-				ligar.Run()
+				religar()
 				fmt.Fprintln(errOut)
 			}()
 		}

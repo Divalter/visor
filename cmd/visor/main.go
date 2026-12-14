@@ -12,9 +12,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -40,7 +40,8 @@ Uso:
   visor abrir [--porta N] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]
       Abre a tela no navegador, só neste computador (127.0.0.1): gravadores
       (ao vivo, PTZ, busca e download de gravações) e arquivos .dav.
-      --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/visor/cofre).
+      --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/visor/cofre;
+      no Windows, %LOCALAPPDATA%\visor\cofre).
       --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/visor).
 
   visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado | --onvif] ENDERECO
@@ -61,6 +62,11 @@ func main() {
 }
 
 func rodar(args []string, out, errOut io.Writer) int {
+	// Dois cliques no executável (Windows) ou .dav arrastado para cima
+	// dele: abre a tela.
+	if len(args) == 0 && runtime.GOOS == "windows" || len(args) > 0 && strings.EqualFold(filepath.Ext(args[0]), ".dav") {
+		args = append([]string{"abrir"}, args...)
+	}
 	if len(args) == 0 {
 		fmt.Fprint(errOut, ajuda)
 		return 2
@@ -290,7 +296,7 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 }
 
 func abrirNavegador(u string, errOut io.Writer) {
-	cmd := exec.Command("xdg-open", u)
+	cmd := comandoNavegador(u)
 	cmd.Stdout, cmd.Stderr = nil, nil
 	if err := cmd.Start(); err != nil {
 		fmt.Fprintln(errOut, "não consegui abrir o navegador; copie o endereço acima")
