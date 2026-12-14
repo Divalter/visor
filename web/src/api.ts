@@ -205,6 +205,26 @@ export async function buscarRede(): Promise<AparelhoRede[]> {
   const r = await pedirJSON<{ aparelhos: AparelhoRede[] }>('POST', '/api/rede/buscar')
   return r.aparelhos
 }
+export interface AchadoVarredura extends AparelhoRede {
+  portas?: number[]
+  realm?: string
+  http?: number
+}
+
+export interface Varredura {
+  rodando: boolean
+  redes: string
+  total: number
+  feitos: number
+  achados: AchadoVarredura[]
+  parada: boolean
+  duracaoMs: number
+}
+
+export const redesLocais = async () => (await pedirJSON<{ redes: string[] }>('GET', '/api/rede/locais')).redes
+export const varrer = (redes: string) => pedirJSON<Varredura>('POST', '/api/rede/varrer', { redes })
+export const varredura = () => pedirJSON<Varredura>('GET', '/api/rede/varredura')
+export const pararVarredura = () => pedirJSON<Varredura>('POST', '/api/rede/varredura/parar')
 export const enderecoFoto = (id: string, canal: number, baixar = false) =>
   `/api/gravadores/${id}/foto/${canal}${baixar ? '?baixar=1' : ''}`
 export const ptz = (id: string, canal: number, codigo: string, iniciar: boolean, velocidade: number) =>

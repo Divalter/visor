@@ -71,6 +71,10 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 - **Fuso:** `NTP.TimeZone` é um índice da tabela do aparelho; **22 =
   Brasília** (conferido em campo pelo Argos, ADR 0185 de lá). Ligar o NTP com
   `Locales.DSTEnable=true` adianta uma hora: desligar antes.
+- **Varredura (ADR 0009):** sem credencial, `getDeviceType` responde 401
+  com `WWW-Authenticate: Digest realm="..."`; o realm costuma trazer o
+  modelo ou a série (ex.: `Login to <série>`, visto num gravador de teste).
+  Só isso é lido. Na 37777 só se testa se a porta abre.
 - **Hora na busca:** `AAAA-MM-DD hh:mm:ss`, com o espaço como `%20`
   ([A] 4.10.5, exemplo).
 

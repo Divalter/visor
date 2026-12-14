@@ -74,8 +74,11 @@ Na aba **Gravadores** da tela:
 2. **Cadastrar:** nome, IP, portas (HTTP 80 e RTSP 554 por padrão), usuário e
    senha. O davlivre confere a senha no aparelho com **uma tentativa só**
    (para não bloquear o usuário) e lê o modelo e as câmeras. **Buscar na
-   rede** lista os aparelhos com ONVIF ligado na mesma rede e preenche o
-   endereço; usuário e senha continuam por sua conta.
+   rede** varre as redes que você digitar (`10.37.50.0/24`, `10.37.50.1-50`,
+   `10.*.50.0/24`, redes roteadas inclusive; até 65.536 endereços por vez)
+   sem enviar senha nenhuma, lista o que parece gravador ou câmera e
+   preenche o endereço; usuário e senha continuam por sua conta
+   ([ADR 0009](docs/decisoes/0009-varredura-de-redes.md)).
 3. **Ao vivo:** mosaico de 1, 4, 9 ou 16 câmeras (stream extra, mais leve);
    clique numa câmera para vê-la no stream principal, com PTZ, foto e
    **Gravar neste computador** (vai para `~/Vídeos/davlivre`).

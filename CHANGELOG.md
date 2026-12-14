@@ -15,8 +15,11 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   - gravar trecho ao vivo em MP4 em `~/Vídeos/davlivre`;
   - busca de gravações no aparelho, assistir direto ou baixar o `.dav`
     para a aba Arquivos;
-  - **Buscar na rede** (WS-Discovery/ONVIF, só na rede local, só ao
-    clicar), com o endereço já preenchido no cadastro.
+  - **Buscar na rede**, com o endereço já preenchido no cadastro: varre as
+    redes digitadas (CIDR, faixa, curinga `10.*.50.0/24`, inclusive redes
+    roteadas; até 65.536 endereços), testando portas 80/554/37777, ONVIF
+    direto ao endereço e o realm da API sem login (ADR 0009); ou só a
+    rede local pelo ONVIF em multicast.
 - **Gravador que não libera a API (CGI):** cadastro "só vídeo", conferido
   por RTSP, com a quantidade de câmeras informada; ao vivo e reprodução por
   período (sem busca, download, PTZ e foto).

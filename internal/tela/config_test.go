@@ -20,7 +20,7 @@ func TestConfigGravador(t *testing.T) {
 	fg.Config = map[string]string{
 		"NTP.Enable": "false", "NTP.Address": "a.ntp.br", "NTP.TimeZone": "0",
 		"Locales.DSTEnable": "true",
-		"RTSP.Enable": "true", "RTSP.Port": "554",
+		"RTSP.Enable":       "true", "RTSP.Port": "554",
 		"DDNS[0].Enable": "false", "DDNS[0].Password": "segredo-ddns",
 	}
 	c, op := subir(t)

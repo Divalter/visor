@@ -92,6 +92,7 @@ type servidor struct {
 	trabalhos sync.WaitGroup
 	ctx       context.Context
 	grav      *parteGravadores
+	varre     varredura
 }
 
 func aleatorio(n int) string {

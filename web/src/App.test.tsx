@@ -156,7 +156,7 @@ describe('Gravadores', () => {
       },
     )
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Buscar na rede' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Só a rede local (ONVIF)' }))
     expect(await screen.findByText('Já cadastrado: Loja 1')).toBeInTheDocument()
     const init = chamadas.find((c) => c.url === '/api/rede/buscar')?.init ?? {}
     expect(init.method).toBe('POST')
@@ -164,6 +164,43 @@ describe('Gravadores', () => {
     expect(await screen.findByRole('heading', { name: 'Cadastrar gravador' })).toBeInTheDocument()
     expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('10.0.0.9')
     expect(screen.getByLabelText('Nome')).toHaveValue('Depósito')
+  })
+})
+
+describe('Varredura de redes', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('sugere a rede local, varre a rede digitada e lembra dela', async () => {
+    localStorage.clear()
+    simular(
+      { arquivos: [], cofre: { existe: true, aberto: true }, gravadores: [], gravacoes: [] },
+      {
+        '/api/rede/locais': { redes: ['10.0.5.0/24'] },
+        '/api/rede/varredura': { rodando: false, redes: '', total: 0, feitos: 0, achados: [], parada: false, duracaoMs: 0 },
+        '/api/rede/varrer': {
+          rodando: false,
+          redes: '10.*.50.2',
+          total: 256,
+          feitos: 256,
+          parada: false,
+          duracaoMs: 4000,
+          achados: [{ ip: '10.37.50.2', realm: 'Login to ABC123', portas: [80, 554, 37777] }],
+        },
+      },
+    )
+    render(<App />)
+    const campo = await screen.findByLabelText('Redes para varrer')
+    await waitFor(() => expect(campo).toHaveValue('10.0.5.0/24'))
+    fireEvent.change(campo, { target: { value: '10.*.50.2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Varrer' }))
+    expect(await screen.findByText('Login to ABC123')).toBeInTheDocument()
+    expect(screen.getByText('80, 554, 37777')).toBeInTheDocument()
+    expect(screen.getByText(/256 de 256 endereços/)).toBeInTheDocument()
+    const init = chamadas.find((c) => c.url === '/api/rede/varrer')?.init ?? {}
+    expect(init.body).toBe(JSON.stringify({ redes: '10.*.50.2' }))
+    expect(localStorage.getItem('davlivre.redes')).toBe('10.*.50.2')
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }))
+    expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('10.37.50.2')
   })
 })
 

@@ -148,6 +148,10 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 	m.HandleFunc("POST /api/gravacoes/{id}/parar", s.handlePararGravacao)
 	m.HandleFunc("DELETE /api/gravacoes/{id}", s.handleEsquecerGravacao)
 	m.HandleFunc("POST /api/rede/buscar", s.handleBuscarRede)
+	m.HandleFunc("GET /api/rede/locais", s.handleRedesLocais)
+	m.HandleFunc("POST /api/rede/varrer", s.handleVarrer)
+	m.HandleFunc("GET /api/rede/varredura", s.handleVarredura)
+	m.HandleFunc("POST /api/rede/varredura/parar", s.handlePararVarredura)
 }
 
 // lerJSON decodifica o corpo (até 64 KB) em v.

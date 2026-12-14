@@ -72,22 +72,129 @@ export default function Gravadores({ estado }: { estado: EstadoTela }) {
   )
 }
 
-// BuscaRede procura gravadores e câmeras na rede local (WS-Discovery).
+const REDES_GUARDADAS = 'davlivre.redes'
+
+function lerRedesGuardadas(): string {
+  try {
+    return localStorage.getItem(REDES_GUARDADAS) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+// BuscaRede procura gravadores e câmeras: na rede local (ONVIF em multicast)
+// ou varrendo as redes que a pessoa informar, inclusive as roteadas.
 function BuscaRede({ nomeDe, cadastrar }: { nomeDe: (id: string) => string; cadastrar: (a: api.AparelhoRede) => void }) {
-  const [achados, setAchados] = useState<api.AparelhoRede[] | null>(null)
+  const [achados, setAchados] = useState<api.AchadoVarredura[] | null>(null)
+  const [redes, setRedes] = useState(lerRedesGuardadas)
+  const [v, setV] = useState<api.Varredura | null>(null)
   const [erro, ocupado, rodar] = useAcao()
+
+  // Sugere as redes deste computador se nada foi guardado; retoma uma
+  // varredura em andamento (a tela pode ter sido recarregada).
+  useEffect(() => {
+    if (!lerRedesGuardadas())
+      api
+        .redesLocais()
+        .then((rs) => setRedes((atual) => atual || rs.join(', ')))
+        .catch(() => {})
+    api
+      .varredura()
+      .then((x) => {
+        if (x.total > 0) {
+          setV(x)
+          setAchados(x.achados)
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  const rodando = v?.rodando ?? false
+  useEffect(() => {
+    if (!rodando) return
+    const t = setInterval(() => {
+      api
+        .varredura()
+        .then((x) => {
+          setV(x)
+          setAchados(x.achados)
+        })
+        .catch(() => {})
+    }, 1000)
+    return () => clearInterval(t)
+  }, [rodando])
+
+  const varrer = () =>
+    void rodar(async () => {
+      try {
+        localStorage.setItem(REDES_GUARDADAS, redes)
+      } catch {
+        // sem armazenamento local: só não lembra
+      }
+      const x = await api.varrer(redes)
+      setV(x)
+      setAchados(x.achados)
+    })
+
   return (
     <section className="cartao">
       <h2>Buscar na rede</h2>
+      <label className="campo">
+        <span>Redes para varrer</span>
+        <textarea
+          aria-label="Redes para varrer"
+          rows={2}
+          value={redes}
+          disabled={rodando}
+          placeholder="10.37.50.0/24, 192.168.0.0/16, 10.*.50.1-20"
+          onChange={(e) => setRedes(e.target.value)}
+        />
+        <small className="fraco">
+          Separe por vírgula ou linha. Aceita rede (10.37.50.0/24), faixa (10.37.50.1-50 ou 10.37.50.1-10.37.51.20), curinga
+          por octeto (10.*.50.2 = o .2 de toda loja) e redes roteadas. Até 65.536 endereços por vez.
+        </small>
+      </label>
       <p className="fraco">
-        Pergunta na rede local quem é gravador ou câmera (padrão ONVIF). Só acha aparelhos com ONVIF ligado e na mesma rede deste
-        computador; os outros se cadastram pelo endereço.
+        Em cada endereço, o davlivre só testa se as portas 80, 554 e 37777 estão abertas, pergunta pelo ONVIF e lê o nome que a API
+        HTTP mostra antes do login. <strong>Nenhuma senha é enviada.</strong> Varra só redes que você administra: uma varredura
+        grande pode disparar alarmes de segurança.
       </p>
-      <button type="button" disabled={ocupado} onClick={() => void rodar(async () => setAchados(await api.buscarRede()))}>
-        {ocupado ? 'Procurando…' : 'Buscar na rede'}
-      </button>
+      <div className="acoes">
+        {rodando ? (
+          <button type="button" className="secundario" onClick={() => void api.pararVarredura().then(setV)}>
+            Parar
+          </button>
+        ) : (
+          <button type="button" disabled={ocupado || !redes.trim()} onClick={varrer}>
+            Varrer
+          </button>
+        )}
+        <button
+          type="button"
+          className="secundario"
+          disabled={ocupado || rodando}
+          onClick={() =>
+            void rodar(async () => {
+              setV(null)
+              setAchados(await api.buscarRede())
+            })
+          }
+        >
+          {ocupado && !v ? 'Procurando…' : 'Só a rede local (ONVIF)'}
+        </button>
+      </div>
+      {v && v.total > 0 && (
+        <div className="progresso-varredura">
+          <progress max={v.total} value={v.feitos} />
+          <span className="fraco">
+            {v.feitos.toLocaleString('pt-BR')} de {v.total.toLocaleString('pt-BR')} endereços
+            {v.duracaoMs > 0 && ` · ${duracao(v.duracaoMs)}`}
+            {!v.rodando && (v.parada ? ' · parada' : ' · terminada')}
+          </span>
+        </div>
+      )}
       {erro && <p className="erro">{erro}</p>}
-      {achados && achados.length === 0 && <p className="vazio">Nenhum aparelho respondeu.</p>}
+      {achados && achados.length === 0 && !rodando && <p className="vazio">Nenhum aparelho encontrado.</p>}
       {achados && achados.length > 0 && (
         <table className="info">
           <thead>
@@ -95,6 +202,7 @@ function BuscaRede({ nomeDe, cadastrar }: { nomeDe: (id: string) => string; cada
               <th>Endereço</th>
               <th>Nome</th>
               <th>Modelo</th>
+              <th>Portas</th>
               <th />
             </tr>
           </thead>
@@ -102,8 +210,15 @@ function BuscaRede({ nomeDe, cadastrar }: { nomeDe: (id: string) => string; cada
             {achados.map((a) => (
               <tr key={a.ip + (a.enderecos?.[0] ?? '')}>
                 <td>{a.ip}</td>
-                <td>{a.nome || '—'}</td>
+                <td>
+                  {a.nome || '—'}
+                  {a.realm && <div className="fraco">{a.realm}</div>}
+                </td>
                 <td>{[a.fabricante, a.modelo].filter(Boolean).join(' ') || '—'}</td>
+                <td>
+                  {a.portas?.join(', ') ?? ''}
+                  {a.enderecos?.length ? `${a.portas?.length ? ' · ' : ''}ONVIF` : ''}
+                </td>
                 <td>
                   {a.cadastrado ? (
                     <span className="fraco">Já cadastrado: {nomeDe(a.cadastrado)}</span>

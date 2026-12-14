@@ -2,12 +2,15 @@ package tela
 
 import (
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"davlivre/internal/descoberta"
 )
 
 func TestNomeArquivo(t *testing.T) {
@@ -64,5 +67,65 @@ func TestBuscarRede(t *testing.T) {
 	}
 	if err := json.Unmarshal(b, &r); err != nil || len(r.Aparelhos) != 1 || r.Aparelhos[0].IP != "127.0.0.1" || r.Aparelhos[0].Modelo != "NVR-TESTE" {
 		t.Fatalf("%s %v", b, err)
+	}
+}
+
+func TestVarrerRede(t *testing.T) {
+	// "Gravador" em 127.0.0.1: só a porta RTSP aberta.
+	l, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	_, p, _ := net.SplitHostPort(l.Addr().String())
+	var rtsp int
+	fmt.Sscan(p, &rtsp)
+	fechada, _ := net.Listen("tcp4", "127.0.0.1:0")
+	_, pf, _ := net.SplitHostPort(fechada.Addr().String())
+	var nada int
+	fmt.Sscan(pf, &nada)
+	fechada.Close()
+	antes := sondaVarredura
+	sondaVarredura = descoberta.Sonda{PortaHTTP: nada, PortaRTSP: rtsp, Outras: []int{}, PortaWSD: nada, Espera: 200 * time.Millisecond}
+	t.Cleanup(func() { sondaVarredura = antes })
+
+	c, _ := subir(t)
+	if res, b := c.postar("/api/rede/varrer", map[string]string{"redes": "10.0.0.0/8"}); res.StatusCode != http.StatusBadRequest || !strings.Contains(string(b), "limite") {
+		t.Fatalf("/8: %d %s", res.StatusCode, b)
+	}
+	if res, b := c.postar("/api/rede/varrer", map[string]string{"redes": "127.0.0.1-3"}); res.StatusCode != http.StatusOK {
+		t.Fatalf("%d %s", res.StatusCode, b)
+	}
+	var v struct {
+		Rodando bool                `json:"rodando"`
+		Total   int                 `json:"total"`
+		Feitos  int                 `json:"feitos"`
+		Achados []descoberta.Achado `json:"achados"`
+	}
+	fim := time.Now().Add(10 * time.Second)
+	for {
+		_, b := c.pedir("GET", "/api/rede/varredura", nil, nil)
+		if err := json.Unmarshal(b, &v); err != nil {
+			t.Fatal(err)
+		}
+		if !v.Rodando || time.Now().After(fim) {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if v.Rodando || v.Total != 3 || v.Feitos != 3 || len(v.Achados) != 1 || v.Achados[0].IP != "127.0.0.1" {
+		t.Fatalf("%+v", v)
+	}
+	if res, b := c.pedir("GET", "/api/rede/locais", nil, nil); res.StatusCode != http.StatusOK || !strings.Contains(string(b), `"redes"`) {
+		t.Fatalf("locais: %d %s", res.StatusCode, b)
 	}
 }
