@@ -150,19 +150,6 @@ export default function App() {
               <IconeRede tamanho={14} /> {redes.join(' · ')}
             </span>
           )}
-          <button
-            type="button"
-            role="switch"
-            className="tema"
-            aria-checked={tema === 'escuro'}
-            aria-label="Tema escuro"
-            title={tema === 'escuro' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}
-            onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')}
-          >
-            <span className="tema-trilho">
-              <span className="tema-bola">{tema === 'escuro' ? <IconeLua tamanho={14} /> : <IconeSol tamanho={14} />}</span>
-            </span>
-          </button>
           <button type="button" className="secundario" onClick={() => void fechar()}>
             Fechar o Visor
           </button>
@@ -238,6 +225,23 @@ export default function App() {
       ))}
         </>
       )}
+      <button
+        type="button"
+        role="switch"
+        className="tema"
+        aria-checked={tema === 'escuro'}
+        aria-label="Tema escuro"
+        title={tema === 'escuro' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}
+        onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')}
+      >
+        <span className="tema-bolha" aria-hidden="true" />
+        <span className="tema-op claro" aria-hidden="true">
+          <IconeSol tamanho={18} />
+        </span>
+        <span className="tema-op escuro" aria-hidden="true">
+          <IconeLua tamanho={18} />
+        </span>
+      </button>
     </main>
   )
 }

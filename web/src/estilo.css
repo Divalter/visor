@@ -76,7 +76,7 @@ body {
 .pagina {
   max-width: 1400px;
   margin: 0 auto;
-  padding: 24px 20px 64px;
+  padding: 24px 20px 88px;
 }
 
 .topo {
@@ -906,45 +906,76 @@ h2 {
   color: var(--ok);
 }
 
-/* Switch de tema */
+/* Tema: pílula de vidro flutuante no canto, com a bolha deslizando */
 button.tema {
-  padding: 0;
-  border: none;
-  background: none;
-}
-
-.tema-trilho {
-  display: inline-flex;
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: 40px 40px;
   align-items: center;
-  width: 52px;
-  height: 28px;
-  padding: 3px;
-  box-sizing: border-box;
+  padding: 4px;
   border-radius: 999px;
-  background: var(--suave);
-  border: 1px solid var(--borda);
-  transition: background-color 160ms ease-out;
+  background:
+    linear-gradient(135deg, var(--vidro-brilho), transparent 55%),
+    var(--vidro);
+  border: 1px solid var(--vidro-borda);
+  box-shadow:
+    var(--sombra),
+    inset 0 1px 0 var(--vidro-brilho),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  transition:
+    transform 200ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 200ms ease-out;
 }
 
-button.tema[aria-checked='true'] .tema-trilho {
-  background: var(--secundaria);
+button.tema:hover {
+  transform: translateY(-2px);
 }
 
-.tema-bola {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--cartao);
-  color: var(--texto);
+button.tema:active {
+  transform: scale(0.96);
+}
+
+.tema-op {
+  position: relative;
+  height: 36px;
   display: grid;
   place-items: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
-  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+  color: var(--fraco);
+  transition: color 200ms ease-out;
 }
 
-button.tema[aria-checked='true'] .tema-bola {
-  transform: translateX(24px);
-  color: var(--secundaria-texto);
+button.tema[aria-checked='false'] .tema-op.claro,
+button.tema[aria-checked='true'] .tema-op.escuro {
+  color: var(--texto);
+}
+
+.tema-bolha {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 40px;
+  height: 36px;
+  border-radius: 999px;
+  background:
+    radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, 0.85), transparent 60%),
+    var(--vidro-forte);
+  border: 1px solid var(--vidro-borda);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: transform 320ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+button.tema[aria-checked='true'] .tema-bolha {
+  transform: translateX(40px);
+  background:
+    radial-gradient(120% 90% at 30% 15%, rgba(255, 255, 255, 0.22), transparent 60%),
+    var(--vidro-forte);
 }
 
 /* Botões em pílula */
@@ -1182,7 +1213,8 @@ button.chip.ativo:hover {
 @media (prefers-reduced-motion: reduce) {
   .modal,
   .modal-fundo,
-  .tema-bola {
+  .tema-bolha,
+  button.tema {
     animation: none;
     transition: none;
   }
