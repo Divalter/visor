@@ -118,6 +118,23 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
   pedido é repetido uma vez com o Digest do HTTP (RFC 7616), que o ONVIF
   Core também prevê; Basic nunca.
 - **Sem `GetCapabilities`:** tenta a mídia no serviço do dispositivo.
+- **Gravadores Hikvision** (fontes públicas do fabricante, sem NDA; não
+  versionadas, só os fatos):
+  - [H1] "Network/Digital Video Recorder Communication Matrix", Baseline,
+    2020-04-29 (tem aviso de copyright: não reproduzir o documento);
+  - [H2] "Network Video Recorder User Manual", UD39403B, firmware 4.83.000,
+    2024-08-24 (manual da tela local).
+  - Web/API em TCP 80, login usuário/senha com MD5 (Digest), ligado de
+    fábrica [H1]; HTTPS 443 desligado de fábrica [H1].
+  - RTSP em TCP 554, login com MD5 (Digest), ligado de fábrica [H1]; a
+    autenticação do RTSP e a do HTTP podem ser Digest ou Basic, e o
+    fabricante recomenda Digest [H2] 7.4.
+  - Descoberta ONVIF (UDP 3702) **desligada de fábrica** [H1]. O ONVIF
+    roda sobre o serviço HTTP: desligar o HTTP derruba o ONVIF e o ISAPI
+    [H2] 7.4. O passo a passo de ligar o ONVIF não está em [H2]: fica na
+    interface web do gravador.
+  - Nenhuma das duas fontes traz os caminhos RTSP próprios do fabricante:
+    o Visor usa os que o ONVIF (`GetStreamUri`) indicar.
 - **Por quê:** em firmware antigo, a senha do ONVIF pode ser separada da do
   sistema ([A], "Cybersecurity Recommendations": *"On older IP Camera
   firmware, the ONVIF password does not change when you change the
