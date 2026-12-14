@@ -567,7 +567,11 @@ func (s *servidor) handleBusca(w http.ResponseWriter, r *http.Request) {
 		erroJSON(w, http.StatusBadRequest, "busque no máximo 31 dias de cada vez")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	limite := 60 * time.Second
+	if g.EhONVIF() {
+		limite = 4 * time.Minute // a busca pelo ONVIF pode demorar
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), limite)
 	defer cancel()
 	var trechos []aparelho.Trecho
 	if g.EhONVIF() {

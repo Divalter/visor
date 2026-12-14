@@ -241,7 +241,7 @@ func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, sen
 	r := &relatorio{out: out, senha: senha}
 	r.linha("visor %s — diagnóstico ONVIF de %s:%d (usuário %q, senha com %d caracteres%s)", versao, host, porta, usuario, len([]rune(senha)), especiais(senha))
 	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
-	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Minute)
 	defer cancel()
 	ov := onvif.Novo(host, porta, usuario, senha)
 	if err := ov.Sincronizar(ctx); err != nil {
@@ -259,7 +259,7 @@ func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, sen
 	if err := ov.Servicos(ctx); err != nil {
 		r.linha("GetCapabilities/GetServices: erro: %v", err)
 	}
-	r.linha("serviços: mídia %q, Media2 %q, PTZ %q", ov.Media, ov.Media2, ov.PTZ)
+	r.linha("serviços: mídia %q, Media2 %q, PTZ %q, gravações %q, busca %q, reprodução %q", ov.Media, ov.Media2, ov.PTZ, ov.Gravacao, ov.Busca, ov.Reproducao)
 	cru := func(nome, caminho, corpo string) {
 		if caminho == "" {
 			caminho = "/onvif/device_service"
@@ -302,10 +302,24 @@ func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, sen
 	// Gravações (Profile G): lista e trechos das últimas 2 horas da primeira.
 	if ov.Busca == "" || ov.Reproducao == "" {
 		r.linha("gravações: o gravador não anuncia busca (%q) e reprodução (%q)", ov.Busca, ov.Reproducao)
-	} else if gs, err := ov.Gravacoes(ctx); err != nil {
-		r.linha("FindRecordings: erro: %v", err)
 	} else {
-		r.linha("FindRecordings: %d gravações", len(gs))
+		ini := time.Now()
+		gs, err := ov.GravacoesPorLista(ctx)
+		if err != nil {
+			r.linha("GetRecordings: erro (%s): %v", time.Since(ini).Round(time.Millisecond), err)
+		} else {
+			r.linha("GetRecordings: %d gravações em %s", len(gs), time.Since(ini).Round(time.Millisecond))
+		}
+		ini = time.Now()
+		gs2, err := ov.GravacoesPorBusca(ctx)
+		if err != nil {
+			r.linha("FindRecordings: erro (%s): %v", time.Since(ini).Round(time.Millisecond), err)
+		} else {
+			r.linha("FindRecordings: %d gravações em %s", len(gs2), time.Since(ini).Round(time.Millisecond))
+			if len(gs2) > 0 {
+				gs = gs2 // a busca traz o período de cada uma
+			}
+		}
 		for i, x := range gs {
 			if i == 6 {
 				r.linha("  …")
@@ -320,11 +334,12 @@ func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, sen
 		}
 		if len(gs) > 0 {
 			ate := time.Now().UTC().Add(ov.Deslocamento)
+			ini = time.Now()
 			fs, aprox, err := ov.Trechos(ctx, gs[0], ate.Add(-2*time.Hour), ate)
 			if err != nil {
-				r.linha("FindEvents (%s, últimas 2 h): erro: %v", gs[0].Token, err)
+				r.linha("FindEvents (%s, últimas 2 h): erro (%s): %v", gs[0].Token, time.Since(ini).Round(time.Millisecond), err)
 			} else {
-				r.linha("FindEvents (%s, últimas 2 h): %d trechos (aproximado: %v) %v", gs[0].Token, len(fs), aprox, fs)
+				r.linha("FindEvents (%s, últimas 2 h, em %s): %d trechos (aproximado: %v) %v", gs[0].Token, time.Since(ini).Round(time.Millisecond), len(fs), aprox, fs)
 			}
 			if u, err := ov.EnderecoReproducao(ctx, gs[0].Token); err != nil {
 				r.linha("GetReplayUri: erro: %v", err)

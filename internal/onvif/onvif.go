@@ -44,9 +44,9 @@ type Cliente struct {
 	// de vídeo e foto também são pedidos a ele.
 	Media2     string
 	UsarMedia2 bool
-	// Busca e Reproducao: caminhos dos serviços de busca e de reprodução
-	// de gravações (Profile G), de GetServices.
-	Busca, Reproducao string
+	// Busca, Reproducao e Gravacao: caminhos dos serviços de busca, de
+	// reprodução e de gravações (Profile G), de GetServices.
+	Busca, Reproducao, Gravacao string
 }
 
 const (
@@ -55,6 +55,7 @@ const (
 	nsPTZ    = "http://www.onvif.org/ver20/ptz/wsdl"
 	nsBusca  = "http://www.onvif.org/ver10/search/wsdl"
 	nsReplay = "http://www.onvif.org/ver10/replay/wsdl"
+	nsRec    = "http://www.onvif.org/ver10/recording/wsdl"
 	nsTT     = "http://www.onvif.org/ver10/schema"
 )
 
@@ -263,6 +264,8 @@ func (c *Cliente) Servicos(ctx context.Context) error {
 				c.Busca = p
 			case nsReplay:
 				c.Reproducao = p
+			case nsRec:
+				c.Gravacao = p
 			}
 		}
 	}

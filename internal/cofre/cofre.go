@@ -83,6 +83,7 @@ type ServicosONVIF struct {
 	// Busca e Reproducao de gravações (Profile G); vazios = sem.
 	Busca      string `json:"busca,omitempty"`
 	Reproducao string `json:"reproducao,omitempty"`
+	Gravacao   string `json:"gravacao,omitempty"`
 }
 
 // Gravador é um DVR/NVR cadastrado.

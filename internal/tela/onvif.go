@@ -47,7 +47,7 @@ func (r *relogiosONVIF) cliente(ctx context.Context, g cofre.Gravador) *onvif.Cl
 	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha)
 	if g.ONVIF != nil {
 		c.Media, c.PTZ, c.Media2, c.UsarMedia2 = g.ONVIF.Media, g.ONVIF.PTZ, g.ONVIF.Media2, g.ONVIF.UsarMedia2
-		c.Busca, c.Reproducao = g.ONVIF.Busca, g.ONVIF.Reproducao
+		c.Busca, c.Reproducao, c.Gravacao = g.ONVIF.Busca, g.ONVIF.Reproducao, g.ONVIF.Gravacao
 	}
 	r.mu.Lock()
 	v, ok := r.m[g.ID]
@@ -101,7 +101,7 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 		return nil, err
 	}
 	g.ONVIF = &cofre.ServicosONVIF{Media: c.Media, PTZ: c.PTZ, Media2: c.Media2, UsarMedia2: c.UsarMedia2,
-		Busca: c.Busca, Reproducao: c.Reproducao}
+		Busca: c.Busca, Reproducao: c.Reproducao, Gravacao: c.Gravacao}
 	cams := onvif.Cameras(perfis)
 	if len(cams) == 0 {
 		// O detalhe ajuda a separar "perguntou no lugar errado" de "o
@@ -321,7 +321,7 @@ func fusoONVIF(ctx context.Context, c *onvif.Cliente) (time.Duration, error) {
 // anteriores à busca pelo ONVIF não têm os caminhos: pede de novo.
 func (s *servidor) clienteGravacoes(ctx context.Context, g cofre.Gravador) (*onvif.Cliente, error) {
 	c := s.grav.relogios.cliente(ctx, g)
-	if c.Busca == "" || c.Reproducao == "" {
+	if c.Busca == "" || c.Reproducao == "" || c.Gravacao == "" {
 		if err := c.Servicos(ctx); err != nil {
 			return nil, err
 		}
@@ -426,7 +426,7 @@ func (s *servidor) buscarONVIF(ctx context.Context, g cofre.Gravador, canal int,
 
 // reproducaoONVIF dá ao gerente do ao vivo o endereço da gravação.
 func (s *servidor) reproducaoONVIF(ctx context.Context, g cofre.Gravador, canal int, de, ate time.Time) (string, time.Time, time.Time, error) {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	c, x, fuso, err := s.gravacaoCamera(ctx, g, canal)
 	if err != nil {

@@ -104,8 +104,72 @@ func (c *Cliente) iniciar(ctx context.Context, corpo string) (string, error) {
 	return r.Token + r.Tok2, nil
 }
 
-// Gravacoes lista as gravações (FindRecordings e GetRecordingSearchResults).
+// EsperaBusca é o tempo limite de cada pedido de busca: num gravador com
+// muitas câmeras a busca pode levar bem mais que um pedido comum.
+var EsperaBusca = 90 * time.Second
+
+// longo devolve uma cópia do cliente com o tempo limite da busca.
+func (c *Cliente) longo() *Cliente {
+	l := *c
+	h := *c.HTTP
+	h.Timeout = EsperaBusca
+	l.HTTP = &h
+	return &l
+}
+
+// Gravacoes lista as gravações: primeiro pelo serviço de gravações
+// (GetRecordings, uma consulta só); se ele faltar, falhar ou vier vazio,
+// pela busca (FindRecordings).
 func (c *Cliente) Gravacoes(ctx context.Context) ([]Gravacao, error) {
+	if c.Gravacao != "" {
+		if gs, err := c.GravacoesPorLista(ctx); err == nil && len(gs) > 0 || errors.Is(err, ErrRecusado) {
+			return gs, err
+		}
+	}
+	return c.GravacoesPorBusca(ctx)
+}
+
+// GravacoesPorLista pede GetRecordings ao serviço de gravações. Não traz o
+// período de cada gravação.
+func (c *Cliente) GravacoesPorLista(ctx context.Context) ([]Gravacao, error) {
+	if c.Gravacao == "" {
+		return nil, ErrSemGravacoes
+	}
+	b, err := c.longo().chamar(ctx, c.Gravacao, `<GetRecordings xmlns="`+nsRec+`"/>`)
+	if err != nil {
+		return nil, err
+	}
+	var r struct {
+		Itens []struct {
+			Token   string `xml:"RecordingToken"`
+			Fonte   string `xml:"Configuration>Source>SourceId"`
+			Nome    string `xml:"Configuration>Source>Name"`
+			Trilhas []struct {
+				Token string `xml:"TrackToken"`
+				Tipo  string `xml:"Configuration>TrackType"`
+			} `xml:"Tracks>Track"`
+		} `xml:"Body>GetRecordingsResponse>RecordingItem"`
+	}
+	if err := xml.Unmarshal(b, &r); err != nil {
+		return nil, fmt.Errorf("resposta ONVIF ilegível: %w", err)
+	}
+	var out []Gravacao
+	for _, i := range r.Itens {
+		g := Gravacao{Token: strings.TrimSpace(i.Token), Fonte: strings.TrimSpace(i.Fonte), Nome: strings.TrimSpace(i.Nome)}
+		for _, t := range i.Trilhas {
+			g.Trilhas = append(g.Trilhas, Trilha{Token: strings.TrimSpace(t.Token), Tipo: strings.TrimSpace(t.Tipo)})
+		}
+		if g.Token != "" {
+			out = append(out, g)
+		}
+	}
+	return out, nil
+}
+
+// GravacoesPorBusca lista as gravações pela busca (FindRecordings e
+// GetRecordingSearchResults).
+func (c *Cliente) GravacoesPorBusca(ctx context.Context) ([]Gravacao, error) {
+	c = c.longo()
 	tok, err := c.iniciar(ctx, `<FindRecordings xmlns="`+nsBusca+`"><Scope/><KeepAliveTime>PT20S</KeepAliveTime></FindRecordings>`)
 	if err != nil {
 		return nil, err
@@ -205,6 +269,7 @@ func (c *Cliente) eventos(ctx context.Context, gravacao string, de, ate time.Tim
 // eventos de dados na trilha (FindEvents). Se o aparelho não der eventos,
 // usa o começo e o fim da trilha de vídeo; aproximado diz isso.
 func (c *Cliente) Trechos(ctx context.Context, g Gravacao, de, ate time.Time) (fs []Faixa, aproximado bool, err error) {
+	c = c.longo()
 	evs, err := c.eventos(ctx, g.Token, de, ate, true)
 	if err != nil && !errors.Is(err, ErrRecusado) && ctx.Err() == nil {
 		// Há aparelho que não aceita o filtro: tenta sem ele.

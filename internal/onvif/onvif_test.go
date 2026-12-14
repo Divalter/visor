@@ -289,3 +289,38 @@ func TestCamerasEmpate(t *testing.T) {
 		t.Fatal("com resolução não há empate")
 	}
 }
+
+// GetRecordings (serviço de gravações): lista sem busca; se vier vazio,
+// cai na busca.
+func TestGravacoesPorLista(t *testing.T) {
+	buscas := 0
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		corpo := string(b)
+		io.WriteString(w, envIni)
+		switch {
+		case strings.Contains(corpo, "GetRecordings"):
+			io.WriteString(w, `<trc:GetRecordingsResponse xmlns:trc="http://www.onvif.org/ver10/recording/wsdl">`+
+				`<trc:RecordingItem><tt:RecordingToken>R01</tt:RecordingToken><tt:Configuration><tt:Source><tt:SourceId>VideoSourceToken001</tt:SourceId><tt:Name>c1</tt:Name></tt:Source></tt:Configuration>`+
+				`<tt:Tracks><tt:Track><tt:TrackToken>V</tt:TrackToken><tt:Configuration><tt:TrackType>Video</tt:TrackType></tt:Configuration></tt:Track></tt:Tracks></trc:RecordingItem>`+
+				`</trc:GetRecordingsResponse>`)
+		case strings.Contains(corpo, "FindRecordings"):
+			buscas++
+			io.WriteString(w, `<tse:FindRecordingsResponse xmlns:tse="http://www.onvif.org/ver10/search/wsdl"><tse:SearchToken>S</tse:SearchToken></tse:FindRecordingsResponse>`)
+		case strings.Contains(corpo, "GetRecordingSearchResults"):
+			io.WriteString(w, `<tse:GetRecordingSearchResultsResponse xmlns:tse="http://www.onvif.org/ver10/search/wsdl"><tse:ResultList><tt:SearchState>Completed</tt:SearchState></tse:ResultList></tse:GetRecordingSearchResultsResponse>`)
+		}
+		io.WriteString(w, envFim)
+	}))
+	defer s.Close()
+	c := Novo("x", 1, "u", "s")
+	c.Base, c.Gravacao, c.Busca = s.URL, "/onvif/recording_service", "/onvif/search_service"
+	gs, err := c.Gravacoes(context.Background())
+	if err != nil || len(gs) != 1 || gs[0].Token != "R01" || gs[0].Fonte != "VideoSourceToken001" || gs[0].Trilhas[0].Tipo != "Video" || buscas != 0 {
+		t.Fatalf("%+v %v %d", gs, err, buscas)
+	}
+	c.Gravacao = ""
+	if gs, err := c.Gravacoes(context.Background()); err != nil || len(gs) != 0 || buscas != 1 {
+		t.Fatalf("sem o serviço de gravações: %+v %v %d", gs, err, buscas)
+	}
+}
