@@ -6,7 +6,7 @@ import * as api from './api'
 import type { Cadastro, EstadoTela, Gravador } from './api'
 import { FormGravador, TrocarSenha, useAcao } from './Gravadores'
 import { duracao } from './formato'
-import { IconeAjuste, IconeBusca, IconeCadeado, IconeGravador, IconeHistorico, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
+import { IconeAjuste, IconeBusca, IconeCadeado, IconeGravador, IconeHistorico, IconeImportar, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
 import { useSituacao } from './situacao'
 
 export type AbaPainel = 'aovivo' | 'gravacoes' | 'config'
@@ -67,6 +67,7 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
   const [escolhido, setEscolhido] = useState<Escolhido | null>(null)
   const [modal, setModal] = useState<{ gravador?: Gravador; inicial?: Partial<Cadastro> } | null>(null)
   const [varrendo, setVarrendo] = useState(false) // painel de busca aberto
+  const [importando, setImportando] = useState(false)
   const [achados, setAchados] = useState<api.AchadoVarredura[]>([])
   const [erro, , rodar] = useAcao()
   const sit = useSituacao(gravadores.map((g) => g.id).join(','), !modal)
@@ -126,6 +127,9 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
           <div className="acoes">
             <button type="button" className="secundario com-icone" onClick={() => setModal({})}>
               <IconeMais /> Cadastrar por IP
+            </button>
+            <button type="button" className="secundario com-icone" onClick={() => setImportando(true)}>
+              <IconeImportar /> Importar lista
             </button>
             <button type="button" className="com-icone" aria-expanded={varrendo} onClick={() => setVarrendo(!varrendo)}>
               <IconeRadar /> Buscar na rede
@@ -280,6 +284,123 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
           <FormGravador gravador={modal.gravador} inicial={modal.inicial} fechar={() => setModal(null)} classe="modal-corpo" />
         </Modal>
       )}
+      {importando && (
+        <Modal titulo="Importar lista de gravadores" fechar={() => setImportando(false)}>
+          <PainelImportar fechar={() => setImportando(false)} />
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+// PainelImportar lê um arquivo JSON com a lista de gravadores e importa em
+// lote, mostrando o progresso e, no fim, o relatório por situação.
+function PainelImportar({ fechar }: { fechar: () => void }) {
+  const [erro, setErro] = useState('')
+  const [prog, setProg] = useState<api.Importacao | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const rodando = prog?.rodando ?? false
+
+  useEffect(() => {
+    if (!rodando) return
+    const t = setInterval(() => {
+      void api.importacao().then(setProg).catch(() => {})
+    }, 1000)
+    return () => clearInterval(t)
+  }, [rodando])
+
+  const escolher = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arq = e.target.files?.[0]
+    e.target.value = ''
+    if (!arq) return
+    setErro('')
+    setEnviando(true)
+    try {
+      const texto = await arq.text()
+      const dados = JSON.parse(texto) as { gravadores?: api.GravadorImport[] }
+      const lista = dados.gravadores
+      if (!Array.isArray(lista) || lista.length === 0) throw new Error('O arquivo não tem a lista "gravadores".')
+      setProg(await api.importar(lista))
+    } catch (err) {
+      setErro(err instanceof SyntaxError ? 'O arquivo não é um JSON válido.' : (err as Error).message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const conta = (s: api.ResultadoImport['situacao']) => prog?.resultado.filter((r) => r.situacao === s).length ?? 0
+  const rotulo: Record<api.ResultadoImport['situacao'], string> = {
+    cadastrado: 'Cadastrados',
+    atualizado: 'Atualizados',
+    senha: 'Senha ou acesso recusado',
+    fora: 'Fora do ar',
+    semApi: 'Sem API',
+    erro: 'Erro',
+  }
+
+  return (
+    <div className="modal-corpo importar">
+      {!prog && (
+        <>
+          <p>
+            Escolha um arquivo <strong>JSON</strong> com a lista de gravadores. Cada um é conferido no aparelho (uma tentativa só) e
+            vai para o cofre. O modelo do arquivo e a consulta do Argos estão em{' '}
+            <code>docs/importar.md</code>.
+          </p>
+          <label className="botao com-icone">
+            <IconeImportar /> Escolher arquivo…
+            <input type="file" accept=".json,application/json" onChange={(e) => void escolher(e)} hidden disabled={enviando} />
+          </label>
+          {enviando && <p className="fraco">Lendo o arquivo…</p>}
+        </>
+      )}
+      {prog && (
+        <>
+          <p>
+            {prog.feitos} de {prog.total} conferidos{rodando ? '…' : ` · ${duracao(prog.duracaoMs)}`}
+          </p>
+          <progress value={prog.feitos} max={prog.total} className="progresso-importar" />
+          <ul className="resumo-importar">
+            {(Object.keys(rotulo) as api.ResultadoImport['situacao'][])
+              .filter((s) => conta(s) > 0)
+              .map((s) => (
+                <li key={s} className={`situacao-${s}`}>
+                  <strong>{conta(s)}</strong> {rotulo[s]}
+                </li>
+              ))}
+          </ul>
+          {!rodando && prog.resultado.some((r) => r.situacao !== 'cadastrado' && r.situacao !== 'atualizado') && (
+            <details className="revisao-importar">
+              <summary>Ver os que precisam de atenção</summary>
+              <table className="info">
+                <tbody>
+                  {prog.resultado
+                    .filter((r) => r.situacao !== 'cadastrado' && r.situacao !== 'atualizado')
+                    .map((r) => (
+                      <tr key={r.endereco + r.nome}>
+                        <td>{r.nome || r.endereco}</td>
+                        <td className="fraco">{r.endereco}</td>
+                        <td>{r.detalhe || rotulo[r.situacao]}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </details>
+          )}
+        </>
+      )}
+      {erro && <p className="erro">{erro}</p>}
+      <div className="acoes">
+        {rodando ? (
+          <button type="button" className="secundario" onClick={() => void api.pararImportacao().then(setProg)}>
+            Parar
+          </button>
+        ) : (
+          <button type="button" onClick={fechar}>
+            Fechar
+          </button>
+        )}
+      </div>
     </div>
   )
 }

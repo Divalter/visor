@@ -94,6 +94,7 @@ type servidor struct {
 	ctx       context.Context
 	grav      *parteGravadores
 	varre     varredura
+	importa   importacao
 }
 
 func aleatorio(n int) string {

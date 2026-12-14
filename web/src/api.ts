@@ -229,6 +229,37 @@ export interface Varredura {
   duracaoMs: number
 }
 
+export interface GravadorImport {
+  nome: string
+  endereco: string
+  portaHttp?: number
+  portaRtsp?: number
+  usuario: string
+  senha: string
+  modelo?: string
+  protocolo?: Protocolo
+}
+
+export interface ResultadoImport {
+  nome: string
+  endereco: string
+  situacao: 'cadastrado' | 'atualizado' | 'senha' | 'fora' | 'semApi' | 'erro'
+  detalhe?: string
+}
+
+export interface Importacao {
+  rodando: boolean
+  total: number
+  feitos: number
+  resultado: ResultadoImport[]
+  duracaoMs: number
+}
+
+export const importar = (gravadores: GravadorImport[]) =>
+  pedirJSON<Importacao>('POST', '/api/gravadores/importar', { versao: 1, gravadores })
+export const importacao = () => pedirJSON<Importacao>('GET', '/api/gravadores/importar')
+export const pararImportacao = () => pedirJSON<Importacao>('POST', '/api/gravadores/importar/parar')
+
 export const redesLocais = async () => (await pedirJSON<{ redes: string[] }>('GET', '/api/rede/locais')).redes
 export const varrer = (redes: string) => pedirJSON<Varredura>('POST', '/api/rede/varrer', { redes })
 export const varredura = () => pedirJSON<Varredura>('GET', '/api/rede/varredura')

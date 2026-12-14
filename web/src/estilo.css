@@ -2013,3 +2013,53 @@ div.quadro {
   background: #000;
   color: #fff;
 }
+
+/* Importar lista de gravadores */
+.importar p {
+  margin-bottom: 12px;
+}
+.importar label.botao {
+  display: inline-flex;
+  cursor: pointer;
+}
+.progresso-importar {
+  width: 100%;
+  height: 10px;
+  margin: 4px 0 12px;
+}
+.resumo-importar {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.resumo-importar li {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--suave);
+  border: 1px solid var(--borda);
+  font-size: 0.9em;
+}
+.resumo-importar li.situacao-cadastrado,
+.resumo-importar li.situacao-atualizado {
+  background: var(--ok-fundo);
+  color: var(--ok-texto);
+  border-color: transparent;
+}
+.resumo-importar li.situacao-senha,
+.resumo-importar li.situacao-erro {
+  background: var(--erro-fundo);
+  color: var(--erro-texto);
+  border-color: transparent;
+}
+.revisao-importar {
+  margin-bottom: 12px;
+}
+.revisao-importar summary {
+  cursor: pointer;
+}
+.revisao-importar table {
+  margin-top: 8px;
+}
