@@ -5,6 +5,7 @@ import type { Cadastro, EstadoTela, Gravacao, Gravador, Trecho } from './api'
 import { assistir, mseDisponivel, Reprodutor, tipos } from './aovivo'
 import type { EstadoCamera, PedidoCamera } from './aovivo'
 import { duracao, horaGravador, tamanho } from './formato'
+import Configuracao from './Configuracao'
 
 // useAcao roda uma chamada guardando a mensagem de erro e o "ocupado".
 function useAcao(): [string, boolean, (f: () => Promise<unknown>) => Promise<boolean>, (m: string) => void] {
@@ -389,7 +390,7 @@ function Gravacoes({ gravacoes, gravadores, pasta }: { gravacoes: Gravacao[]; gr
 const LAYOUTS = [1, 4, 9, 16]
 
 function Painel({ gravador: g, gravacoes, voltar }: { gravador: Gravador; gravacoes: Gravacao[]; voltar: () => void }) {
-  const [aba, setAba] = useState<'aovivo' | 'gravacoes'>('aovivo')
+  const [aba, setAba] = useState<'aovivo' | 'gravacoes' | 'config'>('aovivo')
   const [foco, setFoco] = useState<number | null>(null)
   const [layout, setLayout] = useState(() => (g.canais.length <= 1 ? 1 : g.canais.length <= 4 ? 4 : g.canais.length <= 9 ? 9 : 16))
   const [pagina, setPagina] = useState(0)
@@ -410,10 +411,17 @@ function Painel({ gravador: g, gravacoes, voltar }: { gravador: Gravador; gravac
           <button type="button" role="tab" aria-selected={aba === 'gravacoes'} onClick={() => setAba('gravacoes')}>
             {g.semCgi ? 'Reproduzir período' : 'Gravações no aparelho'}
           </button>
+          {!g.semCgi && (
+            <button type="button" role="tab" aria-selected={aba === 'config'} onClick={() => setAba('config')}>
+              Configurar
+            </button>
+          )}
         </div>
       </div>
 
-      {aba === 'gravacoes' ? (
+      {aba === 'config' ? (
+        <Configuracao gravador={g} />
+      ) : aba === 'gravacoes' ? (
         g.semCgi ? <ReproduzirPeriodo gravador={g} /> : <BuscaGravacoes gravador={g} />
       ) : foco !== null ? (
         <CameraFoco gravador={g} canal={foco} gravando={gravacoes.find((x) => !x.terminada && x.gravador === g.id && x.canal === foco)} voltar={() => setFoco(null)} />

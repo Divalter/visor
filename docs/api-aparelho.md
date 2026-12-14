@@ -33,6 +33,20 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 | Busca de gravações | `mediaFileFind.cgi` (`factory.create`, `findFile`, `findNextFile`, `close`, `destroy`) | [A] 4.10.5 Find Media Files |
 | Download | `RPC_Loadfile/<caminho>` | [A] 4.10.13 Download Media File with the File Name |
 | PTZ | `ptz.cgi?action=start\|stop&channel=N&code=...&arg1&arg2&arg3` | [A] 8.1.5 PTZ Control |
+| Ler/gravar configuração | `configManager.cgi?action=getConfig&name=G` / `action=setConfig&G.chave=valor&...` | [A] seções `[Config]` de cada grupo, abaixo |
+| ↳ NTP | `NTP` | [A] 4.8.11 [Config] NTP |
+| ↳ Fuso e horário de verão | `Locales` | [A] 4.6.4 [Config] Locales |
+| ↳ Rede | `Network` | [A] 4.8.3 [Config] Network Basic Config |
+| ↳ RTSP | `RTSP` | [A] 4.8.12 [Config] RTSP |
+| ↳ Login no ONVIF | `UserGlobal.OnvifLoginCheck` | [A] 4.8.14 [Config] Onvif Service Authorization |
+| ↳ SSH | `SSHD` | [A] 4.8.15 [Config] SSHD Config |
+| ↳ UPnP / DDNS | `UPnP`, `DDNS` | [A] 4.8.9 [Config] UPnP, 4.8.5 [Config] DDNS |
+| ↳ Codificação | `Encode` | [A] 4.5.4 [Config] Encode of Media |
+| ↳ Geral | `General` | [A] 4.6.1 [Config] General |
+| Opções de codificação | `encode.cgi?action=getConfigCaps&channel=N` | [A] 4.5.3 Get Encode Config Capability |
+| Interfaces de rede | `netApp.cgi?action=getInterfaces` | [A] 4.8.1 Get Network Interfaces |
+| Acertar o relógio | `global.cgi?action=setCurrentTime&time=AAAA-MM-DD%20hh:mm:ss` | [A] 4.6.3 Set Current Time |
+| Reiniciar | `magicBox.cgi?action=reboot` | [A] 4.6.20 Reboot |
 
 **Detalhes que o código segue:**
 - **Numeração dos canais:** o `ChannelTitle` começa em 0 (o davlivre soma
@@ -48,6 +62,15 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
   "Invalid Authority" (nada de pedidos a mais, que seriam mais logins
   errados). Só com o login já provado, se os nomes das câmeras forem
   negados, o davlivre conta as entradas (locais + IP) e usa nomes genéricos.
+- **Configuração:** a resposta de `getConfig` vem como `table.G.chave=valor`
+  (o davlivre tira o `table.`); a de `setConfig` é `OK` ou `Error` + detalhe.
+  Em `setConfig` a chave vai como está (`Encode[0].MainFormat[0].Video.BitRate`)
+  e o valor escapado, com espaço como `%20`. Os índices de `Encode[n]` e
+  `ChannelTitle[n]` começam em 0. Booleanos podem vir como `true`/`false` ou
+  `1`/`0`; o davlivre grava no mesmo formato que leu.
+- **Fuso:** `NTP.TimeZone` é um índice da tabela do aparelho; **22 =
+  Brasília** (conferido em campo pelo Argos, ADR 0185 de lá). Ligar o NTP com
+  `Locales.DSTEnable=true` adianta uma hora: desligar antes.
 - **Hora na busca:** `AAAA-MM-DD hh:mm:ss`, com o espaço como `%20`
   ([A] 4.10.5, exemplo).
 

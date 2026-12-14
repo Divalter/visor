@@ -7,7 +7,7 @@ mandar nada para fora do computador.
 
 - **Gravadores (pela tela, `abrir`):** câmeras ao vivo em mosaico, PTZ, foto,
   gravação de trechos ao vivo em MP4, busca de gravações no aparelho para
-  assistir ou baixar.
+  assistir ou baixar, e configuração (hora/NTP, rede, câmeras, protocolos).
 
 - **`info`:** mostra os canais, o codec, a resolução, o início e o fim (hora
   do gravador), a duração, o áudio e os trechos sem gravação.
@@ -82,6 +82,13 @@ Na aba **Gravadores** da tela:
 4. **Gravações no aparelho:** escolha a câmera e o período (na hora do
    gravador), assista direto ou baixe o `.dav`, que vai para a aba
    **Arquivos .dav** para converter.
+5. **Configurar:** hora (acertar agora, NTP, fuso, horário de verão), rede,
+   câmeras (nome e codificação), protocolos (RTSP, ONVIF, SSH, UPnP, DDNS),
+   sistema (nome, reiniciar) e **Avançado** (todos os campos). Toda
+   gravação mostra antes o que vai mudar, guarda uma cópia da configuração
+   anterior ao lado do cofre, confere depois e oferece **Desfazer**. Rede e
+   protocolos pedem uma confirmação a mais
+   ([ADR 0008](docs/decisoes/0008-configurar-o-gravador.md)).
 
 **Como fala com o gravador:** só RTSP e a API HTTP pública
 ([ADR 0005](docs/decisoes/0005-api-publica-dos-aparelhos.md)); nada de SDK
@@ -89,7 +96,7 @@ nem de nuvem.
 
 **Vídeo no navegador:** H.264 toca em qualquer navegador; H.265 depende do
 navegador e da placa de vídeo. Se não tocar, a câmera avisa: mude a câmera
-para H.264 no gravador (o stream extra costuma já ser H.264).
+para H.264 em **Configurar → Câmeras** (o stream extra costuma já ser H.264).
 
 ## Compilar
 

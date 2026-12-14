@@ -12,3 +12,4 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0005](0005-api-publica-dos-aparelhos.md) | Falar com o gravador só por RTSP e pela API HTTP pública |
 | [0006](0006-cofre-de-gravadores.md) | Cofre cifrado (AES-GCM + senha mestra) para os gravadores cadastrados |
 | [0007](0007-cliente-linux-para-gravadores.md) | Escopo: cliente Linux para gravadores Intelbras; sala limpa mantida, nome do fabricante só para compatibilidade |
+| [0008](0008-configurar-o-gravador.md) | Configurar um gravador por vez: grupos permitidos, cópia, revisão, conferência e confirmação para o que é arriscado |

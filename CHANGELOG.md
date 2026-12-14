@@ -22,6 +22,21 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   período (sem busca, download, PTZ e foto).
 - **"Invalid Authority" no cadastro:** modelo opcional; nomes genéricos
   quando os títulos das câmeras são negados.
+- **Configurar o gravador** (ADR 0008), um por vez:
+  - **Hora:** relógio do gravador × deste computador, "Acertar agora",
+    NTP (servidor, porta, intervalo, fuso), horário de verão, botão do
+    recomendado (NTP ligado, fuso 22, sem verão);
+  - **Rede:** nome, domínio e, por interface, DHCP, IP, máscara, gateway,
+    DNS e MTU; IP novo conferido antes de ir para o cadastro;
+  - **Câmeras:** nome e codificação dos streams principal e extra (codec,
+    resolução, quadros/s, taxa, GOP, perfil, áudio), com as opções que o
+    aparelho informa;
+  - **Protocolos:** RTSP e portas RTP, login no ONVIF, SSH, UPnP, DDNS;
+  - **Sistema:** nome e número do aparelho, reiniciar;
+  - **Avançado:** todas as chaves dos grupos permitidos;
+  - sempre: revisão do que muda, cópia anterior em
+    `~/.local/share/davlivre/copias/`, conferência depois, **Desfazer**,
+    segunda confirmação para rede e protocolos, senhas nunca expostas.
 - **Aba Arquivos:** baixar o `.dav` original.
 - **`abrir`:** `--cofre` e `--gravacoes`.
 - **Por baixo:** cliente RTSP (H.264/H.265, Digest/Basic), API HTTP do

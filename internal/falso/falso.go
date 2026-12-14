@@ -59,6 +59,12 @@ type Gravador struct {
 	// o usuário não pode fazer: respondem "Invalid Authority", como os
 	// aparelhos reais.
 	SemAutoridade []string
+	// Config guarda a configuração ("NTP.Enable" → "false"), lida por
+	// getConfig e mudada por setConfig. ChannelTitle vem de Canais.
+	Config map[string]string
+	// Hora acertada por setCurrentTime e reinícios pedidos.
+	HoraAcertada string
+	Reinicios    int
 
 	mu        sync.Mutex
 	nonce     string
@@ -169,19 +175,32 @@ func (g *Gravador) HTTP() http.Handler {
 				texto("type=" + g.Modelo + "\r\n")
 			case "getSystemInfo":
 				texto("deviceType=" + g.Modelo + "\r\nserialNumber=FALSO0001\r\n")
+			case "reboot":
+				g.mu.Lock()
+				g.Reinicios++
+				g.mu.Unlock()
+				texto("OK\r\n")
 			case "getProductDefinition":
 				texto("table.MaxRemoteInputChannels=0\r\n")
 			}
 		case "/cgi-bin/configManager.cgi":
-			if q.Get("name") == "ChannelTitle" {
-				for i, n := range g.Canais {
-					fmt.Fprintf(w, "table.ChannelTitle[%d].Name=%s\r\n", i, n)
-				}
-			}
+			g.config(w, r)
 		case "/cgi-bin/devVideoInput.cgi":
 			fmt.Fprintf(w, "result=%d\r\n", len(g.Canais))
 		case "/cgi-bin/global.cgi":
+			if q.Get("action") == "setCurrentTime" {
+				g.mu.Lock()
+				g.HoraAcertada = q.Get("time")
+				g.mu.Unlock()
+				texto("OK\r\n")
+				return
+			}
 			texto("result=" + g.agora().Format("2006-01-02 15:04:05") + "\r\n")
+		case "/cgi-bin/encode.cgi":
+			texto("caps.MainFormat[0].Video.CompressionTypes=H.264,H.265\r\ncaps.MainFormat[0].Video.ResolutionTypes=1920x1080,1280x720\r\ncaps.MainFormat[0].Video.BitRateOptions=512,8192\r\ncaps.MainFormat[0].Video.FPSMax=30\r\n" +
+				"caps.ExtraFormat[0].Video.CompressionTypes=H.264\r\ncaps.ExtraFormat[0].Video.ResolutionTypes=704x480,352x240\r\ncaps.ExtraFormat[0].Video.BitRateOptions=128,1024\r\ncaps.ExtraFormat[0].Video.FPSMax=30\r\n")
+		case "/cgi-bin/netApp.cgi":
+			texto("netInterface[0].Name=eth0\r\nnetInterface[0].Valid=true\r\n")
 		case "/cgi-bin/snapshot.cgi":
 			w.Header().Set("Content-Type", "image/jpeg")
 			w.Write(Foto(q.Get("channel")))
@@ -333,4 +352,57 @@ func QuadrosDeDAV(b []byte) ([]Quadro, h26x.Codec, error) {
 		return nil, 0, errors.New("nenhum quadro de vídeo no .dav")
 	}
 	return qs, codec, nil
+}
+
+// config imita configManager.cgi: getConfig de um grupo e setConfig de
+// várias chaves (só as que já existem; senão, erro, como os aparelhos).
+func (g *Gravador) config(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.Config == nil {
+		g.Config = map[string]string{}
+	}
+	for i, n := range g.Canais {
+		g.Config[fmt.Sprintf("ChannelTitle[%d].Name", i)] = n
+	}
+	switch q.Get("action") {
+	case "getConfig":
+		nome := q.Get("name")
+		var chaves []string
+		for k := range g.Config {
+			if k == nome || strings.HasPrefix(k, nome+".") || strings.HasPrefix(k, nome+"[") {
+				chaves = append(chaves, k)
+			}
+		}
+		if len(chaves) == 0 {
+			io.WriteString(w, "Error\r\nBad Request!\r\n")
+			return
+		}
+		sort.Strings(chaves)
+		for _, k := range chaves {
+			fmt.Fprintf(w, "table.%s=%s\r\n", k, g.Config[k])
+		}
+	case "setConfig":
+		for k := range q {
+			if k == "action" {
+				continue
+			}
+			if _, ok := g.Config[k]; !ok {
+				io.WriteString(w, "Error\r\nBad Request!\r\n")
+				return
+			}
+		}
+		for k, v := range q {
+			if k == "action" {
+				continue
+			}
+			g.Config[k] = v[0]
+			var i int
+			if _, err := fmt.Sscanf(k, "ChannelTitle[%d].Name", &i); err == nil && i < len(g.Canais) {
+				g.Canais[i] = v[0]
+			}
+		}
+		io.WriteString(w, "OK\r\n")
+	}
 }

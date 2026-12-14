@@ -259,3 +259,36 @@ export function enviar(arquivo: File, progresso: (fracao: number) => void): Prom
     x.send(arquivo)
   })
 }
+
+// Configuração do gravador (ADR 0008).
+export interface LeituraConfig {
+  configs: Record<string, Record<string, string>>
+  erros: Record<string, string>
+  segredos: string[] | null
+}
+
+export interface Mudanca {
+  chave: string
+  antes: string
+  depois: string
+}
+
+export interface ResultadoConfig {
+  mudancas: Mudanca[]
+  conferido: boolean
+  divergencias?: Mudanca[]
+  avisos?: string[]
+  copia?: string
+}
+
+export const lerConfig = (id: string, grupos: string[]) =>
+  pedirJSON<LeituraConfig>('GET', `/api/gravadores/${id}/config?grupos=${grupos.join(',')}`)
+export const gravarConfig = (id: string, mudancas: Record<string, string>, confirmarRisco = false) =>
+  pedirJSON<ResultadoConfig>('POST', `/api/gravadores/${id}/config`, { mudancas, confirmado: true, confirmarRisco })
+export const capsCodificacao = (id: string, canal: number) =>
+  pedirJSON<Record<string, string>>('GET', `/api/gravadores/${id}/caps/${canal}`)
+export const relogio = (id: string) =>
+  pedirJSON<{ relogio: string; deslocamentoMs: number }>('GET', `/api/gravadores/${id}/relogio`)
+export const acertarHora = (id: string) =>
+  pedirJSON<{ relogio?: string; deslocamentoMs?: number; aviso?: string }>('POST', `/api/gravadores/${id}/hora`, {})
+export const reiniciar = (id: string) => pedir('POST', `/api/gravadores/${id}/reiniciar`, { confirmado: true })

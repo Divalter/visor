@@ -519,3 +519,68 @@ button:disabled {
   gap: 6px;
   justify-content: flex-end;
 }
+
+/* Configuração do gravador */
+.abas.sub {
+  border-bottom: 1px solid var(--borda);
+  margin-bottom: 12px;
+}
+
+.grupo-campos {
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin: 12px 0;
+}
+
+.grupo-campos legend {
+  font-weight: 600;
+  padding: 0 4px;
+}
+
+.campo-sim {
+  margin-bottom: 10px;
+  align-self: end;
+}
+
+.campo.mudou input,
+.campo.mudou select,
+.campo-sim.mudou span,
+tr.mudou input {
+  outline: 2px solid var(--primaria);
+}
+
+.campo small,
+.campo-sim small {
+  font-size: 0.8rem;
+}
+
+.camera-config summary {
+  cursor: pointer;
+}
+
+.camera-config {
+  margin-bottom: 8px;
+}
+
+.aplicar {
+  margin-top: 12px;
+}
+
+.revisao {
+  border-color: var(--primaria);
+}
+
+.resultado-ok {
+  border-left: 4px solid var(--ok);
+  padding: 8px 12px;
+  margin-bottom: 8px;
+}
+
+.avancado td:first-child {
+  white-space: nowrap;
+}
+
+.avancado input {
+  width: 100%;
+}
