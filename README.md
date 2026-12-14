@@ -73,7 +73,9 @@ Na aba **Gravadores** da tela:
    não é guardada: se esquecer, cadastre os gravadores de novo.
 2. **Cadastrar:** nome, IP, portas (HTTP 80 e RTSP 554 por padrão), usuário e
    senha. O davlivre confere a senha no aparelho com **uma tentativa só**
-   (para não bloquear o usuário) e lê o modelo e as câmeras.
+   (para não bloquear o usuário) e lê o modelo e as câmeras. **Buscar na
+   rede** lista os aparelhos com ONVIF ligado na mesma rede e preenche o
+   endereço; usuário e senha continuam por sua conta.
 3. **Ao vivo:** mosaico de 1, 4, 9 ou 16 câmeras (stream extra, mais leve);
    clique numa câmera para vê-la no stream principal, com PTZ, foto e
    **Gravar neste computador** (vai para `~/Vídeos/davlivre`).

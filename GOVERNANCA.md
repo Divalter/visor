@@ -18,6 +18,18 @@ específico deste projeto.
 - **Amostras reais para ensaio:** só de gravador de teste, nunca de loja.
   Ficam fora do repositório (`~/argos-amostras`).
 
+## Rede
+
+Com os gravadores (0.2.0), o davlivre passa a falar com a rede, mas só
+com a rede local:
+- **gravadores cadastrados:** HTTP e RTSP só com o endereço e as portas do
+  cadastro; redirecionamento nunca é seguido;
+- **busca na rede:** um `Probe` WS-Discovery em multicast com TTL 1 (não
+  passa do roteador), só quando o usuário clica (ADR 0005);
+- **senhas:** só no cofre cifrado (ADR 0006); nunca vão para o navegador
+  nem para o log;
+- **gravador de verdade nos ensaios:** só o de teste, nunca o de loja.
+
 ## Segurança da tela
 
 Ver ADR 0004:

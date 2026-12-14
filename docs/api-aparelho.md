@@ -5,21 +5,41 @@ Fatos da API HTTP e do RTSP dos gravadores, cada um com a fonte
 aqui o que vem de documentação pública, de padrão aberto ou de ensaio no
 nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 
+## Fontes
+
+- **[A] "API of HTTP Protocol Specification", V3.26, 2023-02-28**: publicada
+  abertamente por um fabricante de câmeras compatíveis com a mesma API, em
+  `https://cdn.shopify.com/s/files/1/0747/5383/5293/files/HTTP_API_3.26.pdf`
+  (consultada em 2026-12-14). O documento não traz aviso de
+  confidencialidade nem de NDA. Não é versionado aqui.
+- **Não usar:** cópias de documentos marcados como NDA ou confidenciais
+  (há várias em sites de compartilhamento), nem o programa ou o SDK do
+  fabricante.
+- **Documentação da própria Intelbras:** ela entrega a API e o SDK só por
+  pedido ao suporte, sem suporte ao uso. Se for pedida, ler os termos antes:
+  se vier com NDA ou restrição, não entra aqui.
+
 ## Endpoints em uso
 
 | Para quê | Endpoint | Fonte |
 |---|---|---|
-| Tipo do aparelho | `magicBox.cgi?action=getDeviceType` | **pendente** |
-| Série e versão | `magicBox.cgi?action=getSystemInfo` | **pendente** |
-| Nomes dos canais | `configManager.cgi?action=getConfig&name=ChannelTitle` | **pendente** |
-| Relógio | `global.cgi?action=getCurrentTime` | **pendente** |
-| Foto | `snapshot.cgi?channel=N` | **pendente** |
-| Busca de gravações | `mediaFileFind.cgi` (`factory.create`, `findFile`, `findNextFile`, `close`, `destroy`) | **pendente** |
-| Download | `RPC_Loadfile/<caminho>` | **pendente** |
-| PTZ | `ptz.cgi?action=start\|stop&channel=N&code=...` | **pendente** |
+| Tipo do aparelho | `magicBox.cgi?action=getDeviceType` | [A] 4.6.8 Get Device Type |
+| Série e versão | `magicBox.cgi?action=getSystemInfo` | [A] 4.6.12 Get System Information |
+| Nomes dos canais | `configManager.cgi?action=getConfig&name=ChannelTitle` | [A] 4.5.6 [Config] Channel Title |
+| Relógio | `global.cgi?action=getCurrentTime` | [A] 4.6.2 Get Current Time |
+| Foto | `snapshot.cgi?channel=N` | [A] 4.4.2 Get a Snapshot |
+| Busca de gravações | `mediaFileFind.cgi` (`factory.create`, `findFile`, `findNextFile`, `close`, `destroy`) | [A] 4.10.5 Find Media Files |
+| Download | `RPC_Loadfile/<caminho>` | [A] 4.10.13 Download Media File with the File Name |
+| PTZ | `ptz.cgi?action=start\|stop&channel=N&code=...&arg1&arg2&arg3` | [A] 8.1.5 PTZ Control |
 
-**Pendente:** registrar, para cada linha, o documento público (título,
-versão e seção) de onde o endpoint saiu.
+**Detalhes que o código segue:**
+- **Numeração dos canais:** o `ChannelTitle` começa em 0 (o davlivre soma
+  1); `snapshot.cgi`, `findFile` (`condition.Channel`) e `ptz.cgi` começam
+  em 1 ([A] 4.5.6, 4.4.2, 4.10.5, 8.1.5).
+- **Título da câmera:** `|` é quebra de linha (até duas linhas); o
+  davlivre mostra como espaço ([A] 4.5.6).
+- **Hora na busca:** `AAAA-MM-DD hh:mm:ss`, com o espaço como `%20`
+  ([A] 4.10.5, exemplo).
 
 ## Autenticação
 
@@ -32,9 +52,12 @@ versão e seção) de onde o endpoint saiu.
 
 | Para quê | Caminho RTSP | Fonte |
 |---|---|---|
-| Ao vivo | `/cam/realmonitor?channel=N&subtype=0\|1` (0 = principal, 1 = extra) | **pendente** |
-| Reprodução | `/cam/playback?channel=N&subtype=0&starttime=AAAA_MM_DD_hh_mm_ss&endtime=...` | **pendente** |
+| Ao vivo | `/cam/realmonitor?channel=N&subtype=0\|1` (0 = principal, 1 = extra) | [A] 4.1.1 Get Real-Time Stream |
+| Reprodução | `/cam/playback?channel=N&starttime=AAAA_MM_DD_hh_mm_ss&endtime=...` | [A] 4.1.2 Get Playback Stream |
+
+A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
 
 ## Ensaios no gravador de teste
 
-Nenhum ainda. Anotar modelo, firmware, data e o que foi confirmado.
+Nenhum ainda. Anotar modelo, firmware, data e o que foi confirmado. Há dois
+gravadores de teste: um antigo e um novo.

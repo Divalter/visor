@@ -77,7 +77,7 @@ describe('Leitor do fluxo de vídeo', () => {
 
 let chamadas: { url: string; init?: RequestInit }[]
 
-function simular(estado: Partial<EstadoTela>) {
+function simular(estado: Partial<EstadoTela>, respostas: Record<string, unknown> = {}) {
   chamadas = []
   vi.stubGlobal('EventSource', undefined)
   vi.stubGlobal(
@@ -85,6 +85,7 @@ function simular(estado: Partial<EstadoTela>) {
     vi.fn(async (url: string, init?: RequestInit) => {
       chamadas.push({ url, init })
       if (url === '/api/estado') return new Response(JSON.stringify(estado))
+      if (url in respostas) return new Response(JSON.stringify(respostas[url]))
       return new Response(null, { status: 204 })
     }),
   )
@@ -139,6 +140,30 @@ describe('Gravadores', () => {
     expect(screen.getAllByText(/não consegue tocar o vídeo ao vivo/)).toHaveLength(2)
     fireEvent.click(screen.getByRole('tab', { name: 'Gravações no aparelho' }))
     expect(await screen.findByRole('button', { name: 'Buscar' })).toBeInTheDocument()
+  })
+
+  it('busca na rede e cadastra com o endereço preenchido', async () => {
+    const g1 = { id: 'g1', nome: 'Loja 1', endereco: '10.0.0.5', portaHttp: 80, portaRtsp: 554, usuario: 'admin', canais: [] }
+    simular(
+      { arquivos: [], cofre: { existe: true, aberto: true }, gravadores: [g1], gravacoes: [] },
+      {
+        '/api/rede/buscar': {
+          aparelhos: [
+            { ip: '10.0.0.5', modelo: 'NVR-A', cadastrado: 'g1' },
+            { ip: '10.0.0.9', nome: 'Depósito', modelo: 'NVR-B' },
+          ],
+        },
+      },
+    )
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Buscar na rede' }))
+    expect(await screen.findByText('Já cadastrado: Loja 1')).toBeInTheDocument()
+    const init = chamadas.find((c) => c.url === '/api/rede/buscar')?.init ?? {}
+    expect(init.method).toBe('POST')
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }))
+    expect(await screen.findByRole('heading', { name: 'Cadastrar gravador' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('10.0.0.9')
+    expect(screen.getByLabelText('Nome')).toHaveValue('Depósito')
   })
 })
 

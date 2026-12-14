@@ -30,7 +30,7 @@ func novoFalso() *falso.Gravador {
 	dia := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
 	g := &falso.Gravador{
 		Usuario: "admin", Senha: "s3nh@#:x", Modelo: "DVR-FICTICIO",
-		Canais: []string{"Portão", "Doca", "Estoque"},
+		Canais: []string{"Portão", "Doca", "Estoque|Fundos"},
 		Relogio: func() time.Time {
 			return time.Now().UTC().Add(-3 * time.Hour).Add(90 * time.Second).Truncate(time.Second)
 		},
@@ -53,7 +53,7 @@ func TestIdentificarECanais(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Modelo != "DVR-FICTICIO" || info.Serie != "FALSO0001" || len(info.Canais) != 3 || info.Canais[1] != (cofre.Canal{Numero: 2, Nome: "Doca"}) {
+	if info.Modelo != "DVR-FICTICIO" || info.Serie != "FALSO0001" || len(info.Canais) != 3 || info.Canais[1] != (cofre.Canal{Numero: 2, Nome: "Doca"}) || info.Canais[2].Nome != "Estoque Fundos" {
 		t.Fatalf("info: %+v", info)
 	}
 	if info.SoBasic || info.Relogio.IsZero() {

@@ -28,7 +28,7 @@ function useAcao(): [string, boolean, (f: () => Promise<unknown>) => Promise<boo
 
 export default function Gravadores({ estado }: { estado: EstadoTela }) {
   const [aberto, setAberto] = useState<string | null>(null)
-  const [editando, setEditando] = useState<Gravador | 'novo' | null>(null)
+  const [editando, setEditando] = useState<{ gravador?: Gravador; inicial?: Partial<Cadastro> } | null>(null)
   const [erro, , rodar] = useAcao()
 
   if (!estado.cofre.aberto) return <Cofre existe={estado.cofre.existe} />
@@ -40,11 +40,11 @@ export default function Gravadores({ estado }: { estado: EstadoTela }) {
       {atual ? (
         <Painel gravador={atual} gravacoes={estado.gravacoes} voltar={() => setAberto(null)} />
       ) : editando ? (
-        <FormGravador gravador={editando === 'novo' ? undefined : editando} fechar={() => setEditando(null)} />
+        <FormGravador gravador={editando.gravador} inicial={editando.inicial} fechar={() => setEditando(null)} />
       ) : (
         <>
           <div className="barra-acoes">
-            <button type="button" onClick={() => setEditando('novo')}>
+            <button type="button" onClick={() => setEditando({})}>
               Cadastrar gravador
             </button>
             <TrocarSenha />
@@ -58,12 +58,66 @@ export default function Gravadores({ estado }: { estado: EstadoTela }) {
           )}
           <div className="grade-gravadores">
             {estado.gravadores.map((g) => (
-              <CartaoGravador key={g.id} gravador={g} abrir={() => setAberto(g.id)} editar={() => setEditando(g)} />
+              <CartaoGravador key={g.id} gravador={g} abrir={() => setAberto(g.id)} editar={() => setEditando({ gravador: g })} />
             ))}
           </div>
+          <BuscaRede
+            nomeDe={(id) => estado.gravadores.find((g) => g.id === id)?.nome ?? ''}
+            cadastrar={(a) => setEditando({ inicial: { endereco: a.ip, nome: a.nome || a.modelo || '' } })}
+          />
         </>
       )}
     </>
+  )
+}
+
+// BuscaRede procura gravadores e câmeras na rede local (WS-Discovery).
+function BuscaRede({ nomeDe, cadastrar }: { nomeDe: (id: string) => string; cadastrar: (a: api.AparelhoRede) => void }) {
+  const [achados, setAchados] = useState<api.AparelhoRede[] | null>(null)
+  const [erro, ocupado, rodar] = useAcao()
+  return (
+    <section className="cartao">
+      <h2>Buscar na rede</h2>
+      <p className="fraco">
+        Pergunta na rede local quem é gravador ou câmera (padrão ONVIF). Só acha aparelhos com ONVIF ligado e na mesma rede deste
+        computador; os outros se cadastram pelo endereço.
+      </p>
+      <button type="button" disabled={ocupado} onClick={() => void rodar(async () => setAchados(await api.buscarRede()))}>
+        {ocupado ? 'Procurando…' : 'Buscar na rede'}
+      </button>
+      {erro && <p className="erro">{erro}</p>}
+      {achados && achados.length === 0 && <p className="vazio">Nenhum aparelho respondeu.</p>}
+      {achados && achados.length > 0 && (
+        <table className="info">
+          <thead>
+            <tr>
+              <th>Endereço</th>
+              <th>Nome</th>
+              <th>Modelo</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {achados.map((a) => (
+              <tr key={a.ip + (a.enderecos?.[0] ?? '')}>
+                <td>{a.ip}</td>
+                <td>{a.nome || '—'}</td>
+                <td>{[a.fabricante, a.modelo].filter(Boolean).join(' ') || '—'}</td>
+                <td>
+                  {a.cadastrado ? (
+                    <span className="fraco">Já cadastrado: {nomeDe(a.cadastrado)}</span>
+                  ) : (
+                    <button type="button" className="secundario" onClick={() => cadastrar(a)}>
+                      Cadastrar
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
   )
 }
 
@@ -186,10 +240,10 @@ function CartaoGravador({ gravador: g, abrir, editar }: { gravador: Gravador; ab
   )
 }
 
-function FormGravador({ gravador, fechar }: { gravador?: Gravador; fechar: () => void }) {
+function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inicial?: Partial<Cadastro>; fechar: () => void }) {
   const [c, setC] = useState<Cadastro>({
-    nome: gravador?.nome ?? '',
-    endereco: gravador?.endereco ?? '',
+    nome: gravador?.nome ?? inicial?.nome ?? '',
+    endereco: gravador?.endereco ?? inicial?.endereco ?? '',
     portaHttp: gravador?.portaHttp ?? 80,
     portaRtsp: gravador?.portaRtsp ?? 554,
     usuario: gravador?.usuario ?? 'admin',

@@ -146,6 +146,8 @@ func (a *Aparelho) Canais(ctx context.Context) ([]cofre.Canal, error) {
 		if err != nil || num < 0 || num > 1023 {
 			continue
 		}
+		// "|" é quebra de linha no título da câmera (HTTP API 3.26, 4.5.6).
+		nome = strings.Join(strings.Fields(strings.ReplaceAll(nome, "|", " ")), " ")
 		canais = append(canais, cofre.Canal{Numero: num + 1, Nome: nome})
 	}
 	if len(canais) == 0 {

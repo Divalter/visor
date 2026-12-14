@@ -172,7 +172,9 @@ func TestSoNoProprioComputador(t *testing.T) {
 func TestOcioso(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	fim := make(chan error, 1)
-	go func() { fim <- Servir(context.Background(), Opcoes{Ocioso: 200 * time.Millisecond, Log: io.Discard, Cofre: filepath.Join(t.TempDir(), "cofre")}) }()
+	go func() {
+		fim <- Servir(context.Background(), Opcoes{Ocioso: 200 * time.Millisecond, Log: io.Discard, Cofre: filepath.Join(t.TempDir(), "cofre")})
+	}()
 	select {
 	case <-fim:
 	case <-time.After(5 * time.Second):

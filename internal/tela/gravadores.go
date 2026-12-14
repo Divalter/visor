@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"davlivre/internal/aovivo"
 	"davlivre/internal/aparelho"
@@ -144,6 +145,7 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 	m.HandleFunc("POST /api/gravacoes", s.handleGravar)
 	m.HandleFunc("POST /api/gravacoes/{id}/parar", s.handlePararGravacao)
 	m.HandleFunc("DELETE /api/gravacoes/{id}", s.handleEsquecerGravacao)
+	m.HandleFunc("POST /api/rede/buscar", s.handleBuscarRede)
 }
 
 // lerJSON decodifica o corpo (até 64 KB) em v.
@@ -504,12 +506,18 @@ func (s *servidor) handleBusca(w http.ResponseWriter, r *http.Request) {
 // nomeArquivo deixa só letras, números, "-" e "_" (para nomes de arquivo).
 func nomeArquivo(s string) string {
 	var b strings.Builder
+	n := 0
 	for _, r := range s {
+		if n >= 60 {
+			break
+		}
 		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
-			b.WriteRune(r)
+		case unicode.IsLetter(r), unicode.IsDigit(r), r == '-', r == '_':
+			b.WriteRune(r) // acentos ficam: "Portão", não "Porto"
+			n++
 		case r == ' ' || r == '.':
 			b.WriteRune('-')
+			n++
 		}
 	}
 	if b.Len() == 0 {

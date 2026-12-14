@@ -249,7 +249,7 @@ func TestReproducaoAcaba(t *testing.T) {
 	esperarEstado(t, f, "tocando")
 	esperarEstado(t, f, "fim")
 	pedidos, _ := fg.Registro()
-	if !strings.HasSuffix(pedidos[0], "/cam/playback?channel=3&subtype=0&starttime=2026_12_11_10_00_00&endtime=2026_12_11_10_05_00") {
+	if !strings.HasSuffix(pedidos[0], "/cam/playback?channel=3&starttime=2026_12_11_10_00_00&endtime=2026_12_11_10_05_00") {
 		t.Fatal(pedidos)
 	}
 }

@@ -14,13 +14,28 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   - PTZ (direções, zoom, foco, velocidade) e foto;
   - gravar trecho ao vivo em MP4 em `~/Vídeos/davlivre`;
   - busca de gravações no aparelho, assistir direto ou baixar o `.dav`
-    para a aba Arquivos.
+    para a aba Arquivos;
+  - **Buscar na rede** (WS-Discovery/ONVIF, só na rede local, só ao
+    clicar), com o endereço já preenchido no cadastro.
 - **Aba Arquivos:** baixar o `.dav` original.
 - **`abrir`:** `--cofre` e `--gravacoes`.
 - **Por baixo:** cliente RTSP (H.264/H.265, Digest/Basic), API HTTP do
   gravador (ADR 0005), gravador fictício para os testes.
-- **Falta:** fonte pública de cada endpoint em `docs/api-aparelho.md`;
-  ensaio nos gravadores de teste (um antigo e um novo).
+- **Ensaio no Chromium (2026-12-14):** gravador fictício (`cmd/dvrfalso`)
+  tocando o vídeo real do gravador de teste (H.264 1080p). Passaram:
+  - criar o cofre;
+  - cadastro com senha errada (recusado, uma tentativa só) e com a certa;
+  - mosaico de 4 tocando;
+  - destaque, foto e 5 s gravados em MP4;
+  - busca, reprodução e download de trecho.
+
+  Nenhuma requisição para fora.
+- **Nome dos arquivos gravados:** mantém os acentos ("Lab-fictício", não
+  "Lab-fictcio").
+- **Falta:**
+  - fonte pública de cada endpoint em `docs/api-aparelho.md`;
+  - ensaio nos gravadores de teste (um antigo e um novo), inclusive se
+    respondem à busca na rede.
 
 ## 0.1.0 (não publicada)
 

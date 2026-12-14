@@ -38,8 +38,9 @@ const FormatoReproducao = "2006_01_02_15_04_05"
 
 func (c Chave) caminho() string {
 	if c.Reproducao() {
-		// A gravação só fica no stream principal.
-		return fmt.Sprintf("/cam/playback?channel=%d&subtype=0&starttime=%s&endtime=%s",
+		// Sem subtype: a reprodução não tem esse parâmetro na documentação
+		// (HTTP API 3.26, 4.1.2).
+		return fmt.Sprintf("/cam/playback?channel=%d&starttime=%s&endtime=%s",
 			c.Canal, c.De.Format(FormatoReproducao), c.Ate.Format(FormatoReproducao))
 	}
 	sub := 0

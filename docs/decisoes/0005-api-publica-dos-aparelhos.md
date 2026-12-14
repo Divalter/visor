@@ -26,6 +26,12 @@ PTZ), o davlivre precisa falar com o aparelho. Há três caminhos:
   - busca de gravações: `mediaFileFind.cgi`;
   - download de gravação: `RPC_Loadfile`;
   - PTZ: `ptz.cgi`.
+- **Busca na rede:** WS-Discovery (OASIS, o mesmo que o ONVIF usa para
+  achar aparelhos). Um `Probe` em multicast `239.255.255.250:3702` com
+  TTL 1, que não passa do roteador, só quando o usuário clica em "Buscar
+  na rede". O davlivre escuta as respostas por 3 s e mostra IP, nome e
+  modelo; o cadastro continua pedindo usuário e senha. Aparelho com ONVIF
+  desligado não aparece e é cadastrado pelo endereço.
 - **Endpoint novo:** só entra com a fonte pública registrada (documento e
   seção) em `docs/api-aparelho.md`. Comportamento que só o aparelho mostra
   é confirmado num gravador de teste e anotado lá também.

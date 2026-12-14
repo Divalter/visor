@@ -177,6 +177,20 @@ export interface InfoAparelho {
 export const salvarGravador = (c: Cadastro, id?: string) =>
   pedirJSON<{ gravador: Gravador; info: InfoAparelho }>(id ? 'PUT' : 'POST', id ? `/api/gravadores/${id}` : '/api/gravadores', c)
 export const excluirGravador = (id: string) => pedir('DELETE', `/api/gravadores/${id}`)
+
+export interface AparelhoRede {
+  ip: string
+  nome?: string
+  modelo?: string
+  fabricante?: string
+  enderecos?: string[]
+  cadastrado?: string // id do gravador, se o IP já está no cofre
+}
+
+export async function buscarRede(): Promise<AparelhoRede[]> {
+  const r = await pedirJSON<{ aparelhos: AparelhoRede[] }>('POST', '/api/rede/buscar')
+  return r.aparelhos
+}
 export const enderecoFoto = (id: string, canal: number, baixar = false) =>
   `/api/gravadores/${id}/foto/${canal}${baixar ? '?baixar=1' : ''}`
 export const ptz = (id: string, canal: number, codigo: string, iniciar: boolean, velocidade: number) =>
