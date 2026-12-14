@@ -206,3 +206,4 @@ teste: um antigo e um novo.
   interface web. Antes, com a senha do admin, o cadastro passou do pedido
   com login e parou em "nenhuma câmera": neste aparelho, login sem os
   dados do usuário ONVIF pode não ser recusado logo, só vir sem perfis.
+  Com o usuário ONVIF, o ao vivo abriu (mosaico e câmera em destaque).
