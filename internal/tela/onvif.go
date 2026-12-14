@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -17,7 +18,9 @@ import (
 	"visor/internal/aparelho"
 	"visor/internal/cofre"
 	"visor/internal/digest"
+	"visor/internal/h26x"
 	"visor/internal/onvif"
+	"visor/internal/rtsp"
 )
 
 // ErrSoAPI: o recurso só existe nos gravadores cadastrados pela API HTTP.
@@ -81,7 +84,11 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 	if err != nil {
 		return nil, err
 	}
-	info.Modelo = strings.TrimSpace(d.Fabricante + " " + d.Modelo)
+	modelo := d.Modelo
+	if m, err := url.PathUnescape(modelo); err == nil {
+		modelo = m // há aparelho que manda "K4%2F16P"
+	}
+	info.Modelo = strings.TrimSpace(d.Fabricante + " " + modelo)
 	info.Serie = d.Serie
 	if err := c.Servicos(ctx); err != nil {
 		// Sem GetCapabilities, tenta tudo no serviço do dispositivo.
@@ -107,6 +114,9 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 	if len(cams) > 256 {
 		cams = cams[:256]
 	}
+	if desempatar(ctx, g, c, cams) {
+		info.Avisos = append(info.Avisos, "O gravador não informou a resolução dos streams: o principal e o extra foram escolhidos pelo vídeo da primeira câmera.")
+	}
 	for i, cam := range cams {
 		k := cofre.Canal{Numero: i + 1, Nome: fmt.Sprintf("Câmera %d", i+1), Perfil: cam.Principal.Token,
 			PerfilExtra: cam.Extra.Token, PTZ: cam.Principal.PTZ != nil && c.PTZ != ""}
@@ -130,6 +140,58 @@ func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*apar
 	info.Avisos = append(info.Avisos, "Pelo ONVIF funcionam o ao vivo, a foto e o PTZ. A busca e o download de gravações e a configuração ainda não.")
 	s.grav.relogios.guardar(g.ID, c.Deslocamento)
 	return info, nil
+}
+
+// desempatar resolve as câmeras cujos perfis não dizem a resolução: abre
+// os dois streams da primeira delas (dois logins RTSP), vê qual é maior e
+// aplica a mesma ordem às outras (os gravadores listam os perfis sempre na
+// mesma ordem). Diz se houve empate a resolver.
+func desempatar(ctx context.Context, g *cofre.Gravador, c *onvif.Cliente, cams []onvif.Camera) bool {
+	i := slices.IndexFunc(cams, func(k onvif.Camera) bool { return k.Empate })
+	if i < 0 {
+		return false
+	}
+	area := func(perfil string) int {
+		u, err := c.EnderecoRTSP(ctx, perfil)
+		if err != nil {
+			return 0
+		}
+		caminho, err := onvif.CaminhoRTSP(u)
+		if err != nil {
+			return 0
+		}
+		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		s, err := rtsp.Conectar(cctx, rtsp.Opcoes{Host: g.Endereco, Porta: g.PortaRTSP, Caminho: caminho,
+			Usuario: g.Usuario, Senha: g.Senha, Limite: 8 * time.Second})
+		if err != nil {
+			return 0
+		}
+		defer s.Fechar()
+		if p := s.Parametros(); p != nil && p.Largura > 0 {
+			return p.Largura * p.Altura
+		}
+		// Sem os parâmetros no SDP: procura o SPS nos primeiros quadros.
+		for range 60 {
+			q, err := s.Proximo()
+			if err != nil {
+				return 0
+			}
+			if p, _ := h26x.Coletar(s.Codec(), q.NALs); p != nil && p.Largura > 0 {
+				return p.Largura * p.Altura
+			}
+		}
+		return 0
+	}
+	a, b := area(cams[i].Principal.Token), area(cams[i].Extra.Token)
+	if b > a {
+		for j := range cams {
+			if cams[j].Empate {
+				cams[j].Trocar()
+			}
+		}
+	}
+	return true
 }
 
 func orPadrao(caminho string) string {

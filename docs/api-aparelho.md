@@ -207,3 +207,16 @@ teste: um antigo e um novo.
   com login e parou em "nenhuma câmera": neste aparelho, login sem os
   dados do usuário ONVIF pode não ser recusado logo, só vir sem perfis.
   Com o usuário ONVIF, o ao vivo abriu (mosaico e câmera em destaque).
+  `visor diagnosticar --onvif` (firmware V4.74.210 build 240108):
+  - `GetDeviceInformation` manda o modelo com a barra codificada
+    (`DS-7732NI-K4%2F16P`);
+  - `GetServices` lista device, media, events, PTZ, imaging e deviceIO
+    (versão 2.10) e **recording, search, replay** e receiver (2.20): o
+    gravador oferece busca e reprodução pelo ONVIF (Profile G). Sem Media2;
+    mídia em `/onvif/media_service`, PTZ em `/onvif/ptz_service`;
+  - `GetProfiles`: 58 perfis para 29 fontes de vídeo (2 por câmera),
+    tokens `ProfileToken001`…, **sem a resolução do codificador** nos
+    perfis; o primeiro perfil da fonte 1 dá
+    `rtsp://…:554/Streaming/Unicast/channels/102`. Por isso, sem
+    resolução, o Visor abre os dois streams da primeira câmera para saber
+    qual é o principal (ADR 0011).

@@ -273,3 +273,19 @@ func TestMedia2(t *testing.T) {
 		t.Fatalf("%q %v %s", u, err, pedidos[len(pedidos)-1])
 	}
 }
+
+// Perfis sem resolução declarada (como num gravador de teste): fica o
+// primeiro como principal, marcado como empate para a tela resolver.
+func TestCamerasEmpate(t *testing.T) {
+	cams := Cameras([]Perfil{{Token: "a1", Fonte: "s1"}, {Token: "a2", Fonte: "s2"}, {Token: "b1", Fonte: "s1"}, {Token: "b2", Fonte: "s2"}})
+	if len(cams) != 2 || !cams[0].Empate || cams[0].Principal.Token != "a1" || cams[0].Extra.Token != "b1" {
+		t.Fatalf("%+v", cams)
+	}
+	cams[0].Trocar()
+	if cams[0].Principal.Token != "b1" || cams[0].Extra.Token != "a1" {
+		t.Fatalf("%+v", cams[0])
+	}
+	if c := Cameras([]Perfil{{Token: "x", Fonte: "s", Largura: 1920, Altura: 1080}, {Token: "y", Fonte: "s", Largura: 640, Altura: 360}}); c[0].Empate {
+		t.Fatal("com resolução não há empate")
+	}
+}

@@ -479,7 +479,13 @@ func (c *Cliente) Parar(ctx context.Context, perfil string) error {
 type Camera struct {
 	Fonte            string
 	Principal, Extra Perfil
+	// Empate: os dois perfis declaram a mesma resolução (ou nenhuma), e o
+	// principal ficou sendo o que apareceu primeiro.
+	Empate bool
 }
+
+// Trocar inverte o principal e o extra.
+func (c *Camera) Trocar() { c.Principal, c.Extra = c.Extra, c.Principal }
 
 // Cameras agrupa os perfis pela fonte de vídeo, na ordem em que aparecem.
 // Perfil sem fonte informada vira uma câmera só dele.
@@ -507,6 +513,10 @@ func Cameras(perfis []Perfil) []Camera {
 		case c.Extra.Token == "" || area(p) < area(c.Extra):
 			c.Extra = p
 		}
+	}
+	for i := range cams {
+		c := &cams[i]
+		c.Empate = c.Extra.Token != "" && area(c.Principal) == area(c.Extra)
 	}
 	return cams
 }
