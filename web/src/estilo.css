@@ -1310,17 +1310,28 @@ button.chip.ativo:hover {
   margin: 0;
 }
 
-.inspetor-cofre {
+.barra-cofre {
   display: flex;
+  justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--borda);
+  gap: 8px 14px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--borda);
+  font-size: 0.9rem;
 }
 
-.inspetor-cofre .trocar-senha {
+.barra-cofre-estado {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.barra-cofre-acoes,
+.barra-cofre .trocar-senha {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }

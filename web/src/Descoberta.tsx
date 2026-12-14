@@ -6,7 +6,7 @@ import * as api from './api'
 import type { Cadastro, EstadoTela, Gravador } from './api'
 import { FormGravador, TrocarSenha, useAcao } from './Gravadores'
 import { duracao } from './formato'
-import { IconeAjuste, IconeBusca, IconeGravador, IconeHistorico, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
+import { IconeAjuste, IconeBusca, IconeCadeado, IconeGravador, IconeHistorico, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
 import { useSituacao } from './situacao'
 
 export type AbaPainel = 'aovivo' | 'gravacoes' | 'config'
@@ -100,6 +100,18 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
   return (
     <div className="descoberta">
       <section className="cartao vidro cabeca" aria-labelledby="titulo-descoberta">
+        <div className="barra-cofre" role="group" aria-label="Cofre">
+          <span className="barra-cofre-estado">
+            <IconeCadeado tamanho={16} /> Cofre aberto <span className="fraco">· cadastros cifrados neste computador</span>
+          </span>
+          <span className="barra-cofre-acoes">
+            <TrocarSenha />
+            <button type="button" className="secundario pequeno" onClick={() => void rodar(api.fecharCofre)}>
+              Trancar o cofre
+            </button>
+          </span>
+        </div>
+        {erro && <p className="erro">{erro}</p>}
         <div className="cabeca-topo">
           <div>
             <h2 id="titulo-descoberta" className="titulo-grande">
@@ -260,14 +272,6 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
               <p className="fraco">Clique num cartão para ver os detalhes. Dois cliques abrem as câmeras.</p>
             </div>
           )}
-          {erro && <p className="erro">{erro}</p>}
-          <div className="inspetor-cofre">
-            <span className="fraco">Cofre:</span>
-            <TrocarSenha />
-            <button type="button" className="secundario pequeno" onClick={() => void rodar(api.fecharCofre)}>
-              Trancar o cofre
-            </button>
-          </div>
         </aside>
       </div>
 
