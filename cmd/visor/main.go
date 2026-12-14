@@ -43,11 +43,13 @@ Uso:
       --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/visor/cofre).
       --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/visor).
 
-  visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO
+  visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado | --onvif] ENDERECO
       Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um
       relatório sem a senha. Pede a senha sem mostrar (ou use VISOR_SENHA).
       --legado: testa também o endereço RTSP antigo (user=…&password=…), sem
       gastar login se o aparelho pedir Digest.
+      --onvif: testa só o ONVIF (gravadores de outras marcas), com um login:
+      serviços, câmeras e o início das respostas do aparelho.
 
   visor versao
 
