@@ -4,6 +4,9 @@
 
 Cliente Linux para gravadores Intelbras (ADR 0007).
 
+- **Novo nome: Visor** (antes davlivre; ADR 0010). Comando `visor`; cofre
+  e gravações migram sozinhos das pastas antigas na primeira vez.
+
 - **Tela, aba Gravadores:**
   - cofre cifrado com senha mestra (criar, abrir, trancar, trocar a senha)
     (ADR 0006);
@@ -12,7 +15,7 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   - ao vivo em mosaico (1/4/9/16, stream extra) e câmera em destaque
     (stream principal), por MSE numa só conexão por aba;
   - PTZ (direções, zoom, foco, velocidade) e foto;
-  - gravar trecho ao vivo em MP4 em `~/Vídeos/davlivre`;
+  - gravar trecho ao vivo em MP4 em `~/Vídeos/visor`;
   - busca de gravações no aparelho, assistir direto ou baixar o `.dav`
     para a aba Arquivos;
   - **Buscar na rede**, com o endereço já preenchido no cadastro: varre as
@@ -38,7 +41,7 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   - **Sistema:** nome e número do aparelho, reiniciar;
   - **Avançado:** todas as chaves dos grupos permitidos;
   - sempre: revisão do que muda, cópia anterior em
-    `~/.local/share/davlivre/copias/`, conferência depois, **Desfazer**,
+    `~/.local/share/visor/copias/`, conferência depois, **Desfazer**,
     segunda confirmação para rede e protocolos, senhas nunca expostas.
 - **Aba Ao vivo:** mosaico com câmeras de **vários gravadores**, escolhidas
   na lista ao lado (gravador → câmeras, "Todas"); layouts 1, 2×2, 3×3, 4×4
@@ -75,11 +78,11 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
 Primeira versão.
 
 - **Comandos:**
-  - `davlivre info`: canais, codec, resolução, início e fim, duração, áudio,
+  - `visor info`: canais, codec, resolução, início e fim, duração, áudio,
     trechos sem gravação e bytes ignorados; com `--json`.
-  - `davlivre converter`: um MP4 por canal (H.264/H.265, AAC dentro). Com
+  - `visor converter`: um MP4 por canal (H.264/H.265, AAC dentro). Com
     `--audio`, o G.711/PCM vai para um `.wav` alinhado.
-  - `davlivre abrir`: tela local para abrir, converter, assistir e baixar.
+  - `visor abrir`: tela local para abrir, converter, assistir e baixar.
 - **O leitor do `.dav` tolera:**
   - o prefixo de 1024 bytes;
   - lixo entre registros;

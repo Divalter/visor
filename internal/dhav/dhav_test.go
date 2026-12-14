@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/dhav"
+	"visor/internal/amostra"
+	"visor/internal/dhav"
 )
 
 func lerTudo(t *testing.T, b []byte) ([]*dhav.Registro, *dhav.Leitor) {

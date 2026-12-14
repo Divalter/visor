@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"testing"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/h26x"
+	"visor/internal/amostra"
+	"visor/internal/h26x"
 )
 
 func TestSepararNAL(t *testing.T) {

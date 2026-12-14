@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"davlivre/internal/aparelho"
-	"davlivre/internal/cofre"
+	"visor/internal/aparelho"
+	"visor/internal/cofre"
 )
 
 func (s *servidor) rotasConfig(m *http.ServeMux) {
@@ -339,7 +339,7 @@ func (s *servidor) guardarCopia(g cofre.Gravador, grupos []string, antes map[str
 	}
 	sort.Strings(chaves)
 	var b strings.Builder
-	fmt.Fprintf(&b, "# davlivre: configuração de %q (%s) antes da mudança, %s\n# grupos: %s\n",
+	fmt.Fprintf(&b, "# visor: configuração de %q (%s) antes da mudança, %s\n# grupos: %s\n",
 		g.Nome, g.Endereco, time.Now().Format("2006-01-02 15:04:05"), strings.Join(grupos, ", "))
 	for _, k := range chaves {
 		v := antes[k]

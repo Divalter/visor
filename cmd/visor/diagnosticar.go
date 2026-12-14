@@ -1,6 +1,6 @@
 package main
 
-// davlivre diagnosticar: testa o login num gravador pela API HTTP e pelo
+// visor diagnosticar: testa o login num gravador pela API HTTP e pelo
 // RTSP e imprime um relatório sem a senha, para mandar a quem está
 // ajudando. Cada passo faz no máximo uma tentativa assinada.
 
@@ -18,11 +18,11 @@ import (
 	"strings"
 	"time"
 
-	"davlivre/internal/aparelho"
-	"davlivre/internal/digest"
-	"davlivre/internal/h26x"
-	"davlivre/internal/onvif"
-	"davlivre/internal/rtsp"
+	"visor/internal/aparelho"
+	"visor/internal/digest"
+	"visor/internal/h26x"
+	"visor/internal/onvif"
+	"visor/internal/rtsp"
 )
 
 func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) int {
@@ -36,11 +36,11 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(errOut, "uso: davlivre diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO")
+		fmt.Fprintln(errOut, "uso: visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO")
 		return 2
 	}
 	host := fs.Arg(0)
-	senha := os.Getenv("DAVLIVRE_SENHA")
+	senha := os.Getenv("VISOR_SENHA")
 	if senha == "" {
 		var err error
 		if senha, err = lerSenha(in, errOut, fmt.Sprintf("Senha de %s em %s: ", *usuario, host)); err != nil || senha == "" {
@@ -52,7 +52,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
 
 	r := &relatorio{out: out, senha: senha}
-	r.linha("davlivre %s — diagnóstico de %s (usuário %q, senha com %d caracteres%s)", versao, host, *usuario, len([]rune(senha)), especiais(senha))
+	r.linha("visor %s — diagnóstico de %s (usuário %q, senha com %d caracteres%s)", versao, host, *usuario, len([]rune(senha)), especiais(senha))
 	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
 
 	// Portas abertas (só conectar, sem login).

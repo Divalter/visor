@@ -1,16 +1,16 @@
 # O formato .dav (contêiner DHAV)
 
-Este documento descreve, com palavras nossas, o que o davlivre sabe do
+Este documento descreve, com palavras nossas, o que o Visor sabe do
 formato `.dav` que muitos gravadores (DVR/NVR) usam para exportar vídeo. O
-código do davlivre foi escrito a partir deste texto (ADR 0001).
+código do Visor foi escrito a partir deste texto (ADR 0001).
 
 **De onde vêm os fatos:** do leitor DHAV do FFmpeg (`libavformat/dhav.c`,
 LGPL-2.1 ou posterior, © 2018 Paul B Mahol), que é público. Dele tiramos
 só a estrutura e os significados dos campos, nada do código. As escolhas
-próprias do davlivre estão marcadas como **(davlivre)**.
+próprias do Visor estão marcadas como **(visor)**.
 
 **O que não usamos:** nenhum programa, biblioteca, SDK ou documentação
-fechada de fabricante. O davlivre não abre, não desmonta e não imita
+fechada de fabricante. O Visor não abre, não desmonta e não imita
 programas de fabricante.
 
 ## Visão geral
@@ -63,14 +63,14 @@ Uma atrás da outra; o primeiro byte diz qual é, e o tamanho é fixo por tipo.
 | `0x82` | 8 | largura (u16) no byte 4; altura (u16) no byte 6 |
 | `0x83` | 4 | áudio: canais no byte 1, codec no byte 2, taxa (índice) no byte 3 |
 | `0x8C` | 8 | áudio: canais no byte 2, codec no byte 3, taxa (índice) no byte 4 |
-| `0x90` | 8 | sem uso aqui; visto nos registros auxiliares de um arquivo real **(davlivre)** |
+| `0x90` | 8 | sem uso aqui; visto nos registros auxiliares de um arquivo real **(visor)** |
 | `0x88`, `0x91`, `0x92`, `0x93`, `0x95`, `0x9A`, `0x9B`, `0xB3` | 8 | conhecidas, sem uso aqui |
 | `0x84`, `0x85`, `0x8B`, `0x94`, `0x96`, `0xA0`, `0xB2`, `0xB4` | 4 | conhecidas, sem uso aqui |
 
 Um código desconhecido encerra a leitura das extensões daquele registro
 (o resto é pulado).
 
-As extensões de vídeo costumam vir só nos quadros-chave. **(davlivre)** O
+As extensões de vídeo costumam vir só nos quadros-chave. **(visor)** O
 último valor visto vale para os quadros seguintes do mesmo canal; o mesmo
 vale para o áudio.
 
@@ -94,7 +94,7 @@ vale para o áudio.
 4 = 16000, 5 = 20000, 6 = 22050, 7 = 32000, 8 = 44100, 9 = 48000, 10 = 96000,
 11 = 192000, 12 = 64000. Um índice fora da tabela vale 8000.
 
-**(davlivre)** Quando o arquivo não informa o codec de vídeo, o davlivre o
+**(visor)** Quando o arquivo não informa o codec de vídeo, o Visor o
 reconhece pelos cabeçalhos das NALs (H.264 ou H.265).
 
 ## Data e tempo
@@ -107,13 +107,13 @@ reconhece pelos cabeçalhos das NALs (H.264 ou H.265).
 - mês nos bits 22–25;
 - ano − 2000 nos bits 26–31.
 
-É a **hora do gravador**, sem fuso: o davlivre mostra como está, sem
+É a **hora do gravador**, sem fuso: o Visor mostra como está, sem
 converter.
 
 **Contador:** 16 bits que contam milissegundos e dão a volta a cada
 65,536 s.
 
-**(davlivre) A linha do tempo de cada canal** soma, de um registro para o
+**(visor) A linha do tempo de cada canal** soma, de um registro para o
 outro, a diferença do contador, com sinal: a diferença dá a volta sozinha e
 aceita um registro um pouco mais antigo, como o áudio intercalado com o
 vídeo. A data compactada confere: se a diferença do contador e a da data
@@ -122,7 +122,7 @@ data. Assim um buraco de horas vira horas no MP4, e não 65 s.
 
 ## Robustez
 
-**(davlivre)** Como o leitor lida com problemas no arquivo:
+**(visor)** Como o leitor lida com problemas no arquivo:
 - **Lixo entre registros:** procura o próximo `DHAV` byte a byte e conta o
   que pulou ("descartados").
 - **Validação do tamanho total:** ele tem que caber o cabeçalho, as
@@ -142,7 +142,7 @@ data. Assim um buraco de horas vira horas no MP4, e não 65 s.
 
 ## O que um arquivo real mostrou (2026-12-11)
 
-**(davlivre)** Amostra exportada de um gravador de laboratório (não é de
+**(visor)** Amostra exportada de um gravador de laboratório (não é de
 loja e não fica no repositório):
 - **O arquivo:** 30 min, um canal, H.264 1920×1080 a 15 quadros/s, sem
   áudio. Não tinha o prefixo de 1024 bytes.
@@ -165,7 +165,7 @@ loja e não fica no repositório):
 
 ## Saída em MP4
 
-**(davlivre)**
+**(visor)**
 - **Um MP4 por canal:** o vídeo começa no primeiro quadro-chave que tenha os
   conjuntos de parâmetros.
 - **Conjuntos de parâmetros:** vão para a descrição da faixa (`avcC` ou

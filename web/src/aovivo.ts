@@ -1,4 +1,4 @@
-// Vídeo dos gravadores no navegador. O davlivre manda, numa só conexão por
+// Vídeo dos gravadores no navegador. O Visor manda, numa só conexão por
 // aba, as mensagens de todas as câmeras abertas:
 //   [quadro u32][tipo u8][tamanho u32][dados]
 // tipo 'I' = início ([tamanho do codec][codec][segmento de início do MP4]),
@@ -81,7 +81,7 @@ class Fluxo {
           this.aberto = null
           if (this.ouvintes.size === 0) return
           for (const { ouvinte } of this.ouvintes.values()) {
-            ouvinte(TIPO_ESTADO, new TextEncoder().encode(JSON.stringify({ estado: 'conectando', mensagem: 'Reconectando com o davlivre…' })))
+            ouvinte(TIPO_ESTADO, new TextEncoder().encode(JSON.stringify({ estado: 'conectando', mensagem: 'Reconectando com o Visor…' })))
           }
           setTimeout(() => void this.reabrir(), 2000)
         })
@@ -101,7 +101,7 @@ class Fluxo {
   private async pedir(quadro: number, pedido: PedidoCamera) {
     const r = await fetch(`/api/aovivo/${this.id}/assistir`, {
       method: 'POST',
-      headers: { 'X-Davlivre': '1', 'Content-Type': 'application/json' },
+      headers: { 'X-Visor': '1', 'Content-Type': 'application/json' },
       body: JSON.stringify({ quadro, ...pedido }),
     })
     if (!r.ok) {
@@ -128,7 +128,7 @@ class Fluxo {
       if (!this.ouvintes.delete(quadro)) return
       void fetch(`/api/aovivo/${this.id}/parar`, {
         method: 'POST',
-        headers: { 'X-Davlivre': '1', 'Content-Type': 'application/json' },
+        headers: { 'X-Visor': '1', 'Content-Type': 'application/json' },
         body: JSON.stringify({ quadro }),
       }).catch(() => undefined)
     }

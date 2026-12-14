@@ -18,7 +18,7 @@
   gerado por `scripts/build.sh`, com `SHA256SUMS`.
 - **Licença:** GPL-3.0 (decisão do usuário). Quem melhorar e distribuir
   precisa abrir o código também.
-- **Nome:** `davlivre` (decisão do usuário). Não usa marca de fabricante.
+- **Nome:** `visor` (decisão do usuário). Não usa marca de fabricante.
 
 ## Consequências
 

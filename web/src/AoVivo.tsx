@@ -20,11 +20,11 @@ const LAYOUTS: [Layout, string, number][] = [
   ['destaque', 'Destaque 1+5', 6],
 ]
 
-const GUARDADO = 'davlivre.mosaico'
+const GUARDADO = 'visor.mosaico'
 
 function lerGuardado(): { escolhas: Escolha[]; layout: Layout } {
   try {
-    const x = JSON.parse(localStorage.getItem(GUARDADO) ?? '') as { escolhas: Escolha[]; layout: Layout }
+    const x = JSON.parse(localStorage.getItem(GUARDADO) ?? localStorage.getItem('davlivre.mosaico') ?? '') // nome antigo (ADR 0010) as { escolhas: Escolha[]; layout: Layout }
     if (Array.isArray(x.escolhas)) return x
   } catch {
     // nada guardado

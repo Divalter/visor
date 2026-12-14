@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"davlivre/internal/digest"
-	"davlivre/internal/h26x"
+	"visor/internal/digest"
+	"visor/internal/h26x"
 )
 
 var (
@@ -140,7 +140,7 @@ func (s *Sessao) pedir(metodo, url string, extra map[string]string) (*resposta, 
 	for tentativa := 0; ; tentativa++ {
 		s.cseq++
 		var b strings.Builder
-		fmt.Fprintf(&b, "%s %s RTSP/1.0\r\nCSeq: %d\r\nUser-Agent: davlivre\r\n", metodo, url, s.cseq)
+		fmt.Fprintf(&b, "%s %s RTSP/1.0\r\nCSeq: %d\r\nUser-Agent: visor\r\n", metodo, url, s.cseq)
 		if s.desafio != nil {
 			s.nc++
 			fmt.Fprintf(&b, "Authorization: %s\r\n", s.desafio.Autorizacao(metodo, url, s.usuario, s.senha, s.nc))
@@ -308,7 +308,7 @@ func (s *Sessao) manterViva() {
 			s.escrita.Lock()
 			s.cseq++
 			var b strings.Builder
-			fmt.Fprintf(&b, "GET_PARAMETER %s RTSP/1.0\r\nCSeq: %d\r\nUser-Agent: davlivre\r\nSession: %s\r\n", s.url, s.cseq, s.sessao)
+			fmt.Fprintf(&b, "GET_PARAMETER %s RTSP/1.0\r\nCSeq: %d\r\nUser-Agent: visor\r\nSession: %s\r\n", s.url, s.cseq, s.sessao)
 			if s.desafio != nil {
 				s.nc++
 				fmt.Fprintf(&b, "Authorization: %s\r\n", s.desafio.Autorizacao("GET_PARAMETER", s.url, s.usuario, s.senha, s.nc))

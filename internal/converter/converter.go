@@ -12,9 +12,9 @@ import (
 	"sort"
 	"strings"
 
-	"davlivre/internal/dhav"
-	"davlivre/internal/h26x"
-	"davlivre/internal/mp4"
+	"visor/internal/dhav"
+	"visor/internal/h26x"
+	"visor/internal/mp4"
 )
 
 // Opcoes ajusta a conversão.

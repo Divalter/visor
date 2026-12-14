@@ -334,7 +334,7 @@ function Rede({ g }: { g: Gravador }) {
   return (
     <section className="cartao">
       <p className="aviso">
-        Mudar IP, máscara, gateway ou DHCP pode tirar o gravador da rede. Se o IP do cadastro mudar, o davlivre procura o
+        Mudar IP, máscara, gateway ou DHCP pode tirar o gravador da rede. Se o IP do cadastro mudar, o Visor procura o
         gravador no IP novo e atualiza o cadastro; se ele não responder, só dá para voltar no local.
       </p>
       <Estado s={s} />

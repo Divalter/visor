@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/cofre"
-	"davlivre/internal/falso"
-	"davlivre/internal/h26x"
-	"davlivre/internal/mp4"
+	"visor/internal/amostra"
+	"visor/internal/cofre"
+	"visor/internal/falso"
+	"visor/internal/h26x"
+	"visor/internal/mp4"
 )
 
 func quadros() []falso.Quadro {

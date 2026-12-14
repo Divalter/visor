@@ -1,4 +1,4 @@
-# davlivre
+# Visor
 
 Acessa os gravadores de câmeras (DVR/NVR) no Linux — compatível com
 gravadores Intelbras — e abre e converte os vídeos `.dav` exportados por
@@ -17,21 +17,21 @@ mandar nada para fora do computador.
 - **`abrir`:** uma **tela no navegador**, só neste computador, para
   arrastar o arquivo, ver os dados, converter, assistir e baixar.
 
-> O davlivre não confere a assinatura de autenticidade do `.dav`. Para
+> O Visor não confere a assinatura de autenticidade do `.dav`. Para
 > isso, continua valendo o programa do fabricante (ver
 > [ADR 0001](docs/decisoes/0001-sala-limpa-e-escopo.md)).
 
 ## Uso
 
 ```sh
-davlivre info gravacao.dav
-davlivre info --json gravacao.dav
+visor info gravacao.dav
+visor info --json gravacao.dav
 
-davlivre converter gravacao.dav                 # gera gravacao-c1.mp4 ao lado
-davlivre converter -o ~/Vídeos --audio *.dav     # --audio: G.711 vira .wav
+visor converter gravacao.dav                 # gera gravacao-c1.mp4 ao lado
+visor converter -o ~/Vídeos --audio *.dav     # --audio: G.711 vira .wav
 
-davlivre abrir                                   # abre a tela no navegador
-davlivre abrir gravacao.dav                      # já com o arquivo carregado
+visor abrir                                   # abre a tela no navegador
+visor abrir gravacao.dav                      # já com o arquivo carregado
 ```
 
 **Saídas:**
@@ -51,7 +51,7 @@ davlivre abrir gravacao.dav                      # já com o arquivo carregado
 
 ## Tela
 
-`davlivre abrir` sobe a tela em `127.0.0.1` e abre o navegador. O endereço
+`visor abrir` sobe a tela em `127.0.0.1` e abre o navegador. O endereço
 mostrado no terminal **vale uma vez**.
 
 **Onde ficam os arquivos:** os enviados pela tela e os MP4/WAV gerados nela
@@ -59,7 +59,7 @@ ficam numa pasta temporária que é **apagada ao fechar**. Use **Baixar**
 antes.
 
 **Para fechar:**
-- o botão **Fechar o davlivre**;
+- o botão **Fechar o Visor**;
 - Ctrl+C no terminal;
 - ou ela desliga sozinha depois de 30 min sem uso.
 
@@ -68,11 +68,11 @@ antes.
 Na aba **Gravadores** da tela:
 
 1. **Cofre:** na primeira vez, crie uma senha mestra. Endereço, usuário e
-   senha de cada gravador ficam cifrados em `~/.local/share/davlivre/cofre`
+   senha de cada gravador ficam cifrados em `~/.local/share/visor/cofre`
    ([ADR 0006](docs/decisoes/0006-cofre-de-gravadores.md)). A senha mestra
    não é guardada: se esquecer, cadastre os gravadores de novo.
 2. **Cadastrar:** nome, IP, portas (HTTP 80 e RTSP 554 por padrão), usuário e
-   senha. O davlivre confere a senha no aparelho com **uma tentativa só**
+   senha. O Visor confere a senha no aparelho com **uma tentativa só**
    (para não bloquear o usuário) e lê o modelo e as câmeras. **Buscar na
    rede** varre as redes que você digitar (`10.37.50.0/24`, `10.37.50.1-50`,
    `10.*.50.0/24`, redes roteadas inclusive; até 65.536 endereços por vez)
@@ -81,7 +81,7 @@ Na aba **Gravadores** da tela:
    ([ADR 0009](docs/decisoes/0009-varredura-de-redes.md)).
 3. **Ao vivo:** mosaico de 1, 4, 9 ou 16 câmeras (stream extra, mais leve);
    clique numa câmera para vê-la no stream principal, com PTZ, foto e
-   **Gravar neste computador** (vai para `~/Vídeos/davlivre`).
+   **Gravar neste computador** (vai para `~/Vídeos/visor`).
 4. **Gravações no aparelho:** escolha a câmera e o período (na hora do
    gravador), assista direto ou baixe o `.dav`, que vai para a aba
    **Arquivos .dav** para converter.
@@ -111,12 +111,12 @@ Precisa de Go 1.27+ e, para a tela, Node 24 com as dependências no cache do
 npm.
 
 ```sh
-scripts/build.sh            # gera bin/davlivre-linux-amd64 e -arm64 + SHA256SUMS
+scripts/build.sh            # gera bin/visor-linux-amd64 e -arm64 + SHA256SUMS
 go test ./...               # testes do Go (arquivos .dav fictícios)
 cd web && npm test          # testes da tela
 ```
 
-`go build ./cmd/davlivre` também funciona sem Node: a tela compilada fica
+`go build ./cmd/visor` também funciona sem Node: a tela compilada fica
 versionada em `internal/tela/dist`.
 
 ## Como foi feito

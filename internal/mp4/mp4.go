@@ -49,7 +49,7 @@ type Escritor struct {
 
 // NovoEscritor cria o arquivo temporário dos dados em pasta ("" = padrão).
 func NovoEscritor(pasta string) (*Escritor, error) {
-	f, err := os.CreateTemp(pasta, "davlivre-*.mdat")
+	f, err := os.CreateTemp(pasta, "visor-*.mdat")
 	if err != nil {
 		return nil, err
 	}
@@ -83,8 +83,8 @@ func (e *Escritor) NovaFaixaVideo(h265 bool, largura, altura int, config []byte,
 	c.u32(0)
 	c.u16(1) // frame_count
 	nome := make([]byte, 32)
-	copy(nome[1:], "davlivre")
-	nome[0] = byte(len("davlivre"))
+	copy(nome[1:], "visor")
+	nome[0] = byte(len("visor"))
 	c.bytes(nome)
 	c.u16(0x0018)
 	c.u16(0xffff)

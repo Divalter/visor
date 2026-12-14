@@ -11,7 +11,7 @@ import (
 func init() { Iteracoes = 1000 }
 
 func TestCriarAbrirAlterar(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "davlivre", "cofre")
+	p := filepath.Join(t.TempDir(), "visor", "cofre")
 	if _, err := Criar(p, "curta"); !errors.Is(err, ErrSenhaCurta) {
 		t.Fatalf("senha curta: %v", err)
 	}

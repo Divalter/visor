@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/cofre"
-	"davlivre/internal/digest"
-	"davlivre/internal/falso"
+	"visor/internal/cofre"
+	"visor/internal/digest"
+	"visor/internal/falso"
 )
 
 func subir(t *testing.T, g *falso.Gravador) cofre.Gravador {

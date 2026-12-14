@@ -15,11 +15,11 @@ import (
 	"syscall"
 	"time"
 
-	"davlivre/internal/cofre"
-	"davlivre/internal/digest"
-	"davlivre/internal/h26x"
-	"davlivre/internal/mp4"
-	"davlivre/internal/rtsp"
+	"visor/internal/cofre"
+	"visor/internal/digest"
+	"visor/internal/h26x"
+	"visor/internal/mp4"
+	"visor/internal/rtsp"
 )
 
 // Chave identifica uma fonte de vídeo.

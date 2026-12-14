@@ -1,6 +1,6 @@
-// davlivre abre e converte vídeos .dav exportados por gravadores (DVR/NVR).
+// visor: cliente Linux para gravadores de câmeras (DVR/NVR) e leitor de vídeos .dav.
 //
-// Copyright (C) 2026 os autores do davlivre.
+// Copyright (C) 2026 os autores do Visor.
 // Este programa é software livre: GPL-3.0, sem garantia nenhuma. Ver LICENSE.
 package main
 
@@ -19,37 +19,37 @@ import (
 	"syscall"
 	"time"
 
-	"davlivre/internal/converter"
-	"davlivre/internal/dhav"
-	"davlivre/internal/tela"
+	"visor/internal/converter"
+	"visor/internal/dhav"
+	"visor/internal/tela"
 )
 
 var versao = "dev"
 
-const ajuda = `davlivre: câmeras e gravações dos gravadores (DVR/NVR) no Linux, e
+const ajuda = `visor: câmeras e gravações dos gravadores (DVR/NVR) no Linux, e
 vídeos .dav.
 
 Uso:
-  davlivre info [--json] ARQUIVO.dav...
+  visor info [--json] ARQUIVO.dav...
       Mostra canais, codec, resolução, início, fim, duração, áudio e buracos.
 
-  davlivre converter [-o PASTA] [--audio] ARQUIVO.dav...
+  visor converter [-o PASTA] [--audio] ARQUIVO.dav...
       Gera um MP4 por canal (ARQUIVO-c1.mp4, ...). Com --audio, o áudio
       G.711/PCM sai num .wav ao lado (o MP4 só leva áudio AAC).
 
-  davlivre abrir [--porta N] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]
+  visor abrir [--porta N] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]
       Abre a tela no navegador, só neste computador (127.0.0.1): gravadores
       (ao vivo, PTZ, busca e download de gravações) e arquivos .dav.
-      --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/davlivre/cofre).
-      --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/davlivre).
+      --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/visor/cofre).
+      --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/visor).
 
-  davlivre diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO
+  visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO
       Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um
-      relatório sem a senha. Pede a senha sem mostrar (ou use DAVLIVRE_SENHA).
+      relatório sem a senha. Pede a senha sem mostrar (ou use VISOR_SENHA).
       --legado: testa também o endereço RTSP antigo (user=…&password=…), sem
       gastar login se o aparelho pedir Digest.
 
-  davlivre versao
+  visor versao
 
 Nada é enviado para fora do computador. Licença GPL-3.0.
 `
@@ -75,7 +75,7 @@ func rodar(args []string, out, errOut io.Writer) int {
 	case "diagnosticar":
 		return cmdDiagnosticar(ctx, args[1:], os.Stdin, out, errOut)
 	case "versao", "--versao", "-v":
-		fmt.Fprintf(out, "davlivre %s\n", versao)
+		fmt.Fprintf(out, "visor %s\n", versao)
 		return 0
 	case "ajuda", "-h", "--help", "help":
 		fmt.Fprint(out, ajuda)
@@ -274,7 +274,7 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 		PastaGravacoes: *gravacoes,
 		Log:            errOut,
 		Pronto: func(u string) {
-			fmt.Fprintf(out, "Tela do davlivre aberta. Se o navegador não abrir sozinho, use este endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C ou o botão \"Fechar o davlivre\".\n", u)
+			fmt.Fprintf(out, "Tela do Visor aberta. Se o navegador não abrir sozinho, use este endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C ou o botão \"Fechar o Visor\".\n", u)
 			if !*semNavegador {
 				abrirNavegador(u, errOut)
 			}

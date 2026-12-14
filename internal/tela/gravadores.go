@@ -20,11 +20,11 @@ import (
 	"time"
 	"unicode"
 
-	"davlivre/internal/aovivo"
-	"davlivre/internal/aparelho"
-	"davlivre/internal/cofre"
-	"davlivre/internal/digest"
-	"davlivre/internal/rtsp"
+	"visor/internal/aovivo"
+	"visor/internal/aparelho"
+	"visor/internal/cofre"
+	"visor/internal/digest"
+	"visor/internal/rtsp"
 )
 
 // gravadorPublico é o cadastro sem a senha.
@@ -861,19 +861,19 @@ func (s *servidor) handleEsquecerGravacao(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// pastaGravacoesPadrao: ~/Vídeos/davlivre (ou ~/Videos, ou ~/davlivre).
+// pastaGravacoesPadrao: ~/Vídeos/visor (ou ~/Videos, ou ~/visor).
 func pastaGravacoesPadrao() string {
 	casa, err := os.UserHomeDir()
 	if err != nil {
-		return filepath.Join(os.TempDir(), "davlivre-gravacoes")
+		return filepath.Join(os.TempDir(), "visor-gravacoes")
 	}
 	if d := os.Getenv("XDG_VIDEOS_DIR"); d != "" {
-		return filepath.Join(d, "davlivre")
+		return filepath.Join(d, "visor")
 	}
 	for _, v := range []string{"Vídeos", "Videos"} {
 		if st, err := os.Stat(filepath.Join(casa, v)); err == nil && st.IsDir() {
-			return filepath.Join(casa, v, "davlivre")
+			return filepath.Join(casa, v, "visor")
 		}
 	}
-	return filepath.Join(casa, "davlivre")
+	return filepath.Join(casa, "visor")
 }

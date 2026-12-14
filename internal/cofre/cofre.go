@@ -47,7 +47,7 @@ var (
 	ErrSenhaCurta  = fmt.Errorf("a senha mestra precisa ter pelo menos %d caracteres", MinSenha)
 	ErrJaExiste    = errors.New("já existe um cofre neste computador")
 	ErrNaoExiste   = errors.New("ainda não há cofre neste computador")
-	ErrNaoEhCofre  = errors.New("o arquivo não é um cofre do davlivre")
+	ErrNaoEhCofre  = errors.New("o arquivo não é um cofre do Visor")
 	ErrNaoAchado   = errors.New("gravador não encontrado")
 )
 
@@ -89,7 +89,7 @@ type Cofre struct {
 	dados   Dados
 }
 
-// CaminhoPadrao devolve onde o cofre fica: $XDG_DATA_HOME/davlivre/cofre.
+// CaminhoPadrao devolve onde o cofre fica: $XDG_DATA_HOME/visor/cofre.
 func CaminhoPadrao() (string, error) {
 	base := os.Getenv("XDG_DATA_HOME")
 	if base == "" {
@@ -99,7 +99,7 @@ func CaminhoPadrao() (string, error) {
 		}
 		base = filepath.Join(casa, ".local", "share")
 	}
-	return filepath.Join(base, "davlivre", "cofre"), nil
+	return filepath.Join(base, "visor", "cofre"), nil
 }
 
 // Existe diz se há cofre (ou a cópia anterior dele) no caminho.

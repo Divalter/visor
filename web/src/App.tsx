@@ -93,8 +93,8 @@ export default function App() {
   if (fechado) {
     return (
       <main className="pagina">
-        <h1>davlivre</h1>
-        <p>O davlivre foi fechado e os arquivos temporários foram apagados. Pode fechar esta aba.</p>
+        <h1>Visor</h1>
+        <p>O Visor foi fechado e os arquivos temporários foram apagados. Pode fechar esta aba.</p>
       </main>
     )
   }
@@ -103,7 +103,7 @@ export default function App() {
     <main className="pagina">
       <header className="topo">
         <div>
-          <h1>davlivre</h1>
+          <h1>Visor</h1>
           <p className="sub">Câmeras e gravações dos gravadores, e vídeos .dav. Tudo fica neste computador.</p>
         </div>
         <div className="topo-acoes">
@@ -113,14 +113,14 @@ export default function App() {
             </span>
           )}
           <button type="button" className="secundario" onClick={() => void fechar()}>
-            Fechar o davlivre
+            Fechar o Visor
           </button>
         </div>
       </header>
 
       {!conectado && (
         <p className="alerta" role="alert">
-          Sem contato com o davlivre. Ele pode ter sido fechado no terminal.
+          Sem contato com o Visor. Ele pode ter sido fechado no terminal.
         </p>
       )}
 

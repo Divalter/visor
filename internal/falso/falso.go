@@ -22,8 +22,8 @@ import (
 	"sync"
 	"time"
 
-	"davlivre/internal/dhav"
-	"davlivre/internal/h26x"
+	"visor/internal/dhav"
+	"visor/internal/h26x"
 )
 
 // Quadro é uma unidade de acesso de vídeo (as NALs de um quadro).

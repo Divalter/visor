@@ -33,7 +33,7 @@ O aparelho já oferece por padrão aberto tudo o que um cliente precisa
   - pode dizer "compatível com gravadores Intelbras" (e citar o fabricante
     onde for preciso para identificar o aparelho ou o formato);
   - nunca usar o nome, o logotipo, os ícones ou a aparência do programa do
-    fabricante, nem dar a entender que o davlivre é dele ou aprovado por ele.
+    fabricante, nem dar a entender que o Visor é dele ou aprovado por ele.
 - **Continua fora:** conferir a assinatura do `.dav`, nuvem/P2P e qualquer
   recurso que só exista pelo SDK.
 

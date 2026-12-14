@@ -5,7 +5,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	. "davlivre/internal/mp4"
+	. "visor/internal/mp4"
 )
 
 func TestFragmentado(t *testing.T) {

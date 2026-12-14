@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/converter"
-	"davlivre/internal/mp4"
+	"visor/internal/amostra"
+	"visor/internal/converter"
+	"visor/internal/mp4"
 )
 
 func gravar(t *testing.T, cfg amostra.Config) string {

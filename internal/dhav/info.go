@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"davlivre/internal/h26x"
+	"visor/internal/h26x"
 )
 
 // LimiteBuraco é o intervalo sem vídeo a partir do qual o trecho conta como

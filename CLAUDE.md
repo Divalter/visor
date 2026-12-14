@@ -1,8 +1,8 @@
-# davlivre
+# Visor
 
 Cliente livre (GPL-3.0) para Linux de gravadores Intelbras (ao vivo,
 busca, download, PTZ) e leitor/conversor de vídeos `.dav` (ADR 0007). Resumo:
-`../brain/projetos/davlivre.md`.
+`../brain/projetos/visor.md`.
 
 ## Restrições que não se negociam
 

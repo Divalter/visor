@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"davlivre/internal/descoberta"
+	"visor/internal/descoberta"
 )
 
 // Busca de gravadores na rede local (WS-Discovery, ADR 0005).

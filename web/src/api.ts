@@ -1,4 +1,4 @@
-// Tipos e chamadas da tela local. Tudo vai para o próprio davlivre
+// Tipos e chamadas da tela local. Tudo vai para o próprio Visor
 // (mesma origem); nada sai do computador.
 
 export interface Buraco {
@@ -64,7 +64,7 @@ export interface Arquivo {
   erro?: string
 }
 
-const CABECALHO = { 'X-Davlivre': '1' }
+const CABECALHO = { 'X-Visor': '1' }
 
 async function pedir(metodo: string, caminho: string, corpo?: unknown): Promise<void> {
   await pedirJSON(metodo, caminho, corpo)
@@ -259,7 +259,7 @@ export function enviar(arquivo: File, progresso: (fracao: number) => void): Prom
   return new Promise((ok, falha) => {
     const x = new XMLHttpRequest()
     x.open('POST', `/api/arquivos?nome=${encodeURIComponent(arquivo.name)}`)
-    x.setRequestHeader('X-Davlivre', '1')
+    x.setRequestHeader('X-Visor', '1')
     x.upload.onprogress = (e) => {
       if (e.lengthComputable) progresso(e.loaded / e.total)
     }
@@ -275,7 +275,7 @@ export function enviar(arquivo: File, progresso: (fracao: number) => void): Prom
         falha(new Error(msg))
       }
     }
-    x.onerror = () => falha(new Error('o davlivre não respondeu (a tela foi fechada?)'))
+    x.onerror = () => falha(new Error('o Visor não respondeu (a tela foi fechada?)'))
     x.send(arquivo)
   })
 }

@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"davlivre/internal/cofre"
-	"davlivre/internal/digest"
+	"visor/internal/cofre"
+	"visor/internal/digest"
 )
 
 // FormatoHora é como a API escreve datas: hora do gravador, sem fuso.

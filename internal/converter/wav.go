@@ -6,7 +6,7 @@ import (
 	"io"
 	"os"
 
-	"davlivre/internal/dhav"
+	"visor/internal/dhav"
 )
 
 // wav escreve áudio PCM 16 bits num arquivo WAV. O cabeçalho é corrigido no

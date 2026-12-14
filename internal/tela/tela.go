@@ -1,4 +1,4 @@
-// Package tela serve a tela local do davlivre: um servidor HTTP só em
+// Package tela serve a tela local do Visor: um servidor HTTP só em
 // 127.0.0.1, com a interface embutida no binário (ADR 0004).
 package tela
 
@@ -25,16 +25,16 @@ import (
 	"sync"
 	"time"
 
-	"davlivre/internal/aovivo"
-	"davlivre/internal/cofre"
-	"davlivre/internal/converter"
-	"davlivre/internal/dhav"
+	"visor/internal/aovivo"
+	"visor/internal/cofre"
+	"visor/internal/converter"
+	"visor/internal/dhav"
 )
 
 //go:embed all:dist
 var dist embed.FS
 
-const nomeCookie = "davlivre_sessao"
+const nomeCookie = "visor_sessao"
 
 // Opcoes da tela.
 type Opcoes struct {
@@ -43,7 +43,7 @@ type Opcoes struct {
 	Ocioso   time.Duration // desliga depois desse tempo sem uso (0 = 30 min)
 	// Cofre é o arquivo dos gravadores cadastrados ("" = o padrão).
 	Cofre string
-	// PastaGravacoes recebe os trechos gravados ao vivo ("" = ~/Vídeos/davlivre).
+	// PastaGravacoes recebe os trechos gravados ao vivo ("" = ~/Vídeos/visor).
 	PastaGravacoes string
 	Pronto         func(url string)
 	Log            io.Writer
@@ -126,21 +126,32 @@ func Servir(ctx context.Context, op Opcoes) error {
 	if err != nil {
 		return err
 	}
-	pasta, err := os.MkdirTemp("", "davlivre-tela-")
+	pasta, err := os.MkdirTemp("", "visor-tela-")
 	if err != nil {
 		ln.Close()
 		return err
 	}
 	defer os.RemoveAll(pasta)
 
+	lg := log.New(op.Log, "", log.LstdFlags)
 	if op.Cofre == "" {
 		if op.Cofre, err = cofre.CaminhoPadrao(); err != nil {
 			ln.Close()
 			return err
 		}
+		if mudou, err := migrarPasta(filepath.Dir(op.Cofre)); err != nil {
+			lg.Printf("não foi possível mudar a pasta do cofre de %s para %s: %v", nomeAntigo, filepath.Dir(op.Cofre), err)
+		} else if mudou {
+			lg.Printf("cofre movido da pasta antiga (%s) para %s", nomeAntigo, filepath.Dir(op.Cofre))
+		}
 	}
 	if op.PastaGravacoes == "" {
 		op.PastaGravacoes = pastaGravacoesPadrao()
+		if mudou, err := migrarPasta(op.PastaGravacoes); err != nil {
+			lg.Printf("não foi possível mudar a pasta das gravações para %s: %v", op.PastaGravacoes, err)
+		} else if mudou {
+			lg.Printf("gravações movidas da pasta antiga (%s) para %s", nomeAntigo, op.PastaGravacoes)
+		}
 	}
 	if abs, err := filepath.Abs(op.PastaGravacoes); err == nil {
 		op.PastaGravacoes = abs
@@ -287,10 +298,10 @@ func (s *servidor) protecao(next http.Handler) http.Handler {
 		if err != nil || subtle.ConstantTimeCompare([]byte(c.Value), []byte(s.sessao)) != 1 {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.WriteHeader(http.StatusUnauthorized)
-			io.WriteString(w, "Sessão inválida. Abra o endereço que o davlivre mostrou no terminal.\n")
+			io.WriteString(w, "Sessão inválida. Abra o endereço que o Visor mostrou no terminal.\n")
 			return
 		}
-		if r.Method != http.MethodGet && r.Header.Get("X-Davlivre") != "1" {
+		if r.Method != http.MethodGet && r.Header.Get("X-Visor") != "1" {
 			http.Error(w, "pedido sem o cabeçalho da tela", http.StatusForbidden)
 			return
 		}
@@ -310,7 +321,7 @@ func (s *servidor) entrar(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusUnauthorized)
-		io.WriteString(w, "Este endereço já foi usado. Se a tela está aberta em outra aba, use aquela; se não, rode o davlivre de novo.\n")
+		io.WriteString(w, "Este endereço já foi usado. Se a tela está aberta em outra aba, use aquela; se não, rode o Visor de novo.\n")
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: nomeCookie, Value: s.sessao, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})

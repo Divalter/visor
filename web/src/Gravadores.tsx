@@ -116,11 +116,11 @@ export default function Gravadores({ estado }: { estado: EstadoTela }) {
   )
 }
 
-const REDES_GUARDADAS = 'davlivre.redes'
+const REDES_GUARDADAS = 'visor.redes'
 
 function lerRedesGuardadas(): string {
   try {
-    return localStorage.getItem(REDES_GUARDADAS) ?? ''
+    return localStorage.getItem(REDES_GUARDADAS) ?? localStorage.getItem('davlivre.redes') ?? '' // nome antigo (ADR 0010)
   } catch {
     return ''
   }
@@ -199,7 +199,7 @@ function BuscaRede({ nomeDe, cadastrar }: { nomeDe: (id: string) => string; cada
         </small>
       </label>
       <p className="fraco">
-        Em cada endereço, o davlivre só testa se as portas 80, 554 e 37777 estão abertas, pergunta pelo ONVIF e lê o nome que a API
+        Em cada endereço, o Visor só testa se as portas 80, 554 e 37777 estão abertas, pergunta pelo ONVIF e lê o nome que a API
         HTTP mostra antes do login. <strong>Nenhuma senha é enviada.</strong> Varra só redes que você administra: uma varredura
         grande pode disparar alarmes de segurança.
       </p>
@@ -516,12 +516,12 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
       {semCgi && (
         <p className="aviso">
           Confira primeiro a senha: nesses gravadores, senha errada também aparece como "Invalid Authority". Se ela estiver certa,
-          informe quantas câmeras o gravador tem: o davlivre confere a senha pelo vídeo (RTSP) e libera o ao vivo e a reprodução
+          informe quantas câmeras o gravador tem: o Visor confere a senha pelo vídeo (RTSP) e libera o ao vivo e a reprodução
           por período. Busca, download, PTZ e foto ficam de fora.
         </p>
       )}
       <p className="fraco">
-        O davlivre confere o usuário e a senha no gravador (uma tentativa só, para não bloquear o usuário) e lê o modelo e as
+        O Visor confere o usuário e a senha no gravador (uma tentativa só, para não bloquear o usuário) e lê o modelo e as
         câmeras.
       </p>
       {erroTeste && <p className="erro">{erroTeste}</p>}
@@ -999,7 +999,7 @@ function ReproduzirPeriodo({ gravador: g }: { gravador: Gravador }) {
         <button type="submit">Assistir</button>
       </form>
       <p className="fraco">
-        Este gravador não libera a busca: o davlivre pede o período direto. Se não houver gravação nele, a câmera avisa.
+        Este gravador não libera a busca: o Visor pede o período direto. Se não houver gravação nele, a câmera avisa.
       </p>
       {erro && <p className="erro">{erro}</p>}
       {tocando && (

@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/digest"
-	"davlivre/internal/falso"
-	"davlivre/internal/h26x"
+	"visor/internal/amostra"
+	"visor/internal/digest"
+	"visor/internal/falso"
+	"visor/internal/h26x"
 )
 
 // grande monta um corpo de NAL de n bytes com o cabeçalho dado.

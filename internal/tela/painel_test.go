@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"davlivre/internal/cofre"
+	"visor/internal/cofre"
 )
 
 func TestPainel(t *testing.T) {

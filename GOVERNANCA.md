@@ -1,11 +1,11 @@
-# Governança do davlivre
+# Governança do Visor
 
 Princípios gerais em `../brain/governanca/`. Aqui fica só o que é
 específico deste projeto.
 
 ## Dados
 
-- **O que o davlivre manipula:** vídeo e áudio de câmeras de segurança. É
+- **O que o Visor manipula:** vídeo e áudio de câmeras de segurança. É
   dado sensível: pode mostrar pessoas, placas e rotinas das lojas.
 - **Nada sai do computador:** sem telemetria, sem atualização automática e
   sem nenhum endereço externo, nem na tela (CSP só `'self'`).
@@ -20,7 +20,7 @@ específico deste projeto.
 
 ## Rede
 
-Com os gravadores (0.2.0), o davlivre passa a falar com a rede, mas só
+Com os gravadores (0.2.0), o Visor passa a falar com a rede, mas só
 com a rede local:
 - **gravadores cadastrados:** HTTP e RTSP só com o endereço e as portas do
   cadastro; redirecionamento nunca é seguido;

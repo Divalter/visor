@@ -18,10 +18,10 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/cofre"
-	"davlivre/internal/falso"
-	"davlivre/internal/h26x"
+	"visor/internal/amostra"
+	"visor/internal/cofre"
+	"visor/internal/falso"
+	"visor/internal/h26x"
 )
 
 // subir abre a tela com um cofre e uma pasta de gravações de teste e devolve
@@ -56,7 +56,7 @@ func subir(t *testing.T) (*cliente, Opcoes) {
 	return c, op
 }
 
-var mudar = map[string]string{"X-Davlivre": "1"}
+var mudar = map[string]string{"X-Visor": "1"}
 
 func (c *cliente) estado() estado {
 	c.t.Helper()

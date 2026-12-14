@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/amostra"
+	"visor/internal/amostra"
 )
 
 type cliente struct {
@@ -105,14 +105,14 @@ func TestTela(t *testing.T) {
 		t.Fatalf("host: %v %v", r2.StatusCode, err)
 	}
 	dav := amostra.Arquivo(amostra.Config{Segundos: 2})
-	if res, _ := c.pedir("POST", "/api/arquivos?nome=camera.dav", dav, map[string]string{"X-Davlivre": "1", "Origin": "http://malicioso.exemplo"}); res.StatusCode != http.StatusForbidden {
+	if res, _ := c.pedir("POST", "/api/arquivos?nome=camera.dav", dav, map[string]string{"X-Visor": "1", "Origin": "http://malicioso.exemplo"}); res.StatusCode != http.StatusForbidden {
 		t.Fatalf("origem: %d", res.StatusCode)
 	}
 	if res, _ := c.pedir("POST", "/api/arquivos?nome=camera.dav", dav, nil); res.StatusCode != http.StatusForbidden {
 		t.Fatalf("sem cabeçalho: %d", res.StatusCode)
 	}
 
-	res, b = c.pedir("POST", "/api/arquivos?nome=../../camera.dav", dav, map[string]string{"X-Davlivre": "1"})
+	res, b = c.pedir("POST", "/api/arquivos?nome=../../camera.dav", dav, map[string]string{"X-Visor": "1"})
 	if res.StatusCode != http.StatusCreated {
 		t.Fatalf("envio: %d %s", res.StatusCode, b)
 	}
@@ -123,7 +123,7 @@ func TestTela(t *testing.T) {
 		t.Fatalf("arquivo: %+v", a)
 	}
 
-	res, b = c.pedir("POST", "/api/arquivos/"+criado.ID+"/converter", []byte(`{"audio":true}`), map[string]string{"X-Davlivre": "1"})
+	res, b = c.pedir("POST", "/api/arquivos/"+criado.ID+"/converter", []byte(`{"audio":true}`), map[string]string{"X-Visor": "1"})
 	if res.StatusCode != http.StatusAccepted {
 		t.Fatalf("converter: %d %s", res.StatusCode, b)
 	}
@@ -145,7 +145,7 @@ func TestTela(t *testing.T) {
 		t.Fatalf("pasta temporária: %v", ents)
 	}
 
-	if res, _ := c.pedir("POST", "/api/encerrar", nil, map[string]string{"X-Davlivre": "1"}); res.StatusCode != http.StatusNoContent {
+	if res, _ := c.pedir("POST", "/api/encerrar", nil, map[string]string{"X-Visor": "1"}); res.StatusCode != http.StatusNoContent {
 		t.Fatalf("encerrar: %d", res.StatusCode)
 	}
 	select {
@@ -179,5 +179,28 @@ func TestOcioso(t *testing.T) {
 	case <-fim:
 	case <-time.After(5 * time.Second):
 		t.Fatal("não desligou sozinha")
+	}
+}
+
+func TestMigrarPasta(t *testing.T) {
+	base := t.TempDir()
+	antiga := filepath.Join(base, "davlivre")
+	nova := filepath.Join(base, "visor")
+	os.MkdirAll(antiga, 0o700)
+	os.WriteFile(filepath.Join(antiga, "cofre"), []byte("x"), 0o600)
+	if mudou, err := migrarPasta(nova); !mudou || err != nil {
+		t.Fatalf("não migrou: %v", err)
+	}
+	if b, err := os.ReadFile(filepath.Join(nova, "cofre")); err != nil || string(b) != "x" {
+		t.Fatalf("conteúdo: %q %v", b, err)
+	}
+	// Com as duas existindo, nada muda.
+	os.MkdirAll(antiga, 0o700)
+	if mudou, _ := migrarPasta(nova); mudou {
+		t.Fatal("mexeu com a nova já existente")
+	}
+	// Sem a antiga, nada muda.
+	if mudou, _ := migrarPasta(filepath.Join(t.TempDir(), "visor")); mudou {
+		t.Fatal("migrou do nada")
 	}
 }

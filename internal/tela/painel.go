@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"davlivre/internal/aparelho"
-	"davlivre/internal/descoberta"
+	"visor/internal/aparelho"
+	"visor/internal/descoberta"
 )
 
 // Situação dos gravadores, teste de conexão sem login e foto do mosaico.

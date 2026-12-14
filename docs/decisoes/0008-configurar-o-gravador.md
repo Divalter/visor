@@ -34,7 +34,7 @@ Argos (ADR 0185 de lá) e continua lá.
   `RTSP`, `UPnP`, `DDNS`, `SSHD` e `UserGlobal`.
 - **Senhas nunca passam:** chaves de senha (DDNS, PPPoE etc.) chegam em
   branco à tela, não podem ser gravadas por aqui e não entram na cópia.
-- **IP novo:** se o IP do cadastro mudar, o davlivre procura o gravador no
+- **IP novo:** se o IP do cadastro mudar, o Visor procura o gravador no
   IP novo (até 40 s) e só atualiza o cadastro se ele responder. Porta RTSP
   e nomes das câmeras também vão para o cadastro.
 - **Hora:** "Acertar agora" grava a hora de parede deste computador

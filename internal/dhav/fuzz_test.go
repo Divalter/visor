@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"testing"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/dhav"
-	"davlivre/internal/h26x"
+	"visor/internal/amostra"
+	"visor/internal/dhav"
+	"visor/internal/h26x"
 )
 
 // Arquivo estragado nunca pode derrubar o programa.

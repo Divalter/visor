@@ -38,7 +38,7 @@ O caminho de desmontar o programa do fabricante foi descartado:
 
 **Fica de fora:**
 - **Conferir a autenticidade do `.dav`** (a assinatura do fabricante): o
-  formato da assinatura não é público. O davlivre não diz se um arquivo é
+  formato da assinatura não é público. O Visor não diz se um arquivo é
   íntegro no sentido jurídico; para isso continua valendo o programa do
   fabricante.
 - **Nuvem e P2P do fabricante:** protocolo fechado.

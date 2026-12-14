@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/amostra"
-	"davlivre/internal/falso"
-	"davlivre/internal/h26x"
+	"visor/internal/amostra"
+	"visor/internal/falso"
+	"visor/internal/h26x"
 )
 
 func TestInfoEConverter(t *testing.T) {
@@ -99,7 +99,7 @@ func TestDiagnosticar(t *testing.T) {
 	_, ph, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
 	_, pr, _ := net.SplitHostPort(ln.Addr().String())
 
-	t.Setenv("DAVLIVRE_SENHA", senha)
+	t.Setenv("VISOR_SENHA", senha)
 	var out, errOut bytes.Buffer
 	if c := rodar([]string{"diagnosticar", "--porta-http", ph, "--porta-rtsp", pr, "--legado", "127.0.0.1"}, &out, &errOut); c != 0 {
 		t.Fatalf("código %d: %s", c, errOut.String())

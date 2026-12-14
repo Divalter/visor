@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"davlivre/internal/descoberta"
+	"visor/internal/descoberta"
 )
 
 func TestNomeArquivo(t *testing.T) {

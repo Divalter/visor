@@ -7,8 +7,8 @@ import (
 	"encoding/binary"
 	"time"
 
-	"davlivre/internal/dhav"
-	"davlivre/internal/h26x"
+	"visor/internal/dhav"
+	"visor/internal/h26x"
 )
 
 // Registro descreve um registro DHAV a gerar.

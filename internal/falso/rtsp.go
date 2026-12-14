@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"davlivre/internal/h26x"
+	"visor/internal/h26x"
 )
 
 const tamMaxPacote = 1200

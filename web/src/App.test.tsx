@@ -202,7 +202,7 @@ describe('Painel novo', () => {
 
   it('monta o mosaico com câmeras de dois gravadores e salva a foto', async () => {
     localStorage.clear()
-    simular(base, { '/api/fotos': { pasta: '/home/x/Vídeos/davlivre/fotos/agora', salvas: ['a.jpg', 'b.jpg'], erros: null } })
+    simular(base, { '/api/fotos': { pasta: '/home/x/Vídeos/visor/fotos/agora', salvas: ['a.jpg', 'b.jpg'], erros: null } })
     render(<App />)
     fireEvent.click(await screen.findByRole('tab', { name: 'Ao vivo' }))
     expect(screen.getByText(/Escolha câmeras na lista/)).toBeInTheDocument()
@@ -211,7 +211,7 @@ describe('Painel novo', () => {
     expect(screen.getByRole('button', { name: 'Abrir Doca (Depósito)' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Abrir / })).toHaveLength(3)
     fireEvent.click(screen.getByRole('button', { name: 'Destaque 1+5' }))
-    expect(JSON.parse(localStorage.getItem('davlivre.mosaico') ?? '{}').layout).toBe('destaque')
+    expect(JSON.parse(localStorage.getItem('visor.mosaico') ?? '{}').layout).toBe('destaque')
     fireEvent.click(screen.getByRole('button', { name: 'Foto do mosaico' }))
     expect(await screen.findByText(/2 fotos salvas em/)).toBeInTheDocument()
     const init = chamadas.find((c) => c.url === '/api/fotos')?.init ?? {}
@@ -253,7 +253,7 @@ describe('Varredura de redes', () => {
     expect(screen.getByText(/256 de 256 endereços/)).toBeInTheDocument()
     const init = chamadas.find((c) => c.url === '/api/rede/varrer')?.init ?? {}
     expect(init.body).toBe(JSON.stringify({ redes: '10.*.50.2' }))
-    expect(localStorage.getItem('davlivre.redes')).toBe('10.*.50.2')
+    expect(localStorage.getItem('visor.redes')).toBe('10.*.50.2')
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }))
     expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('10.37.50.2')
   })
@@ -318,13 +318,13 @@ describe('App', () => {
     const init = chamadas.find((x) => x.url === '/api/arquivos/a1/converter')?.init ?? {}
     const cabecalhos = (init.headers ?? {}) as Record<string, string>
     expect(init.method).toBe('POST')
-    expect(cabecalhos['X-Davlivre']).toBe('1')
+    expect(cabecalhos['X-Visor']).toBe('1')
     expect(init.body).toBe(JSON.stringify({ audio: true }))
   })
 
-  it('fecha o davlivre', async () => {
+  it('fecha o Visor', async () => {
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Fechar o davlivre' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Fechar o Visor' }))
     expect(await screen.findByText(/foi fechado/)).toBeInTheDocument()
   })
 })

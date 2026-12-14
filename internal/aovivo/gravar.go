@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"davlivre/internal/cofre"
-	"davlivre/internal/h26x"
-	"davlivre/internal/mp4"
+	"visor/internal/cofre"
+	"visor/internal/h26x"
+	"visor/internal/mp4"
 )
 
 // MaxGravacao é o tempo máximo de um trecho gravado; ao passar, a gravação

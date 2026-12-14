@@ -18,7 +18,7 @@ mkdir -p bin
 for arq in amd64 arm64; do
 	CGO_ENABLED=0 GOOS=linux GOARCH="$arq" go build -trimpath \
 		-ldflags "-s -w -X main.versao=$versao" \
-		-o "bin/davlivre-linux-$arq" ./cmd/davlivre
+		-o "bin/visor-linux-$arq" ./cmd/visor
 done
-(cd bin && sha256sum davlivre-linux-* > SHA256SUMS)
-echo "Pronto: bin/davlivre-linux-amd64 e bin/davlivre-linux-arm64 ($versao)"
+(cd bin && sha256sum visor-linux-* > SHA256SUMS)
+echo "Pronto: bin/visor-linux-amd64 e bin/visor-linux-arm64 ($versao)"

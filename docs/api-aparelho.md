@@ -1,4 +1,4 @@
-# Como o davlivre fala com o gravador
+# Como o Visor fala com o gravador
 
 Fatos da API HTTP e do RTSP dos gravadores, cada um com a fonte
 (ver [ADR 0005](decisoes/0005-api-publica-dos-aparelhos.md)). Só entra
@@ -49,11 +49,11 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 | Reiniciar | `magicBox.cgi?action=reboot` | [A] 4.6.20 Reboot |
 
 **Detalhes que o código segue:**
-- **Numeração dos canais:** o `ChannelTitle` começa em 0 (o davlivre soma
+- **Numeração dos canais:** o `ChannelTitle` começa em 0 (o Visor soma
   1); `snapshot.cgi`, `findFile` (`condition.Channel`) e `ptz.cgi` começam
   em 1 ([A] 4.5.6, 4.4.2, 4.10.5, 8.1.5).
 - **Título da câmera:** `|` é quebra de linha (até duas linhas); o
-  davlivre mostra como espaço ([A] 4.5.6).
+  Visor mostra como espaço ([A] 4.5.6).
 - **Erro com HTTP 200:** o corpo vem como `Error` na primeira linha e o
   detalhe na segunda ([A] "Response" no início do documento).
 - **"Invalid Authority" (HTTP 200):** no MHDX 1016 é a resposta para
@@ -61,13 +61,13 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
   permissão. Como não dá para separar, o cadastro para no primeiro
   "Invalid Authority" (nada de pedidos a mais, que seriam mais logins
   errados). Só com o login já provado, se os nomes das câmeras forem
-  negados, o davlivre conta as entradas (locais + IP) e usa nomes genéricos.
+  negados, o Visor conta as entradas (locais + IP) e usa nomes genéricos.
 - **Configuração:** a resposta de `getConfig` vem como `table.G.chave=valor`
-  (o davlivre tira o `table.`); a de `setConfig` é `OK` ou `Error` + detalhe.
+  (o Visor tira o `table.`); a de `setConfig` é `OK` ou `Error` + detalhe.
   Em `setConfig` a chave vai como está (`Encode[0].MainFormat[0].Video.BitRate`)
   e o valor escapado, com espaço como `%20`. Os índices de `Encode[n]` e
   `ChannelTitle[n]` começam em 0. Booleanos podem vir como `true`/`false` ou
-  `1`/`0`; o davlivre grava no mesmo formato que leu.
+  `1`/`0`; o Visor grava no mesmo formato que leu.
 - **Fuso:** `NTP.TimeZone` é um índice da tabela do aparelho; **22 =
   Brasília** (conferido em campo pelo Argos, ADR 0185 de lá). Ligar o NTP com
   `Locales.DSTEnable=true` adianta uma hora: desligar antes.
@@ -100,7 +100,7 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
   (`/onvif/device_service`, `/onvif/media_service`), e o OASIS WSS
   UsernameToken Profile 1.0 para o login:
   `Digest = Base64(SHA1(nonce + created + senha))`.
-- **Em uso (só no `davlivre diagnosticar`, por enquanto):**
+- **Em uso (só no `visor diagnosticar`, por enquanto):**
   `GetSystemDateAndTime` (sem login), `GetDeviceInformation`,
   `GetProfiles`, `GetStreamUri`.
 - **Por quê:** em firmware antigo, a senha do ONVIF pode ser separada da do
@@ -125,7 +125,7 @@ teste: um antigo e um novo.
   `opaque=""` no HTTP). Levou ao **cadastro sem CGI**: o usuário informa
   quantas câmeras há, a senha é conferida por RTSP (uma tentativa) e só o
   vídeo (ao vivo e reprodução por período) fica liberado.
-- **Mesmo dia, `davlivre diagnosticar --legado` com o usuário `admin`**
+- **Mesmo dia, `visor diagnosticar --legado` com o usuário `admin`**
   (senha de 8 caracteres, só letras e números): portas 80, 554 e 37777
   abertas; API HTTP `Invalid Authority`; RTSP `/cam/realmonitor` recusa o
   Digest assinado (401 de novo, mesmo nonce, já no OPTIONS); o endereço
@@ -134,7 +134,7 @@ teste: um antigo e um novo.
   navegador (porta 37777), mas não para os serviços com Digest. Próximo
   teste: um usuário novo no grupo admin, criado no próprio gravador, e o
   mesmo diagnóstico no gravador novo.
-- **Mesmo dia, usuário novo `davlivre` (grupo admin) no mesmo gravador:**
+- **Mesmo dia, usuário novo `visor` (grupo admin) no mesmo gravador:**
   o mesmo resultado; e o `curl --digest` (cliente independente) também
   recebe `Invalid Authority`.
 - **Desfecho (10:45):** a senha do usuário `Central` tinha sido trocada sem
@@ -146,7 +146,7 @@ teste: um antigo e um novo.
   (`getDeviceType` → `type=iNVD 7032`) e RTSP `/cam/realmonitor` OK com
   Digest (realm `Login to <hash>`), vídeo **H.265** no stream principal.
   O endereço legado `user=…&password=…&stream=0.sdp` não existe: pede
-  Digest. Primeiro aparelho real em que o davlivre entra.
+  Digest. Primeiro aparelho real em que o Visor entra.
 - **Tiradentes, sem login:** responde ONVIF (`GetSystemDateAndTime` OK).
 - **2026-12-14, `MHDX 1016` (10.37.50.4), usuário `Central`:** API HTTP
   (`type=MHDX 1016`) e RTSP `/cam/realmonitor` OK, vídeo **H.264**. ONVIF

@@ -5,7 +5,7 @@
 ## Contexto
 
 Para ver e controlar os gravadores no Linux (ao vivo, busca, download,
-PTZ), o davlivre precisa falar com o aparelho. Há três caminhos:
+PTZ), o Visor precisa falar com o aparelho. Há três caminhos:
 - **o SDK do fabricante:** é fechado e não pode ser redistribuído;
 - **imitar o programa do fabricante:** exigiria desmontá-lo, o que os termos
   dele proíbem;
@@ -29,7 +29,7 @@ PTZ), o davlivre precisa falar com o aparelho. Há três caminhos:
 - **Busca na rede:** WS-Discovery (OASIS, o mesmo que o ONVIF usa para
   achar aparelhos). Um `Probe` em multicast `239.255.255.250:3702` com
   TTL 1, que não passa do roteador, só quando o usuário clica em "Buscar
-  na rede". O davlivre escuta as respostas por 3 s e mostra IP, nome e
+  na rede". O Visor escuta as respostas por 3 s e mostra IP, nome e
   modelo; o cadastro continua pedindo usuário e senha. Aparelho com ONVIF
   desligado não aparece e é cadastrado pelo endereço.
 - **Endpoint novo:** só entra com a fonte pública registrada (documento e

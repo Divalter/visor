@@ -4,15 +4,15 @@
 
 ## Contexto
 
-Para ver as câmeras sem digitar tudo de novo a cada vez, o davlivre
+Para ver as câmeras sem digitar tudo de novo a cada vez, o Visor
 precisa guardar endereço, usuário e senha de cada gravador. Senha de
 gravador dá acesso a câmeras de segurança: não pode ficar em texto puro
 no disco.
 
 ## Decisão
 
-- **Local:** `$XDG_DATA_HOME/davlivre/cofre` (padrão
-  `~/.local/share/davlivre/cofre`), permissão `0600`.
+- **Local:** `$XDG_DATA_HOME/visor/cofre` (padrão
+  `~/.local/share/visor/cofre`), permissão `0600`.
 - **Cifra:** AES-256-GCM, com chave derivada de uma **senha mestra** por
   PBKDF2-SHA256 (600 000 iterações, sal aleatório de 16 bytes).
   - **Senha mestra:** no mínimo 10 caracteres. Não é guardada em lugar
