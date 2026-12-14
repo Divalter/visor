@@ -168,7 +168,7 @@ teste: um antigo e um novo.
   recusa o mesmo usuário e senha (senha do ONVIF separada, como [A] avisa).
 - **10.28.50.150 (realm `Login to VC9G…`):** todos os usuários recusados
   já na API (401). Senhas a conferir ou usuário bloqueado por tentativas.
-- **2026-12-14, gravador Hikvision (172.18.3.10):** segundo quem usa,
+- **2026-12-14, gravador Hikvision DS-7732NI-K4/16P (172.18.3.10):** segundo quem usa,
   aceita autenticação **Digest** comum no HTTP. Ainda não cadastrado pelo
   ONVIF; o `diagnosticar` não foi rodado nele (usa caminhos da API
   Intelbras com login, e o aparelho bloqueia depois de poucas falhas).
