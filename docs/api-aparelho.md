@@ -26,6 +26,8 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 | Tipo do aparelho | `magicBox.cgi?action=getDeviceType` | [A] 4.6.8 Get Device Type |
 | Série e versão | `magicBox.cgi?action=getSystemInfo` | [A] 4.6.12 Get System Information |
 | Nomes dos canais | `configManager.cgi?action=getConfig&name=ChannelTitle` | [A] 4.5.6 [Config] Channel Title |
+| Nº de entradas locais (reserva) | `devVideoInput.cgi?action=getCollect` | [A] 4.5.7 Get Video Input Channels Device Supported |
+| Nº de entradas IP (reserva) | `magicBox.cgi?action=getProductDefinition&name=MaxRemoteInputChannels` | [A] 4.5.9 Get Max Remote Input Channels |
 | Relógio | `global.cgi?action=getCurrentTime` | [A] 4.6.2 Get Current Time |
 | Foto | `snapshot.cgi?channel=N` | [A] 4.4.2 Get a Snapshot |
 | Busca de gravações | `mediaFileFind.cgi` (`factory.create`, `findFile`, `findNextFile`, `close`, `destroy`) | [A] 4.10.5 Find Media Files |
@@ -38,6 +40,12 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
   em 1 ([A] 4.5.6, 4.4.2, 4.10.5, 8.1.5).
 - **Título da câmera:** `|` é quebra de linha (até duas linhas); o
   davlivre mostra como espaço ([A] 4.5.6).
+- **Erro com HTTP 200:** o corpo vem como `Error` na primeira linha e o
+  detalhe na segunda ([A] "Response" no início do documento).
+- **"Invalid Authority":** o login foi aceito, mas o usuário não tem
+  permissão para aquele pedido. No cadastro, modelo e série são opcionais;
+  sem os nomes das câmeras, o davlivre conta as entradas (locais + IP) e
+  usa nomes genéricos.
 - **Hora na busca:** `AAAA-MM-DD hh:mm:ss`, com o espaço como `%20`
   ([A] 4.10.5, exemplo).
 
@@ -59,5 +67,11 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
 
 ## Ensaios no gravador de teste
 
-Nenhum ainda. Anotar modelo, firmware, data e o que foi confirmado. Há dois
-gravadores de teste: um antigo e um novo.
+Anotar modelo, firmware, data e o que foi confirmado. Há dois gravadores de
+teste: um antigo e um novo.
+
+- **2026-12-14, gravador "Tiradentes" (modelo e firmware a anotar):** o
+  cadastro parou no primeiro pedido (`getDeviceType`) com
+  `ErrorID=0, Detail=Invalid Authority!`; a senha foi aceita. Levou ao
+  cadastro tolerante acima. Falta confirmar com que usuário/grupo foi e se o
+  resto funciona.

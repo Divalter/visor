@@ -26,6 +26,11 @@ const FormatoHora = "2006-01-02 15:04:05"
 // ErrResposta indica resposta que não seguiu o formato esperado.
 var ErrResposta = errors.New("resposta do gravador em formato inesperado")
 
+// ErrSemAutoridade: o gravador aceitou o login, mas respondeu "Invalid
+// Authority" (o usuário não tem a permissão daquele pedido, ou o acesso à
+// API está restrito no aparelho). Também casa com digest.ErrSemPermissao.
+var ErrSemAutoridade = fmt.Errorf("%w (Invalid Authority)", digest.ErrSemPermissao)
+
 // Aparelho é um gravador cadastrado.
 type Aparelho struct {
 	cli   *digest.Cliente // pedidos curtos
@@ -50,6 +55,9 @@ func Valores(texto string) (map[string]string, error) {
 	t := strings.TrimSpace(texto)
 	if strings.HasPrefix(t, "Error") {
 		detalhe := strings.TrimSpace(strings.TrimPrefix(t, "Error"))
+		if strings.Contains(strings.ToLower(detalhe), "invalid authority") {
+			return nil, ErrSemAutoridade
+		}
 		return nil, fmt.Errorf("o gravador respondeu com erro: %s", strings.ReplaceAll(detalhe, "\r\n", " "))
 	}
 	out := map[string]string{}
@@ -103,15 +111,22 @@ type Info struct {
 	Relogio      time.Time     `json:"relogio"`      // hora do gravador
 	Deslocamento time.Duration `json:"deslocamento"` // relógio do gravador − deste computador
 	SoBasic      bool          `json:"soBasic"`
+	Avisos       []string      `json:"avisos,omitempty"`
 }
 
-// Identificar confere a senha e lê modelo, canais e relógio.
+// Identificar confere a senha e lê modelo, canais e relógio. Só os canais
+// são obrigatórios; o resto é informativo e, se o usuário não tiver
+// permissão, fica em branco. Erro de login (senha, rede) para na hora: um
+// pedido só, para não bloquear o usuário.
 func (a *Aparelho) Identificar(ctx context.Context) (*Info, error) {
+	info := &Info{}
 	v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getDeviceType")
-	if err != nil {
-		return nil, err
+	switch {
+	case err == nil:
+		info.Modelo = v["type"]
+	case !errors.Is(err, ErrSemAutoridade) && !errors.Is(err, digest.ErrNaoEncontrado):
+		return nil, fmt.Errorf("lendo o modelo: %w", err)
 	}
-	info := &Info{Modelo: v["type"]}
 	if s, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getSystemInfo"); err == nil {
 		info.Serie = s["serialNumber"]
 		if info.Modelo == "" {
@@ -119,7 +134,16 @@ func (a *Aparelho) Identificar(ctx context.Context) (*Info, error) {
 		}
 	}
 	if info.Canais, err = a.Canais(ctx); err != nil {
-		return nil, fmt.Errorf("lendo os canais: %w", err)
+		// Sem os nomes, conta os canais por outro caminho (HTTP API 3.26,
+		// 4.5.7 e 4.5.9) e dá nomes genéricos.
+		n, err2 := a.contarCanais(ctx)
+		if err2 != nil || n == 0 {
+			return nil, fmt.Errorf("lendo os canais: %w", err)
+		}
+		for i := 1; i <= n; i++ {
+			info.Canais = append(info.Canais, cofre.Canal{Numero: i, Nome: fmt.Sprintf("Câmera %d", i)})
+		}
+		info.Avisos = append(info.Avisos, fmt.Sprintf("Não foi possível ler os nomes das câmeras (%v); foram usados nomes genéricos para %d câmeras.", err, n))
 	}
 	// O relógio é informativo: aparelho sem esse recurso não impede o cadastro.
 	if r, d, err := a.Relogio(ctx); err == nil {
@@ -155,6 +179,34 @@ func (a *Aparelho) Canais(ctx context.Context) ([]cofre.Canal, error) {
 	}
 	sort.Slice(canais, func(i, j int) bool { return canais[i].Numero < canais[j].Numero })
 	return canais, nil
+}
+
+// contarCanais lê quantas entradas de vídeo o aparelho tem: as locais
+// (analógicas) mais as remotas (IP).
+func (a *Aparelho) contarCanais(ctx context.Context) (int, error) {
+	total, algum := 0, false
+	var ultimo error
+	if v, err := a.valores(ctx, "/cgi-bin/devVideoInput.cgi?action=getCollect"); err == nil {
+		if n, err := strconv.Atoi(v["result"]); err == nil && n >= 0 && n <= 1024 {
+			total, algum = total+n, true
+		}
+	} else {
+		ultimo = err
+	}
+	if v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getProductDefinition&name=MaxRemoteInputChannels"); err == nil {
+		if n, err := strconv.Atoi(v["table.MaxRemoteInputChannels"]); err == nil && n >= 0 && n <= 1024 {
+			total, algum = total+n, true
+		}
+	} else {
+		ultimo = err
+	}
+	if !algum {
+		if ultimo == nil {
+			ultimo = fmt.Errorf("%w: sem número de canais", ErrResposta)
+		}
+		return 0, ultimo
+	}
+	return total, nil
 }
 
 // agoraIngenuo devolve a hora local deste computador como "hora de parede"

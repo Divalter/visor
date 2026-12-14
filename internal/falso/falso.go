@@ -55,6 +55,10 @@ type Gravador struct {
 	Trechos []Trecho
 	// Ritmo multiplica a velocidade do vídeo (1 = tempo real).
 	Ritmo float64
+	// SemAutoridade lista pedidos ("magicBox.cgi?action=getDeviceType") que
+	// o usuário não pode fazer: respondem "Invalid Authority", como os
+	// aparelhos reais.
+	SemAutoridade []string
 
 	mu        sync.Mutex
 	nonce     string
@@ -150,6 +154,12 @@ func (g *Gravador) HTTP() http.Handler {
 			return
 		}
 		g.registrar(&g.Pedidos, r.URL.RequestURI())
+		for _, p := range g.SemAutoridade {
+			if strings.Contains(r.URL.RequestURI(), p) {
+				io.WriteString(w, "Error\r\nErrorID=0, Detail=Invalid Authority!\r\n")
+				return
+			}
+		}
 		q := r.URL.Query()
 		texto := func(s string) { io.WriteString(w, s) }
 		switch r.URL.Path {
@@ -159,6 +169,8 @@ func (g *Gravador) HTTP() http.Handler {
 				texto("type=" + g.Modelo + "\r\n")
 			case "getSystemInfo":
 				texto("deviceType=" + g.Modelo + "\r\nserialNumber=FALSO0001\r\n")
+			case "getProductDefinition":
+				texto("table.MaxRemoteInputChannels=0\r\n")
 			}
 		case "/cgi-bin/configManager.cgi":
 			if q.Get("name") == "ChannelTitle" {
@@ -166,6 +178,8 @@ func (g *Gravador) HTTP() http.Handler {
 					fmt.Fprintf(w, "table.ChannelTitle[%d].Name=%s\r\n", i, n)
 				}
 			}
+		case "/cgi-bin/devVideoInput.cgi":
+			fmt.Fprintf(w, "result=%d\r\n", len(g.Canais))
 		case "/cgi-bin/global.cgi":
 			texto("result=" + g.agora().Format("2006-01-02 15:04:05") + "\r\n")
 		case "/cgi-bin/snapshot.cgi":

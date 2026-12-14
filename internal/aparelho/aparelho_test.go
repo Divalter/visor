@@ -61,6 +61,26 @@ func TestIdentificarECanais(t *testing.T) {
 	}
 }
 
+// Usuário sem permissão para o modelo e para os nomes: o cadastro segue,
+// com nomes genéricos e um aviso.
+func TestSemAutoridade(t *testing.T) {
+	g := novoFalso()
+	g.SemAutoridade = []string{"getDeviceType", "getSystemInfo", "ChannelTitle"}
+	info, err := Novo(subir(t, g)).Identificar(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Modelo != "" || len(info.Canais) != 3 || info.Canais[2].Nome != "Câmera 3" || len(info.Avisos) != 1 {
+		t.Fatalf("info: %+v", info)
+	}
+	// Sem permissão para nada: erro claro, que casa com ErrSemPermissao.
+	g.SemAutoridade = []string{"cgi"}
+	_, err = Novo(subir(t, g)).Identificar(context.Background())
+	if !errors.Is(err, ErrSemAutoridade) || !errors.Is(err, digest.ErrSemPermissao) || !strings.Contains(err.Error(), "lendo os canais") {
+		t.Fatalf("erro %v", err)
+	}
+}
+
 func TestSenhaErradaUmaTentativaSo(t *testing.T) {
 	g := novoFalso()
 	gr := subir(t, g)

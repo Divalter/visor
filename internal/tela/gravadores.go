@@ -304,6 +304,11 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	info, err := aparelho.Novo(g).Identificar(ctx)
+	if errors.Is(err, digest.ErrSemPermissao) {
+		erroJSON(w, http.StatusBadGateway, "O gravador aceitou a senha, mas esse usuário não tem permissão para ler as câmeras ("+
+			err.Error()+"). Use um usuário com permissão de administrador no gravador, ou confira se o acesso pela API (CGI) está liberado nas configurações de rede dele.")
+		return
+	}
 	if err != nil {
 		erroJSON(w, http.StatusBadGateway, mensagemAparelho(err, g))
 		return

@@ -281,7 +281,7 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
         e.preventDefault()
         void rodar(async () => {
           const r = await api.salvarGravador(c, gravador?.id)
-          const av: string[] = []
+          const av: string[] = [...(r.info.avisos ?? [])]
           const seg = Math.round(r.info.deslocamento / 1e9)
           if (Math.abs(seg) >= 60)
             av.push(

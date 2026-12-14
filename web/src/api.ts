@@ -172,6 +172,7 @@ export interface InfoAparelho {
   relogio: string
   deslocamento: number // nanossegundos (relógio do gravador − deste computador)
   soBasic: boolean
+  avisos?: string[]
 }
 
 export const salvarGravador = (c: Cadastro, id?: string) =>
