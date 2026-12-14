@@ -775,15 +775,129 @@ tr.mudou input {
 
 
 /* ---------- Liquid glass em toda a aplicação ---------- */
-body {
+/* O fundo fica no html (vai para o canvas): se ficasse no body, ele
+   pintaria por cima da névoa, que está em z-index -1. */
+html {
   min-height: 100vh;
-  background:
-    radial-gradient(38rem 38rem at -6% -8%, color-mix(in srgb, var(--secundaria) var(--forca-cor), transparent), transparent 70%),
-    radial-gradient(34rem 34rem at 104% 30%, color-mix(in srgb, var(--primaria) var(--forca-cor), transparent), transparent 70%),
-    radial-gradient(36rem 36rem at 35% 108%, color-mix(in srgb, var(--terciaria) var(--forca-cor), transparent), transparent 70%),
-    radial-gradient(22rem 22rem at 70% 8%, color-mix(in srgb, var(--ok) 12%, transparent), transparent 70%),
-    linear-gradient(135deg, var(--fundo), var(--fundo-2));
+  background: linear-gradient(135deg, var(--fundo), var(--fundo-2));
   background-attachment: fixed;
+}
+
+/* Névoa: manchas de cor grandes e macias passando devagar por trás de
+   tudo, para o vidro ter o que desfocar. Cada mancha tem ritmo próprio
+   (juntas, pareceriam respirar em uníssono). Só transform anima: nada é
+   repintado a cada quadro. Sem mix-blend-mode, para aparecer também no
+   tema claro. */
+:root {
+  --nevoa-forca: 0.75;
+}
+
+:root[data-tema='escuro'] {
+  --nevoa-forca: 1;
+  --vidro: rgba(30, 32, 33, 0.45);
+}
+
+.nevoa {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nevoa span {
+  position: absolute;
+  border-radius: 50%;
+  opacity: var(--nevoa-forca);
+  will-change: transform;
+  animation: 30s ease-in-out infinite alternate;
+}
+
+.nevoa .n1 {
+  left: -18vw;
+  top: -22vh;
+  width: 72vw;
+  height: 70vh;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--secundaria) 55%, transparent), transparent);
+  animation-name: deriva-1;
+  animation-duration: 34s;
+}
+
+.nevoa .n2 {
+  right: -20vw;
+  top: 4vh;
+  width: 64vw;
+  height: 66vh;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--primaria) 48%, transparent), transparent);
+  animation-name: deriva-2;
+  animation-duration: 41s;
+}
+
+.nevoa .n3 {
+  left: 18vw;
+  top: 30vh;
+  width: 48vw;
+  height: 52vh;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--terciaria) 42%, transparent), transparent);
+  animation-name: deriva-3;
+  animation-duration: 27s;
+}
+
+.nevoa .n4 {
+  left: 52vw;
+  top: -14vh;
+  width: 34vw;
+  height: 40vh;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ok) 26%, transparent), transparent);
+  animation-name: deriva-4;
+  animation-duration: 23s;
+}
+
+/* A faixa de baixo: névoa larga rente ao chão da tela. */
+.nevoa .n5 {
+  left: -30vw;
+  bottom: -30vh;
+  width: 160vw;
+  height: 62vh;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--secundaria) 30%, color-mix(in srgb, var(--primaria) 30%, transparent)), transparent);
+  animation-name: deriva-5;
+  animation-duration: 46s;
+}
+
+@keyframes deriva-1 {
+  to {
+    transform: translate(26vw, 18vh) scale(1.15) rotate(14deg);
+  }
+}
+
+@keyframes deriva-2 {
+  to {
+    transform: translate(-30vw, 22vh) scale(0.85) rotate(-18deg);
+  }
+}
+
+@keyframes deriva-3 {
+  to {
+    transform: translate(34vw, -20vh) scale(1.25);
+  }
+}
+
+@keyframes deriva-4 {
+  to {
+    transform: translate(-40vw, 46vh) scale(1.4) rotate(30deg);
+  }
+}
+
+@keyframes deriva-5 {
+  to {
+    transform: translate(24vw, -6vh) scale(1.1, 0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nevoa span {
+    animation: none;
+  }
 }
 
 .pagina {
