@@ -320,6 +320,13 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		info, err = conferirRTSP(ctx, g, pedido.QtdCanais)
+		if errors.Is(err, digest.ErrSenhaRecusada) {
+			// A API HTTP já aceitou essa senha: o mais provável é falta de
+			// permissão de ver vídeo. O detalhe ajuda a separar os casos.
+			s.log.Printf("cadastro %s: %v", g.Endereco, err)
+			erroJSON(w, http.StatusBadGateway, "O gravador aceitou a senha na API, mas recusou no vídeo. Confira se esse usuário pode ver o ao vivo (permissão de monitorar) no gravador, ou use o admin. Detalhe: "+err.Error())
+			return
+		}
 		if err != nil {
 			erroJSON(w, http.StatusBadGateway, aovivo.Mensagem(err, g))
 			return

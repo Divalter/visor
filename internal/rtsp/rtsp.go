@@ -165,13 +165,19 @@ func (s *Sessao) pedir(metodo, url string, extra map[string]string) (*resposta, 
 			return nil, err
 		}
 		if r.status == 401 {
-			// Uma tentativa assinada só: 401 de novo é senha recusada.
-			if tentativa > 0 {
-				return nil, digest.ErrSenhaRecusada
-			}
 			d, err := digest.LerDesafios(r.cab.Values("Www-Authenticate"))
 			if err != nil {
 				return nil, err
+			}
+			// Uma tentativa assinada só: 401 de novo é senha recusada, a não
+			// ser que o aparelho diga que só o nonce venceu (stale).
+			if tentativa > 0 && !(d.Stale && tentativa < 3) {
+				nonce := "o mesmo nonce"
+				if s.desafio != nil && d.Nonce != s.desafio.Nonce {
+					nonce = "nonce novo"
+				}
+				return nil, fmt.Errorf("%w (RTSP %s assinado com %s: o aparelho respondeu 401 de novo, %s, realm %q)",
+					digest.ErrSenhaRecusada, metodo, d.Esquema, nonce, d.Realm)
 			}
 			s.desafio, s.nc = &d, 0
 			continue

@@ -39,6 +39,9 @@ type Desafio struct {
 	Opaque    string
 	Algoritmo string
 	Qop       string
+	// Stale: o nonce venceu, mas a senha estava certa (RFC 7616, 3.3);
+	// assinar de novo com o nonce novo não é uma tentativa errada.
+	Stale bool
 }
 
 // LerDesafios escolhe, entre os cabeçalhos WWW-Authenticate, o Digest; Basic
@@ -62,6 +65,8 @@ func LerDesafios(cabecalhos []string) (Desafio, error) {
 					d.Algoritmo = v
 				case "qop":
 					d.Qop = v
+				case "stale":
+					d.Stale = strings.EqualFold(v, "true")
 				}
 			}
 			return d, nil

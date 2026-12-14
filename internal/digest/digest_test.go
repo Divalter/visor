@@ -54,3 +54,14 @@ func TestEscolhaDoEsquema(t *testing.T) {
 		t.Fatal(a)
 	}
 }
+
+func TestStale(t *testing.T) {
+	d, err := LerDesafios([]string{`Digest realm="Login to X", nonce="2", stale=TRUE`})
+	if err != nil || !d.Stale || d.Nonce != "2" {
+		t.Fatalf("%+v %v", d, err)
+	}
+	d, _ = LerDesafios([]string{`Digest realm="Login to X", nonce="2"`})
+	if d.Stale {
+		t.Fatal("stale sem estar no desafio")
+	}
+}
