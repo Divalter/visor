@@ -5,7 +5,8 @@ import type { Cadastro, EstadoTela, Gravacao, Gravador, Trecho } from './api'
 import { assistir, mseDisponivel, Reprodutor, tipos } from './aovivo'
 import type { EstadoCamera, PedidoCamera } from './aovivo'
 import { duracao, horaGravador, tamanho } from './formato'
-import { useSituacao } from './situacao'
+import Descoberta from './Descoberta'
+import type { AbaPainel } from './Descoberta'
 import Configuracao from './Configuracao'
 
 // useAcao roda uma chamada guardando a mensagem de erro e o "ocupado".
@@ -29,255 +30,20 @@ export function useAcao(): [string, boolean, (f: () => Promise<unknown>) => Prom
 }
 
 export default function Gravadores({ estado }: { estado: EstadoTela }) {
-  const [aberto, setAberto] = useState<string | null>(null)
-  const [editando, setEditando] = useState<{ gravador?: Gravador; inicial?: Partial<Cadastro> } | null>(null)
-  const [erro, , rodar] = useAcao()
-
-  const [filtro, setFiltro] = useState<'todos' | 'no-ar' | 'fora'>('todos')
-  const [busca, setBusca] = useState('')
-  const sit = useSituacao(estado.gravadores.map((g) => g.id).join(','), estado.cofre.aberto && !aberto && !editando)
+  const [aberto, setAberto] = useState<{ id: string; aba: AbaPainel } | null>(null)
 
   if (!estado.cofre.aberto) return <Cofre existe={estado.cofre.existe} />
 
-  const atual = estado.gravadores.find((g) => g.id === aberto)
-  const noAr = estado.gravadores.filter((g) => sit?.[g.id]?.online).length
-  const fora = sit ? estado.gravadores.filter((g) => sit[g.id] && !sit[g.id].online).length : 0
-  const termo = busca.trim().toLowerCase()
-  const lista = estado.gravadores.filter((g) => {
-    if (filtro === 'no-ar' && !sit?.[g.id]?.online) return false
-    if (filtro === 'fora' && !(sit?.[g.id] && !sit[g.id].online)) return false
-    return !termo || [g.nome, g.endereco, g.modelo ?? ''].some((x) => x.toLowerCase().includes(termo))
-  })
+  const atual = aberto && estado.gravadores.find((g) => g.id === aberto.id)
   return (
     <>
       <Gravacoes gravacoes={estado.gravacoes} gravadores={estado.gravadores} pasta={estado.pastaGravacoes} />
       {atual ? (
-        <Painel gravador={atual} gravacoes={estado.gravacoes} voltar={() => setAberto(null)} />
-      ) : editando ? (
-        <FormGravador gravador={editando.gravador} inicial={editando.inicial} fechar={() => setEditando(null)} />
+        <Painel key={atual.id + aberto.aba} gravador={atual} abaInicial={aberto.aba} gravacoes={estado.gravacoes} voltar={() => setAberto(null)} />
       ) : (
-        <>
-          <div className="barra-acoes">
-            <button type="button" onClick={() => setEditando({})}>
-              Cadastrar gravador
-            </button>
-            <TrocarSenha />
-            <button type="button" className="secundario" onClick={() => void rodar(api.fecharCofre)}>
-              Trancar o cofre
-            </button>
-          </div>
-          {erro && <p className="erro">{erro}</p>}
-          {estado.gravadores.length === 0 ? (
-            <p className="vazio">Nenhum gravador cadastrado. Cadastre o primeiro com o endereço, o usuário e a senha dele.</p>
-          ) : (
-            <div className="barra-acoes filtros">
-              <div className="chips" role="group" aria-label="Filtrar gravadores">
-                {(
-                  [
-                    ['todos', `Todos (${estado.gravadores.length})`],
-                    ['no-ar', `No ar (${noAr})`],
-                    ['fora', `Fora do ar (${fora})`],
-                  ] as const
-                ).map(([k, r]) => (
-                  <button key={k} type="button" className={`chip${filtro === k ? ' ativo' : ''}`} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>
-                    {r}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="search"
-                className="busca-texto"
-                aria-label="Procurar gravador"
-                placeholder="Procurar por nome, IP ou modelo"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-              />
-            </div>
-          )}
-          {estado.gravadores.length > 0 && lista.length === 0 && <p className="vazio">Nenhum gravador com esse filtro.</p>}
-          <div className="grade-gravadores">
-            {lista.map((g) => (
-              <CartaoGravador
-                key={g.id}
-                gravador={g}
-                situacao={sit?.[g.id]}
-                abrir={() => setAberto(g.id)}
-                editar={() => setEditando({ gravador: g })}
-              />
-            ))}
-          </div>
-          <BuscaRede
-            nomeDe={(id) => estado.gravadores.find((g) => g.id === id)?.nome ?? ''}
-            cadastrar={(a) => setEditando({ inicial: { endereco: a.ip, nome: a.nome || a.modelo || '' } })}
-          />
-        </>
+        <Descoberta estado={estado} abrir={(id, aba) => setAberto({ id, aba })} />
       )}
     </>
-  )
-}
-
-const REDES_GUARDADAS = 'visor.redes'
-
-function lerRedesGuardadas(): string {
-  try {
-    return localStorage.getItem(REDES_GUARDADAS) ?? localStorage.getItem('davlivre.redes') ?? '' // nome antigo (ADR 0010)
-  } catch {
-    return ''
-  }
-}
-
-// BuscaRede procura gravadores e câmeras: na rede local (ONVIF em multicast)
-// ou varrendo as redes que a pessoa informar, inclusive as roteadas.
-function BuscaRede({ nomeDe, cadastrar }: { nomeDe: (id: string) => string; cadastrar: (a: api.AparelhoRede) => void }) {
-  const [achados, setAchados] = useState<api.AchadoVarredura[] | null>(null)
-  const [redes, setRedes] = useState(lerRedesGuardadas)
-  const [v, setV] = useState<api.Varredura | null>(null)
-  const [erro, ocupado, rodar] = useAcao()
-
-  // Sugere as redes deste computador se nada foi guardado; retoma uma
-  // varredura em andamento (a tela pode ter sido recarregada).
-  useEffect(() => {
-    if (!lerRedesGuardadas())
-      api
-        .redesLocais()
-        .then((rs) => setRedes((atual) => atual || rs.join(', ')))
-        .catch(() => {})
-    api
-      .varredura()
-      .then((x) => {
-        if (x.total > 0) {
-          setV(x)
-          setAchados(x.achados)
-        }
-      })
-      .catch(() => {})
-  }, [])
-
-  const rodando = v?.rodando ?? false
-  useEffect(() => {
-    if (!rodando) return
-    const t = setInterval(() => {
-      api
-        .varredura()
-        .then((x) => {
-          setV(x)
-          setAchados(x.achados)
-        })
-        .catch(() => {})
-    }, 1000)
-    return () => clearInterval(t)
-  }, [rodando])
-
-  const varrer = () =>
-    void rodar(async () => {
-      try {
-        localStorage.setItem(REDES_GUARDADAS, redes)
-      } catch {
-        // sem armazenamento local: só não lembra
-      }
-      const x = await api.varrer(redes)
-      setV(x)
-      setAchados(x.achados)
-    })
-
-  return (
-    <section className="cartao">
-      <h2>Buscar na rede</h2>
-      <label className="campo">
-        <span>Redes para varrer</span>
-        <textarea
-          aria-label="Redes para varrer"
-          rows={2}
-          value={redes}
-          disabled={rodando}
-          placeholder="10.37.50.0/24, 192.168.0.0/16, 10.*.50.1-20"
-          onChange={(e) => setRedes(e.target.value)}
-        />
-        <small className="fraco">
-          Separe por vírgula ou linha. Aceita rede (10.37.50.0/24), faixa (10.37.50.1-50 ou 10.37.50.1-10.37.51.20), curinga
-          por octeto (10.*.50.2 = o .2 de toda loja) e redes roteadas. Até 65.536 endereços por vez.
-        </small>
-      </label>
-      <p className="fraco">
-        Em cada endereço, o Visor só testa se as portas 80, 554 e 37777 estão abertas, pergunta pelo ONVIF e lê o nome que a API
-        HTTP mostra antes do login. <strong>Nenhuma senha é enviada.</strong> Varra só redes que você administra: uma varredura
-        grande pode disparar alarmes de segurança.
-      </p>
-      <div className="acoes">
-        {rodando ? (
-          <button type="button" className="secundario" onClick={() => void api.pararVarredura().then(setV)}>
-            Parar
-          </button>
-        ) : (
-          <button type="button" disabled={ocupado || !redes.trim()} onClick={varrer}>
-            Varrer
-          </button>
-        )}
-        <button
-          type="button"
-          className="secundario"
-          disabled={ocupado || rodando}
-          onClick={() =>
-            void rodar(async () => {
-              setV(null)
-              setAchados(await api.buscarRede())
-            })
-          }
-        >
-          {ocupado && !v ? 'Procurando…' : 'Só a rede local (ONVIF)'}
-        </button>
-      </div>
-      {v && v.total > 0 && (
-        <div className="progresso-varredura">
-          <progress max={v.total} value={v.feitos} />
-          <span className="fraco">
-            {v.feitos.toLocaleString('pt-BR')} de {v.total.toLocaleString('pt-BR')} endereços
-            {v.duracaoMs > 0 && ` · ${duracao(v.duracaoMs)}`}
-            {!v.rodando && (v.parada ? ' · parada' : ' · terminada')}
-          </span>
-        </div>
-      )}
-      {erro && <p className="erro">{erro}</p>}
-      {achados && achados.length === 0 && !rodando && <p className="vazio">Nenhum aparelho encontrado.</p>}
-      {achados && achados.length > 0 && (
-        <table className="info">
-          <thead>
-            <tr>
-              <th>Endereço</th>
-              <th>Nome</th>
-              <th>Modelo</th>
-              <th>Portas</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {achados.map((a) => (
-              <tr key={a.ip + (a.enderecos?.[0] ?? '')}>
-                <td>{a.ip}</td>
-                <td>
-                  {a.nome || '—'}
-                  {a.realm && <div className="fraco">{a.realm}</div>}
-                </td>
-                <td>{[a.fabricante, a.modelo].filter(Boolean).join(' ') || '—'}</td>
-                <td>
-                  {a.portas?.join(', ') ?? ''}
-                  {a.enderecos?.length ? `${a.portas?.length ? ' · ' : ''}ONVIF` : ''}
-                </td>
-                <td>
-                  {a.cadastrado ? (
-                    <span className="fraco">Já cadastrado: {nomeDe(a.cadastrado)}</span>
-                  ) : (
-                    <button type="button" className="secundario" onClick={() => cadastrar(a)}>
-                      Cadastrar
-                    </button>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
   )
 }
 
@@ -327,7 +93,7 @@ export function Cofre({ existe }: { existe: boolean }) {
   )
 }
 
-function TrocarSenha() {
+export function TrocarSenha() {
   const [aberto, setAberto] = useState(false)
   const [atual, setAtual] = useState('')
   const [nova, setNova] = useState('')
@@ -335,7 +101,7 @@ function TrocarSenha() {
   const [ok, setOk] = useState(false)
   if (!aberto)
     return (
-      <button type="button" className="secundario" onClick={() => setAberto(true)}>
+      <button type="button" className="secundario pequeno" onClick={() => setAberto(true)}>
         Trocar a senha mestra
       </button>
     )
@@ -367,65 +133,17 @@ function TrocarSenha() {
   )
 }
 
-function Selo({ situacao: st }: { situacao?: api.Situacao }) {
-  if (!st) return <span className="selo">Conferindo…</span>
-  return st.online ? (
-    <span className="selo ok" title={`Respondeu em ${st.ms} ms`}>
-      No ar
-    </span>
-  ) : (
-    <span className="selo erro">Fora do ar</span>
-  )
-}
-
-function CartaoGravador({
-  gravador: g,
-  situacao: st,
-  abrir,
-  editar,
+export function FormGravador({
+  gravador,
+  inicial,
+  fechar,
+  classe = 'cartao',
 }: {
-  gravador: Gravador
-  situacao?: api.Situacao
-  abrir: () => void
-  editar: () => void
+  gravador?: Gravador
+  inicial?: Partial<Cadastro>
+  fechar: () => void
+  classe?: string
 }) {
-  const [erro, , rodar] = useAcao()
-  return (
-    <article className="cartao gravador" aria-label={g.nome}>
-      <header className="cartao-topo">
-        <div>
-          <strong>{g.nome}</strong>
-          <div className="fraco">{g.modelo}</div>
-        </div>
-        <Selo situacao={st} />
-      </header>
-      <p className="fraco">
-        {g.endereco} · {g.canais.length} {g.canais.length === 1 ? 'câmera' : 'câmeras'} · usuário {g.usuario}
-        {g.semCgi && ' · só vídeo'}
-      </p>
-      <div className="acoes">
-        <button type="button" onClick={abrir}>
-          Abrir
-        </button>
-        <button type="button" className="secundario" onClick={editar}>
-          Editar
-        </button>
-        <button
-          type="button"
-          className="secundario"
-          onClick={() => {
-            if (window.confirm(`Tirar "${g.nome}" do cofre?`)) void rodar(() => api.excluirGravador(g.id))
-          }}
-        >
-          Excluir
-        </button>
-      </div>
-      {erro && <p className="erro">{erro}</p>}
-    </article>
-  )
-}
-
-function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inicial?: Partial<Cadastro>; fechar: () => void }) {
   const [c, setC] = useState<Cadastro>({
     nome: gravador?.nome ?? inicial?.nome ?? '',
     endereco: gravador?.endereco ?? inicial?.endereco ?? '',
@@ -465,7 +183,7 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
 
   if (avisos)
     return (
-      <section className="cartao">
+      <section className={classe}>
         <h2>Gravador salvo</h2>
         {avisos.length === 0 ? <p>O gravador respondeu e as câmeras foram lidas.</p> : avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
         <button type="button" onClick={fechar}>
@@ -476,7 +194,7 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
 
   return (
     <form
-      className="cartao"
+      className={classe}
       onSubmit={(e) => {
         e.preventDefault()
         void rodar(async () => {
@@ -614,8 +332,18 @@ function Gravacoes({ gravacoes, gravadores, pasta }: { gravacoes: Gravacao[]; gr
 
 const LAYOUTS = [1, 4, 9, 16]
 
-function Painel({ gravador: g, gravacoes, voltar }: { gravador: Gravador; gravacoes: Gravacao[]; voltar: () => void }) {
-  const [aba, setAba] = useState<'aovivo' | 'gravacoes' | 'config'>('aovivo')
+function Painel({
+  gravador: g,
+  gravacoes,
+  voltar,
+  abaInicial = 'aovivo',
+}: {
+  gravador: Gravador
+  gravacoes: Gravacao[]
+  voltar: () => void
+  abaInicial?: AbaPainel
+}) {
+  const [aba, setAba] = useState<AbaPainel>(g.semCgi && abaInicial === 'config' ? 'aovivo' : abaInicial)
   const [foco, setFoco] = useState<number | null>(null)
   const [layout, setLayout] = useState(() => (g.canais.length <= 1 ? 1 : g.canais.length <= 4 ? 4 : g.canais.length <= 9 ? 9 : 16))
   const [pagina, setPagina] = useState(0)

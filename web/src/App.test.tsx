@@ -132,7 +132,11 @@ describe('Gravadores', () => {
     })
     render(<App />)
     const cartao = await screen.findByRole('article', { name: 'Loja 1' })
-    expect(cartao).toHaveTextContent('10.0.0.5 · 2 câmeras')
+    expect(cartao).toHaveTextContent('10.0.0.5:80')
+    expect(cartao).toHaveTextContent('2 câmeras · NVR-TESTE')
+    // Um clique mostra os detalhes ao lado.
+    fireEvent.click(cartao)
+    expect(screen.getByRole('complementary', { name: 'Detalhes do gravador' })).toHaveTextContent('HTTP 80 · RTSP 554')
     fireEvent.click(screen.getByRole('button', { name: 'Abrir' }))
     expect(await screen.findByText('1. Portão')).toBeInTheDocument()
     expect(screen.getByText('2. Fundos')).toBeInTheDocument()
@@ -156,12 +160,17 @@ describe('Gravadores', () => {
       },
     )
     render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Buscar na rede' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Só a rede local (ONVIF)' }))
-    expect(await screen.findByText('Já cadastrado: Loja 1')).toBeInTheDocument()
+    // O já cadastrado não aparece de novo; o outro vira cartão "Novo".
+    const novo = await screen.findByRole('article', { name: 'Depósito' })
+    expect(novo).toHaveTextContent('Novo')
+    expect(screen.getAllByRole('article')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: 'Novos na rede (1)' })).toBeInTheDocument()
     const init = chamadas.find((c) => c.url === '/api/rede/buscar')?.init ?? {}
     expect(init.method).toBe('POST')
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }))
-    expect(await screen.findByRole('heading', { name: 'Cadastrar gravador' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Cadastrar gravador' })).toBeInTheDocument()
     expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('10.0.0.9')
     expect(screen.getByLabelText('Nome')).toHaveValue('Depósito')
   })
@@ -192,7 +201,7 @@ describe('Painel novo', () => {
       '/api/rede/testar': { parece: true, ms: 40, achado: { ip: '10.0.0.9', portas: [80, 554], realm: 'Login to XYZ' } },
     })
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar gravador' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar por IP' }))
     fireEvent.change(screen.getByLabelText('Endereço (IP ou nome)'), { target: { value: '10.0.0.9' } })
     fireEvent.click(screen.getByRole('button', { name: 'Testar conexão' }))
     expect(await screen.findByRole('status')).toHaveTextContent('Respondeu nas portas 80, 554 · identifica-se como “Login to XYZ”')
@@ -207,6 +216,12 @@ describe('Painel novo', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Ao vivo' }))
     expect(screen.getByText(/Escolha câmeras na lista/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Todas as câmeras de Loja 1' }))
+    // Os gravadores vêm recolhidos: expande o Depósito para escolher a câmera.
+    expect(screen.queryByRole('button', { name: '01 · Doca' })).toBeNull()
+    const expandir = screen.getByRole('button', { name: /^Depósito/ })
+    expect(expandir).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(expandir)
+    expect(expandir).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(screen.getByRole('button', { name: '01 · Doca' }))
     expect(screen.getByRole('button', { name: 'Abrir Doca (Depósito)' })).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: /^Abrir / })).toHaveLength(3)
@@ -219,6 +234,23 @@ describe('Painel novo', () => {
     // Tirar uma câmera.
     fireEvent.click(screen.getByRole('button', { name: '01 · Doca' }))
     expect(screen.getAllByRole('button', { name: /^Abrir / })).toHaveLength(2)
+  })
+})
+
+describe('Tema', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('troca entre claro e escuro e lembra a escolha', async () => {
+    localStorage.setItem('visor.tema', 'claro')
+    simular({ arquivos: [], cofre: { existe: true, aberto: true }, gravadores: [], gravacoes: [] })
+    render(<App />)
+    const sw = await screen.findByRole('switch', { name: 'Tema escuro' })
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    await waitFor(() => expect(document.documentElement.dataset.tema).toBe('claro'))
+    fireEvent.click(sw)
+    expect(sw).toHaveAttribute('aria-checked', 'true')
+    await waitFor(() => expect(document.documentElement.dataset.tema).toBe('escuro'))
+    expect(localStorage.getItem('visor.tema')).toBe('escuro')
   })
 })
 
@@ -244,18 +276,27 @@ describe('Varredura de redes', () => {
       },
     )
     render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Buscar na rede' }))
     const campo = await screen.findByLabelText('Redes para varrer')
     await waitFor(() => expect(campo).toHaveValue('10.0.5.0/24'))
     fireEvent.change(campo, { target: { value: '10.*.50.2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Varrer' }))
-    expect(await screen.findByText('Login to ABC123')).toBeInTheDocument()
-    expect(screen.getByText('80, 554, 37777')).toBeInTheDocument()
+    const novo = await screen.findByRole('article', { name: 'Login to ABC123' })
+    expect(novo).toHaveTextContent('Portas 80, 554, 37777')
+    expect(novo).toHaveTextContent('10.37.50.2')
     expect(screen.getByText(/256 de 256 endereços/)).toBeInTheDocument()
     const init = chamadas.find((c) => c.url === '/api/rede/varrer')?.init ?? {}
     expect(init.body).toBe(JSON.stringify({ redes: '10.*.50.2' }))
     expect(localStorage.getItem('visor.redes')).toBe('10.*.50.2')
-    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar' }))
+    // Clicar no cartão mostra o que se sabe dele, sem login.
+    fireEvent.click(novo)
+    expect(screen.getByRole('complementary', { name: 'Detalhes do gravador' })).toHaveTextContent('Login to ABC123')
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar este gravador' }))
+    expect(screen.getByRole('dialog', { name: 'Cadastrar gravador' })).toBeInTheDocument()
     expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('10.37.50.2')
+    // Esc fecha o modal.
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
@@ -279,7 +320,7 @@ describe('Cadastro sem CGI', () => {
       }),
     )
     render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar gravador' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar por IP' }))
     fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Tiradentes' } })
     fireEvent.change(screen.getByLabelText('Endereço (IP ou nome)'), { target: { value: '10.0.0.9' } })
     fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'x' } })

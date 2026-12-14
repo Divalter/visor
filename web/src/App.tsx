@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import * as api from './api'
 import type { Arquivo, EstadoTela, Info, Saida } from './api'
 import AoVivo from './AoVivo'
+import { IconeArquivo, IconeCamera, IconeGravador, IconeLua, IconeRede, IconeSol } from './icones'
+import { useTema } from './tema'
 import Gravadores, { Cofre } from './Gravadores'
 import { duracao, horaGravador, navegadorToca, tamanho } from './formato'
 
@@ -60,6 +62,7 @@ export default function App() {
   const [fechado, setFechado] = useState(false)
   const entrada = useRef<HTMLInputElement>(null)
   const [redes, setRedes] = useState<string[]>([])
+  const [tema, setTema] = useTema()
   useEffect(() => {
     api
       .redesLocais()
@@ -101,17 +104,46 @@ export default function App() {
 
   return (
     <main className="pagina">
-      <header className="topo">
-        <div>
-          <h1>Visor</h1>
-          <p className="sub">Câmeras e gravações dos gravadores, e vídeos .dav. Tudo fica neste computador.</p>
+      <header className="topo vidro">
+        <div className="topo-esq">
+          <div className="marca">
+            <span className="marca-icone">
+              <IconeCamera tamanho={20} />
+            </span>
+            <span className="marca-nome">Visor</span>
+            <span className="marca-selo">Linux</span>
+          </div>
+          <nav className="abas principal" role="tablist" aria-label="Navegação principal">
+            <button type="button" role="tab" aria-selected={aba === 'gravadores'} onClick={() => setAba('gravadores')}>
+              <IconeGravador /> Gravadores
+            </button>
+            <button type="button" role="tab" aria-selected={aba === 'aovivo'} onClick={() => setAba('aovivo')}>
+              <IconeCamera /> Ao vivo
+            </button>
+            <button type="button" role="tab" aria-selected={aba === 'arquivos'} onClick={() => setAba('arquivos')}>
+              <IconeArquivo /> Arquivos .dav{arquivos.length > 0 && ` (${arquivos.length})`}
+            </button>
+          </nav>
         </div>
         <div className="topo-acoes">
           {redes.length > 0 && (
             <span className="chip-rede mono" title="Redes deste computador">
-              {redes.join(' · ')}
+              <IconeRede tamanho={14} /> {redes.join(' · ')}
             </span>
           )}
+          <button
+            type="button"
+            role="switch"
+            className="tema"
+            aria-checked={tema === 'escuro'}
+            aria-label="Tema escuro"
+            title={tema === 'escuro' ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}
+            onClick={() => setTema(tema === 'escuro' ? 'claro' : 'escuro')}
+          >
+            <span className="tema-trilho">
+              <span className="tema-bola">{tema === 'escuro' ? <IconeLua tamanho={14} /> : <IconeSol tamanho={14} />}</span>
+            </span>
+          </button>
           <button type="button" className="secundario" onClick={() => void fechar()}>
             Fechar o Visor
           </button>
@@ -124,17 +156,6 @@ export default function App() {
         </p>
       )}
 
-      <nav className="abas principal" role="tablist">
-        <button type="button" role="tab" aria-selected={aba === 'gravadores'} onClick={() => setAba('gravadores')}>
-          Gravadores
-        </button>
-        <button type="button" role="tab" aria-selected={aba === 'aovivo'} onClick={() => setAba('aovivo')}>
-          Ao vivo
-        </button>
-        <button type="button" role="tab" aria-selected={aba === 'arquivos'} onClick={() => setAba('arquivos')}>
-          Arquivos .dav{arquivos.length > 0 && ` (${arquivos.length})`}
-        </button>
-      </nav>
 
       {aba === 'gravadores' ? (
         <Gravadores estado={estado} />

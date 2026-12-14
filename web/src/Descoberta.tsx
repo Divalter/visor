@@ -1,0 +1,527 @@
+// Tela de gravadores: cadastrados e achados na rede numa só grade, filtro e
+// busca, painel lateral com o escolhido e cadastro num modal.
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import * as api from './api'
+import type { Cadastro, EstadoTela, Gravador } from './api'
+import { FormGravador, TrocarSenha, useAcao } from './Gravadores'
+import { duracao } from './formato'
+import { IconeAjuste, IconeBusca, IconeGravador, IconeHistorico, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
+import { useSituacao } from './situacao'
+
+export type AbaPainel = 'aovivo' | 'gravacoes' | 'config'
+
+type Filtro = 'todos' | 'no-ar' | 'novos' | 'fora'
+type Escolhido = { tipo: 'gravador'; id: string } | { tipo: 'novo'; ip: string }
+
+const REDES_GUARDADAS = 'visor.redes'
+
+function lerRedesGuardadas(): string {
+  try {
+    return localStorage.getItem(REDES_GUARDADAS) ?? localStorage.getItem('davlivre.redes') ?? '' // nome antigo (ADR 0010)
+  } catch {
+    return ''
+  }
+}
+
+// Modal acessível: fundo desfocado, Esc fecha, foco no primeiro campo.
+export function Modal({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: ReactNode }) {
+  const caixa = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null
+    caixa.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus()
+    const tecla = (e: KeyboardEvent) => e.key === 'Escape' && fechar()
+    document.addEventListener('keydown', tecla)
+    return () => {
+      document.removeEventListener('keydown', tecla)
+      antes?.focus()
+    }
+  }, [fechar])
+  return (
+    <div className="modal-fundo" onMouseDown={(e) => e.target === e.currentTarget && fechar()}>
+      <div ref={caixa} className="modal vidro" role="dialog" aria-modal="true" aria-label={titulo}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Selo({ situacao: st, novo }: { situacao?: api.Situacao; novo?: boolean }) {
+  if (novo) return <span className="selo aviso-selo">Novo</span>
+  if (!st) return <span className="selo">Conferindo…</span>
+  return st.online ? (
+    <span className="selo ok" title={`Respondeu em ${st.ms} ms`}>
+      No ar
+    </span>
+  ) : (
+    <span className="selo erro">Fora do ar</span>
+  )
+}
+
+const nomeAchado = (a: api.AchadoVarredura) => a.nome || a.modelo || a.realm || `Aparelho em ${a.ip}`
+
+export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abrir: (id: string, aba: AbaPainel) => void }) {
+  const gravadores = estado.gravadores
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [busca, setBusca] = useState('')
+  const [escolhido, setEscolhido] = useState<Escolhido | null>(null)
+  const [modal, setModal] = useState<{ gravador?: Gravador; inicial?: Partial<Cadastro> } | null>(null)
+  const [varrendo, setVarrendo] = useState(false) // painel de busca aberto
+  const [achados, setAchados] = useState<api.AchadoVarredura[]>([])
+  const [erro, , rodar] = useAcao()
+  const sit = useSituacao(gravadores.map((g) => g.id).join(','), !modal)
+
+  const enderecos = new Set(gravadores.map((g) => g.endereco))
+  const novos = achados.filter((a) => !enderecos.has(a.ip))
+  const noAr = gravadores.filter((g) => sit?.[g.id]?.online).length
+  const fora = sit ? gravadores.filter((g) => sit[g.id] && !sit[g.id].online).length : 0
+  const termo = busca.trim().toLowerCase()
+  const bate = (...xs: (string | undefined)[]) => !termo || xs.some((x) => x?.toLowerCase().includes(termo))
+  const listaG = gravadores.filter((g) => {
+    if (filtro === 'novos') return false
+    if (filtro === 'no-ar' && !sit?.[g.id]?.online) return false
+    if (filtro === 'fora' && !(sit?.[g.id] && !sit[g.id].online)) return false
+    return bate(g.nome, g.endereco, g.modelo)
+  })
+  const listaN = filtro === 'todos' || filtro === 'novos' ? novos.filter((a) => bate(a.nome, a.ip, a.modelo, a.realm)) : []
+
+  const gEsc = escolhido?.tipo === 'gravador' ? gravadores.find((g) => g.id === escolhido.id) : undefined
+  const nEsc = escolhido?.tipo === 'novo' ? novos.find((a) => a.ip === escolhido.ip) : undefined
+  const cadastrarNovo = (a: api.AchadoVarredura) =>
+    setModal({ inicial: { endereco: a.ip, nome: a.nome || a.modelo || '' } })
+
+  const chips: [Filtro, string][] = [
+    ['todos', `Todos (${gravadores.length + novos.length})`],
+    ['no-ar', `No ar (${noAr})`],
+    ['novos', `Novos na rede (${novos.length})`],
+    ['fora', `Fora do ar (${fora})`],
+  ]
+
+  return (
+    <div className="descoberta">
+      <section className="cartao vidro cabeca" aria-labelledby="titulo-descoberta">
+        <div className="cabeca-topo">
+          <div>
+            <h2 id="titulo-descoberta" className="titulo-grande">
+              Gravadores
+            </h2>
+            <p className="fraco">
+              {gravadores.length} {gravadores.length === 1 ? 'cadastrado' : 'cadastrados'} · {noAr} no ar
+              {novos.length > 0 && ` · ${novos.length} ${novos.length === 1 ? 'novo' : 'novos'} na rede`} · situação conferida a
+              cada 30 s, sem login
+            </p>
+          </div>
+          <div className="acoes">
+            <button type="button" className="secundario com-icone" onClick={() => setModal({})}>
+              <IconeMais /> Cadastrar por IP
+            </button>
+            <button type="button" className="com-icone" aria-expanded={varrendo} onClick={() => setVarrendo(!varrendo)}>
+              <IconeRadar /> Buscar na rede
+            </button>
+          </div>
+        </div>
+        {varrendo && <PainelBusca aoAchar={setAchados} />}
+        <div className="cabeca-filtros">
+          <div className="chips" role="group" aria-label="Filtrar gravadores">
+            {chips.map(([k, r]) => (
+              <button key={k} type="button" className={`chip${filtro === k ? ' ativo' : ''}`} aria-pressed={filtro === k} onClick={() => setFiltro(k)}>
+                {r}
+              </button>
+            ))}
+          </div>
+          <label className="busca-pilula">
+            <IconeBusca />
+            <input
+              type="search"
+              aria-label="Procurar gravador"
+              placeholder="Filtrar por nome, IP ou modelo…"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+          </label>
+        </div>
+      </section>
+
+      <div className="descoberta-corpo">
+        <section className="grade-gravadores" aria-label="Gravadores">
+          {listaG.map((g) => (
+            <article
+              key={g.id}
+              className={`cartao vidro dispositivo${gEsc?.id === g.id ? ' escolhido' : ''}`}
+              aria-label={g.nome}
+              aria-current={gEsc?.id === g.id}
+              tabIndex={0}
+              onClick={() => setEscolhido({ tipo: 'gravador', id: g.id })}
+              onDoubleClick={() => abrir(g.id, 'aovivo')}
+              onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && setEscolhido({ tipo: 'gravador', id: g.id })}
+            >
+              <header className="dispositivo-topo">
+                <span className="dispositivo-icone">
+                  <IconeGravador tamanho={22} />
+                </span>
+                <div className="dispositivo-nome">
+                  <strong>{g.nome}</strong>
+                  <span className="fraco mono">
+                    {g.endereco}:{g.semCgi ? g.portaRtsp : g.portaHttp}
+                  </span>
+                </div>
+                <Selo situacao={sit?.[g.id]} />
+              </header>
+              <p className="fraco">
+                {g.canais.length} {g.canais.length === 1 ? 'câmera' : 'câmeras'}
+                {g.modelo && ` · ${g.modelo}`}
+                {g.semCgi && ' · só vídeo'}
+              </p>
+              <footer className="dispositivo-pe">
+                <span className="fraco mono">usuário {g.usuario}</span>
+                <button
+                  type="button"
+                  className="secundario pequeno"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    abrir(g.id, 'aovivo')
+                  }}
+                >
+                  Abrir
+                </button>
+              </footer>
+            </article>
+          ))}
+          {listaN.map((a) => (
+            <article
+              key={a.ip}
+              className={`cartao vidro dispositivo novo${nEsc?.ip === a.ip ? ' escolhido' : ''}`}
+              aria-label={nomeAchado(a)}
+              aria-current={nEsc?.ip === a.ip}
+              tabIndex={0}
+              onClick={() => setEscolhido({ tipo: 'novo', ip: a.ip })}
+              onKeyDown={(e) => e.key === 'Enter' && e.target === e.currentTarget && setEscolhido({ tipo: 'novo', ip: a.ip })}
+            >
+              <header className="dispositivo-topo">
+                <span className="dispositivo-icone">
+                  <IconeNovo tamanho={22} />
+                </span>
+                <div className="dispositivo-nome">
+                  <strong>{nomeAchado(a)}</strong>
+                  <span className="fraco mono">{a.ip}</span>
+                </div>
+                <Selo novo />
+              </header>
+              <p className="fraco">
+                {a.portas?.length ? `Portas ${a.portas.join(', ')}` : 'Respondeu ao ONVIF'}
+                {a.enderecos?.length && a.portas?.length ? ' · ONVIF' : ''}
+              </p>
+              <footer className="dispositivo-pe">
+                <span className="fraco mono">{a.realm ?? [a.fabricante, a.modelo].filter(Boolean).join(' ')}</span>
+                <button
+                  type="button"
+                  className="pequeno"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    cadastrarNovo(a)
+                  }}
+                >
+                  Cadastrar
+                </button>
+              </footer>
+            </article>
+          ))}
+          {listaG.length + listaN.length === 0 && (
+            <div className="cartao vidro vazio-grande">
+              <IconeBusca tamanho={28} />
+              <strong>{gravadores.length + novos.length === 0 ? 'Nenhum gravador ainda' : 'Nenhum gravador com esse filtro'}</strong>
+              <p className="fraco">
+                {gravadores.length + novos.length === 0
+                  ? 'Cadastre pelo IP, ou use “Buscar na rede” para achar os gravadores.'
+                  : 'Limpe a busca ou escolha outro filtro.'}
+              </p>
+            </div>
+          )}
+        </section>
+
+        <aside className="cartao vidro inspetor" aria-label="Detalhes do gravador">
+          {gEsc ? (
+            <Inspetor
+              gravador={gEsc}
+              situacao={sit?.[gEsc.id]}
+              abrir={(aba) => abrir(gEsc.id, aba)}
+              editar={() => setModal({ gravador: gEsc })}
+              excluir={() => {
+                if (window.confirm(`Tirar "${gEsc.nome}" do cofre?`)) void rodar(() => api.excluirGravador(gEsc.id)).then(() => setEscolhido(null))
+              }}
+            />
+          ) : nEsc ? (
+            <InspetorNovo achado={nEsc} cadastrar={() => cadastrarNovo(nEsc)} />
+          ) : (
+            <div className="inspetor-vazio">
+              <IconeGravador tamanho={28} />
+              <strong>Escolha um gravador</strong>
+              <p className="fraco">Clique num cartão para ver os detalhes. Dois cliques abrem as câmeras.</p>
+            </div>
+          )}
+          {erro && <p className="erro">{erro}</p>}
+          <div className="inspetor-cofre">
+            <span className="fraco">Cofre:</span>
+            <TrocarSenha />
+            <button type="button" className="secundario pequeno" onClick={() => void rodar(api.fecharCofre)}>
+              Trancar o cofre
+            </button>
+          </div>
+        </aside>
+      </div>
+
+      {modal && (
+        <Modal titulo={modal.gravador ? `Editar ${modal.gravador.nome}` : 'Cadastrar gravador'} fechar={() => setModal(null)}>
+          <FormGravador gravador={modal.gravador} inicial={modal.inicial} fechar={() => setModal(null)} classe="modal-corpo" />
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+function Inspetor({
+  gravador: g,
+  situacao: st,
+  abrir,
+  editar,
+  excluir,
+}: {
+  gravador: Gravador
+  situacao?: api.Situacao
+  abrir: (aba: AbaPainel) => void
+  editar: () => void
+  excluir: () => void
+}) {
+  const [teste, setTeste] = useState<string>('')
+  return (
+    <>
+      <div className="inspetor-topo">
+        <div className="selos">
+          {g.modelo && <span className="selo mono">{g.modelo}</span>}
+          <Selo situacao={st} />
+        </div>
+        <h3>{g.nome}</h3>
+        <p className="fraco mono">
+          {g.endereco} · HTTP {g.portaHttp} · RTSP {g.portaRtsp}
+        </p>
+      </div>
+      <div className="mini-dados">
+        <div>
+          <span className="fraco">Câmeras</span>
+          <strong>{g.canais.length}</strong>
+        </div>
+        <div>
+          <span className="fraco">Resposta</span>
+          <strong>{st?.online ? `${st.ms} ms` : '—'}</strong>
+        </div>
+      </div>
+      <div className="inspetor-acoes">
+        <button type="button" className="com-icone" onClick={() => abrir('aovivo')}>
+          <IconePlay /> Ao vivo
+        </button>
+        <button type="button" className="secundario com-icone" onClick={() => abrir('gravacoes')}>
+          <IconeHistorico /> {g.semCgi ? 'Reproduzir' : 'Gravações'}
+        </button>
+        {!g.semCgi && (
+          <button type="button" className="secundario com-icone" onClick={() => abrir('config')}>
+            <IconeAjuste /> Configurar
+          </button>
+        )}
+      </div>
+      <ul className="lista-canais">
+        {g.canais.slice(0, 16).map((c) => (
+          <li key={c.numero}>
+            <span className="mono fraco">{String(c.numero).padStart(2, '0')}</span> {c.nome || `Câmera ${c.numero}`}
+          </li>
+        ))}
+        {g.canais.length > 16 && <li className="fraco">e mais {g.canais.length - 16}…</li>}
+      </ul>
+      {teste && (
+        <p className="fraco" role="status">
+          {teste}
+        </p>
+      )}
+      <div className="acoes">
+        <button
+          type="button"
+          className="secundario"
+          onClick={() => {
+            setTeste('Testando…')
+            api
+              .testarEndereco(g.endereco, g.portaHttp, g.portaRtsp)
+              .then((t) =>
+                setTeste(
+                  t.achado.portas?.length
+                    ? `Portas ${t.achado.portas.join(', ')} abertas (${t.ms} ms)${t.achado.realm ? ` · ${t.achado.realm}` : ''}. Sem login.`
+                    : 'Nada respondeu.',
+                ),
+              )
+              .catch((e: Error) => setTeste(e.message))
+          }}
+        >
+          Testar conexão
+        </button>
+        <button type="button" className="secundario" onClick={editar}>
+          Editar
+        </button>
+        <button type="button" className="secundario perigo" onClick={excluir}>
+          Excluir
+        </button>
+      </div>
+    </>
+  )
+}
+
+function InspetorNovo({ achado: a, cadastrar }: { achado: api.AchadoVarredura; cadastrar: () => void }) {
+  return (
+    <>
+      <div className="inspetor-topo">
+        <div className="selos">
+          {a.modelo && <span className="selo mono">{a.modelo}</span>}
+          <Selo novo />
+        </div>
+        <h3>{nomeAchado(a)}</h3>
+        <p className="fraco mono">{a.ip}</p>
+      </div>
+      <table className="info">
+        <tbody>
+          {a.portas?.length ? (
+            <tr>
+              <th>Portas abertas</th>
+              <td className="mono">{a.portas.join(', ')}</td>
+            </tr>
+          ) : null}
+          {a.realm && (
+            <tr>
+              <th>Identificação</th>
+              <td className="mono">{a.realm}</td>
+            </tr>
+          )}
+          {(a.fabricante || a.modelo || a.nome) && (
+            <tr>
+              <th>ONVIF</th>
+              <td>{[a.fabricante, a.modelo, a.nome].filter(Boolean).join(' · ')}</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <p className="fraco">Achado sem login. Para ver as câmeras, cadastre com o usuário e a senha do gravador.</p>
+      <button type="button" className="com-icone" onClick={cadastrar}>
+        <IconeMais /> Cadastrar este gravador
+      </button>
+    </>
+  )
+}
+
+// PainelBusca: redes para varrer, progresso e a busca ONVIF local. Os
+// achados vão para a grade.
+function PainelBusca({ aoAchar }: { aoAchar: (a: api.AchadoVarredura[]) => void }) {
+  const [redes, setRedes] = useState(lerRedesGuardadas)
+  const [v, setV] = useState<api.Varredura | null>(null)
+  const [erro, ocupado, rodar] = useAcao()
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    if (!lerRedesGuardadas())
+      api
+        .redesLocais()
+        .then((rs) => setRedes((atual) => atual || rs.join(', ')))
+        .catch(() => {})
+    api
+      .varredura()
+      .then((x) => {
+        if (x.total > 0) {
+          setV(x)
+          aoAchar(x.achados)
+        }
+      })
+      .catch(() => {})
+  }, [aoAchar])
+
+  const rodando = v?.rodando ?? false
+  useEffect(() => {
+    if (!rodando) return
+    const t = setInterval(() => {
+      api
+        .varredura()
+        .then((x) => {
+          setV(x)
+          aoAchar(x.achados)
+        })
+        .catch(() => {})
+    }, 1000)
+    return () => clearInterval(t)
+  }, [rodando, aoAchar])
+
+  const varrer = () =>
+    void rodar(async () => {
+      setMsg('')
+      try {
+        localStorage.setItem(REDES_GUARDADAS, redes)
+      } catch {
+        // sem armazenamento local: só não lembra
+      }
+      const x = await api.varrer(redes)
+      setV(x)
+      aoAchar(x.achados)
+    })
+
+  return (
+    <div className="painel-busca">
+      <label className="campo">
+        <span>Redes para varrer</span>
+        <textarea
+          aria-label="Redes para varrer"
+          rows={2}
+          value={redes}
+          disabled={rodando}
+          placeholder="10.37.50.0/24, 192.168.0.0/16, 10.*.50.1-20"
+          onChange={(e) => setRedes(e.target.value)}
+        />
+        <small className="fraco">
+          Rede (10.37.50.0/24), faixa (10.37.50.1-50), curinga por octeto (10.*.50.2 = o .2 de toda loja) e redes roteadas. Até
+          65.536 endereços. Nenhuma senha é enviada; varra só redes que você administra.
+        </small>
+      </label>
+      <div className="acoes">
+        {rodando ? (
+          <button type="button" className="secundario" onClick={() => void api.pararVarredura().then(setV)}>
+            Parar
+          </button>
+        ) : (
+          <button type="button" disabled={ocupado || !redes.trim()} onClick={varrer}>
+            Varrer
+          </button>
+        )}
+        <button
+          type="button"
+          className="secundario"
+          disabled={ocupado || rodando}
+          onClick={() =>
+            void rodar(async () => {
+              setV(null)
+              const r = await api.buscarRede()
+              aoAchar(r)
+              setMsg(r.length === 0 ? 'Nenhum aparelho respondeu ao ONVIF na rede local.' : `${r.length} responderam ao ONVIF.`)
+            })
+          }
+        >
+          {ocupado && !v ? 'Procurando…' : 'Só a rede local (ONVIF)'}
+        </button>
+        {v && v.total > 0 && (
+          <span className="progresso-varredura">
+            <progress max={v.total} value={v.feitos} />
+            <span className="fraco">
+              {v.feitos.toLocaleString('pt-BR')} de {v.total.toLocaleString('pt-BR')} endereços
+              {v.duracaoMs > 0 && ` · ${duracao(v.duracaoMs)}`}
+              {!v.rodando && (v.parada ? ' · parada' : ' · terminada')}
+              {!v.rodando && ` · ${v.achados.length} ${v.achados.length === 1 ? 'aparelho' : 'aparelhos'}`}
+            </span>
+          </span>
+        )}
+      </div>
+      {msg && <p className="fraco">{msg}</p>}
+      {erro && <p className="erro">{erro}</p>}
+    </div>
+  )
+}

@@ -50,9 +50,18 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
 - **Lista de gravadores:** situação **No ar / Fora do ar** (só uma conexão
   TCP, sem login, a cada 30 s), filtro e busca por nome, IP ou modelo.
 - **Cadastro:** **Testar conexão** (portas, ONVIF e realm, sem senha).
-- **Visual:** topo fixo com as redes deste computador, superfícies
-  translúcidas, botões e abas em pílula, chips. Tudo em CSS local, sem
-  fonte, ícone ou script de fora.
+- **Visual "liquid glass"** em toda a tela: vidro translúcido com desfoque,
+  brilho e fundo colorido; paleta do documento de design; ícones em SVG
+  próprio; **switch de tema claro/escuro** (começa pelo do sistema e lembra
+  a escolha). Tudo em CSS local, sem fonte, ícone ou script de fora.
+- **Gravadores:** cadastrados e achados na rede numa só grade de cartões
+  (selo No ar / Fora do ar / Novo), filtros Todos, No ar, Novos na rede e
+  Fora do ar, busca; painel ao lado com detalhes, câmeras e ações (Ao vivo,
+  Gravações, Configurar, Testar conexão, Editar, Excluir); **cadastro e
+  edição num modal** (Esc fecha); "Buscar na rede" abre a varredura no
+  próprio cabeçalho.
+- **Ao vivo:** gravadores **recolhidos** na lista, com expandir para
+  escolher as câmeras e a contagem das que estão no mosaico.
 - **Aba Arquivos:** baixar o `.dav` original.
 - **`abrir`:** `--cofre` e `--gravacoes`.
 - **Por baixo:** cliente RTSP (H.264/H.265, Digest/Basic), API HTTP do

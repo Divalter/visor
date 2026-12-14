@@ -40,6 +40,14 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
   const [pagina, setPagina] = useState(0)
   const [foco, setFoco] = useState<Escolha | null>(null)
   const [aviso, setAviso] = useState('')
+  const [expandidos, setExpandidos] = useState<Set<string>>(() => new Set())
+  const expandir = (id: string) =>
+    setExpandidos((x) => {
+      const n = new Set(x)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
   const [erro, ocupado, rodar] = useAcao()
   const sit = useSituacao(gravadores.map((g) => g.id).join(','))
 
@@ -112,17 +120,35 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
         </div>
         {gravadores.map((gr) => {
           const st = sit?.[gr.id]
+          const aberto = expandidos.has(gr.id)
+          const noMosaico = escolhas.filter((e) => e.gravador === gr.id).length
           return (
-            <div key={gr.id} className="arvore-gravador">
+            <div key={gr.id} className={`arvore-gravador${aberto ? ' aberto' : ''}`}>
               <div className="arvore-topo">
-                <span className={`ponto ${st ? (st.online ? 'no-ar' : 'fora') : ''}`} title={st ? (st.online ? 'No ar' : 'Fora do ar') : 'Conferindo'} />
-                <strong>{gr.nome}</strong>
+                <button
+                  type="button"
+                  className="arvore-expandir"
+                  aria-expanded={aberto}
+                  aria-controls={`canais-${gr.id}`}
+                  onClick={() => expandir(gr.id)}
+                >
+                  <span className="seta" aria-hidden="true">
+                    ›
+                  </span>
+                  <span className={`ponto ${st ? (st.online ? 'no-ar' : 'fora') : ''}`} title={st ? (st.online ? 'No ar' : 'Fora do ar') : 'Conferindo'} />
+                  <span className="arvore-nome">
+                    <strong>{gr.nome}</strong>
+                    <span className="fraco mono">
+                      {gr.endereco} · {noMosaico > 0 ? `${noMosaico}/${gr.canais.length} no mosaico` : `${gr.canais.length} câmeras`}
+                    </span>
+                  </span>
+                </button>
                 <button type="button" className="secundario pequeno" onClick={() => todasDe(gr)} aria-label={`Todas as câmeras de ${gr.nome}`}>
                   Todas
                 </button>
               </div>
-              <span className="fraco mono">{gr.endereco}</span>
-              <ul className="arvore-canais">
+              {aberto && (
+              <ul className="arvore-canais" id={`canais-${gr.id}`}>
                 {gr.canais.map((c) => {
                   const e = { gravador: gr.id, canal: c.numero }
                   const no = escolhas.some((x) => mesma(x, e))
@@ -135,6 +161,7 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
                   )
                 })}
               </ul>
+              )}
             </div>
           )
         })}
