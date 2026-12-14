@@ -91,3 +91,15 @@ teste: um antigo e um novo.
   navegador (porta 37777), mas não para os serviços com Digest. Próximo
   teste: um usuário novo no grupo admin, criado no próprio gravador, e o
   mesmo diagnóstico no gravador novo.
+- **Mesmo dia, usuário novo `davlivre` (grupo admin) no mesmo gravador:**
+  o mesmo resultado; e o `curl --digest` (cliente independente) também
+  recebe `Invalid Authority`. Conclusão: o aparelho recusa os serviços com
+  Digest para qualquer conta; não é o davlivre. Falta achar a configuração
+  no aparelho (CGI, RTSP, modo de autenticação).
+- **2026-12-14, gravador novo `iNVD 7032` (10.147.50.2):** API HTTP
+  (`getDeviceType` → `type=iNVD 7032`) e RTSP `/cam/realmonitor` OK com
+  Digest (realm `Login to <hash>`), vídeo **H.265** no stream principal.
+  O endereço legado `user=…&password=…&stream=0.sdp` não existe: pede
+  Digest. Primeiro aparelho real em que o davlivre entra.
+- **10.28.50.150 (realm `Login to VC9G…`):** todos os usuários recusados
+  já na API (401). Senhas a conferir ou usuário bloqueado por tentativas.

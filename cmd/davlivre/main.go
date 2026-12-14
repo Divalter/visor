@@ -46,7 +46,8 @@ Uso:
   davlivre diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO
       Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um
       relatório sem a senha. Pede a senha sem mostrar (ou use DAVLIVRE_SENHA).
-      --legado: testa também o endereço RTSP antigo (user=…&password=…).
+      --legado: testa também o endereço RTSP antigo (user=…&password=…), sem
+      gastar login se o aparelho pedir Digest.
 
   davlivre versao
 

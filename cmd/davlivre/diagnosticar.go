@@ -30,7 +30,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	portaHTTP := fs.Int("porta-http", 80, "porta HTTP")
 	portaRTSP := fs.Int("porta-rtsp", 554, "porta RTSP")
 	canal := fs.Int("canal", 1, "câmera para o teste de vídeo")
-	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço)")
+	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -47,10 +47,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 			return 2
 		}
 	}
-	tentativas := 3
-	if *legado {
-		tentativas = 4
-	}
+	tentativas := 2
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
 
 	r := &relatorio{out: out, senha: senha}
@@ -89,6 +86,8 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 
 	// 3. Formato antigo, com usuário e senha no endereço (sem Digest).
 	if *legado {
+		// Sem Usuario em Opcoes: se o aparelho pedir Digest, o teste para sem
+		// assinar (não conta como login errado).
 		caminho := fmt.Sprintf("/user=%s&password=%s&channel=%d&stream=0.sdp", url.PathEscape(*usuario), url.PathEscape(senha), *canal)
 		r.rtsp(ctx, "RTSP legado (user=…&password=…&stream=0.sdp)", rtsp.Opcoes{Host: host, Porta: *portaRTSP, Caminho: caminho})
 	}

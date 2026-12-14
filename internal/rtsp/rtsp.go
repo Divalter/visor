@@ -169,6 +169,11 @@ func (s *Sessao) pedir(metodo, url string, extra map[string]string) (*resposta, 
 			if err != nil {
 				return nil, err
 			}
+			// Sem usuário não há o que assinar: assinar com usuário vazio só
+			// gastaria uma tentativa (e ajudaria a bloquear) no aparelho.
+			if s.usuario == "" {
+				return nil, fmt.Errorf("%w (o gravador exige login %s; nenhum usuário foi dado)", digest.ErrSenhaRecusada, d.Esquema)
+			}
 			// Uma tentativa assinada só: 401 de novo é senha recusada, a não
 			// ser que o aparelho diga que só o nonce venceu (stale).
 			if tentativa > 0 && !(d.Stale && tentativa < 3) {
