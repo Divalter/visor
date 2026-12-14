@@ -315,8 +315,9 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 	info, err := aparelho.Novo(g).Identificar(ctx)
 	if errors.Is(err, digest.ErrSemPermissao) {
 		if pedido.QtdCanais < 1 || pedido.QtdCanais > 256 {
-			escreverJSON(w, http.StatusBadGateway, map[string]any{"semCgi": true, "error": "O gravador aceitou a senha, mas não libera a API (CGI) para esse usuário (" +
-				err.Error() + "). Use um usuário administrador do gravador, ou informe quantas câmeras ele tem para usar só o vídeo (ao vivo e reprodução)."})
+			escreverJSON(w, http.StatusBadGateway, map[string]any{"semCgi": true, "error": "O gravador respondeu \"Invalid Authority\". " +
+				"Nesses aparelhos isso costuma ser SENHA ERRADA: confira o usuário e a senha antes de tentar de novo (tentativas erradas bloqueiam o usuário). " +
+				"Se a senha estiver certa, o usuário não tem acesso à API: informe quantas câmeras o gravador tem para usar só o vídeo (ao vivo e reprodução)."})
 			return
 		}
 		info, err = conferirRTSP(ctx, g, pedido.QtdCanais)
@@ -324,7 +325,7 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 			// A API HTTP já aceitou essa senha: o mais provável é falta de
 			// permissão de ver vídeo. O detalhe ajuda a separar os casos.
 			s.log.Printf("cadastro %s: %v", g.Endereco, err)
-			erroJSON(w, http.StatusBadGateway, "O gravador aceitou a senha na API, mas recusou no vídeo. Confira se esse usuário pode ver o ao vivo (permissão de monitorar) no gravador, ou use o admin. Detalhe: "+err.Error())
+			erroJSON(w, http.StatusBadGateway, "O gravador recusou o login também no vídeo: a senha deve estar errada (ou o usuário não pode ver o ao vivo). Confira antes de tentar de novo. Detalhe: "+err.Error())
 			return
 		}
 		if err != nil {

@@ -77,7 +77,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	default:
 		r.linha("HTTP getDeviceType: resposta %q (login Basic: %v)", resumir(texto), cli.SoBasic)
 		if _, err := aparelho.Valores(texto); errors.Is(err, aparelho.ErrSemAutoridade) {
-			r.linha("  → a API respondeu, mas negou o pedido (Invalid Authority)")
+			r.linha("  → Invalid Authority: senha errada (é assim no MHDX 1016) ou usuário sem permissão")
 		}
 	}
 

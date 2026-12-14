@@ -61,23 +61,28 @@ func TestIdentificarECanais(t *testing.T) {
 	}
 }
 
-// Usuário sem permissão para o modelo e para os nomes: o cadastro segue,
-// com nomes genéricos e um aviso.
+// Login provado e nomes negados: o cadastro segue, com nomes genéricos e
+// um aviso.
 func TestSemAutoridade(t *testing.T) {
 	g := novoFalso()
-	g.SemAutoridade = []string{"getDeviceType", "getSystemInfo", "ChannelTitle"}
+	g.SemAutoridade = []string{"getSystemInfo", "ChannelTitle"}
 	info, err := Novo(subir(t, g)).Identificar(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Modelo != "" || len(info.Canais) != 3 || info.Canais[2].Nome != "Câmera 3" || len(info.Avisos) != 1 {
+	if info.Modelo != "DVR-FICTICIO" || len(info.Canais) != 3 || info.Canais[2].Nome != "Câmera 3" || len(info.Avisos) != 1 {
 		t.Fatalf("info: %+v", info)
 	}
-	// Sem permissão para nada: erro claro, que casa com ErrSemPermissao.
-	g.SemAutoridade = []string{"cgi"}
+	// "Invalid Authority" no primeiro pedido (no MHDX 1016, senha errada):
+	// para ali, sem gastar outro login.
+	g.SemAutoridade = []string{"getDeviceType"}
+	g.Pedidos = nil
 	_, err = Novo(subir(t, g)).Identificar(context.Background())
-	if !errors.Is(err, ErrSemAutoridade) || !errors.Is(err, digest.ErrSemPermissao) || !strings.Contains(err.Error(), "lendo os canais") {
+	if !errors.Is(err, ErrSemAutoridade) || !errors.Is(err, digest.ErrSemPermissao) {
 		t.Fatalf("erro %v", err)
+	}
+	if p, _ := g.Registro(); len(p) != 1 {
+		t.Fatalf("pedidos depois do Invalid Authority: %v", p)
 	}
 }
 

@@ -318,8 +318,9 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
       </div>
       {semCgi && (
         <p className="aviso">
-          Este gravador não libera a API para esse usuário. Informe quantas câmeras ele tem: o davlivre confere a senha pelo
-          vídeo (RTSP) e libera o ao vivo e a reprodução por período. Busca, download, PTZ e foto ficam de fora.
+          Confira primeiro a senha: nesses gravadores, senha errada também aparece como "Invalid Authority". Se ela estiver certa,
+          informe quantas câmeras o gravador tem: o davlivre confere a senha pelo vídeo (RTSP) e libera o ao vivo e a reprodução
+          por período. Busca, download, PTZ e foto ficam de fora.
         </p>
       )}
       <p className="fraco">

@@ -42,10 +42,12 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
   davlivre mostra como espaço ([A] 4.5.6).
 - **Erro com HTTP 200:** o corpo vem como `Error` na primeira linha e o
   detalhe na segunda ([A] "Response" no início do documento).
-- **"Invalid Authority":** o login foi aceito, mas o usuário não tem
-  permissão para aquele pedido. No cadastro, modelo e série são opcionais;
-  sem os nomes das câmeras, o davlivre conta as entradas (locais + IP) e
-  usa nomes genéricos.
+- **"Invalid Authority" (HTTP 200):** no MHDX 1016 é a resposta para
+  **senha errada** (ensaio de 2026-12-14); também pode ser usuário sem
+  permissão. Como não dá para separar, o cadastro para no primeiro
+  "Invalid Authority" (nada de pedidos a mais, que seriam mais logins
+  errados). Só com o login já provado, se os nomes das câmeras forem
+  negados, o davlivre conta as entradas (locais + IP) e usa nomes genéricos.
 - **Hora na busca:** `AAAA-MM-DD hh:mm:ss`, com o espaço como `%20`
   ([A] 4.10.5, exemplo).
 
@@ -107,9 +109,12 @@ teste: um antigo e um novo.
   mesmo diagnóstico no gravador novo.
 - **Mesmo dia, usuário novo `davlivre` (grupo admin) no mesmo gravador:**
   o mesmo resultado; e o `curl --digest` (cliente independente) também
-  recebe `Invalid Authority`. Conclusão: o aparelho recusa os serviços com
-  Digest para qualquer conta; não é o davlivre. Falta achar a configuração
-  no aparelho (CGI, RTSP, modo de autenticação).
+  recebe `Invalid Authority`.
+- **Desfecho (10:45):** a senha do usuário `Central` tinha sido trocada sem
+  aviso. Com a senha certa, o gravador é um **MHDX 1016** e API HTTP e RTSP
+  (H.264) funcionam. **As hipóteses acima (permissão, senha só do plugin,
+  configuração do aparelho) estavam erradas:** neste firmware,
+  `Invalid Authority` é senha errada.
 - **2026-12-14, DVR novo `iNVD 7032` (10.147.50.2):** API HTTP
   (`getDeviceType` → `type=iNVD 7032`) e RTSP `/cam/realmonitor` OK com
   Digest (realm `Login to <hash>`), vídeo **H.265** no stream principal.

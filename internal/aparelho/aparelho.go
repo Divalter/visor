@@ -26,10 +26,12 @@ const FormatoHora = "2006-01-02 15:04:05"
 // ErrResposta indica resposta que não seguiu o formato esperado.
 var ErrResposta = errors.New("resposta do gravador em formato inesperado")
 
-// ErrSemAutoridade: o gravador aceitou o login, mas respondeu "Invalid
-// Authority" (o usuário não tem a permissão daquele pedido, ou o acesso à
-// API está restrito no aparelho). Também casa com digest.ErrSemPermissao.
-var ErrSemAutoridade = fmt.Errorf("%w (Invalid Authority)", digest.ErrSemPermissao)
+// ErrSemAutoridade: o gravador respondeu "Invalid Authority" (HTTP 200).
+// No MHDX 1016 isso é a resposta para SENHA ERRADA (ensaio de 2026-12-14);
+// também pode ser usuário sem permissão. Não dá para separar os dois casos
+// pela resposta, então nada de insistir: cada pedido a mais pode ser mais
+// um login errado. Casa com digest.ErrSemPermissao.
+var ErrSemAutoridade = fmt.Errorf("%w (Invalid Authority: senha errada ou usuário sem permissão)", digest.ErrSemPermissao)
 
 // Aparelho é um gravador cadastrado.
 type Aparelho struct {
@@ -114,18 +116,20 @@ type Info struct {
 	Avisos       []string      `json:"avisos,omitempty"`
 }
 
-// Identificar confere a senha e lê modelo, canais e relógio. Só os canais
-// são obrigatórios; o resto é informativo e, se o usuário não tiver
-// permissão, fica em branco. Erro de login (senha, rede) para na hora: um
-// pedido só, para não bloquear o usuário.
+// Identificar confere a senha e lê modelo, canais e relógio. O primeiro
+// pedido prova o login: se ele falhar (senha, rede, "Invalid Authority"),
+// para na hora, para não gastar mais logins. Depois dele, só os canais são
+// obrigatórios.
 func (a *Aparelho) Identificar(ctx context.Context) (*Info, error) {
 	info := &Info{}
 	v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getDeviceType")
 	switch {
 	case err == nil:
 		info.Modelo = v["type"]
-	case !errors.Is(err, ErrSemAutoridade) && !errors.Is(err, digest.ErrNaoEncontrado):
-		return nil, fmt.Errorf("lendo o modelo: %w", err)
+	case errors.Is(err, digest.ErrNaoEncontrado):
+		// Aparelho sem esse pedido: o 404 veio depois do login, segue.
+	default:
+		return nil, fmt.Errorf("conferindo o login: %w", err)
 	}
 	if s, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getSystemInfo"); err == nil {
 		info.Serie = s["serialNumber"]
