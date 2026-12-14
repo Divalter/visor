@@ -202,3 +202,7 @@ teste: um antigo e um novo.
   `/onvif/device_service` responde 200: NTP, fuso `BRT3`, hora local =
   UTC − 3; relógio do aparelho ~2 min atrás deste computador, mesmo com
   NTP (o token do login usa a hora dele, ADR 0011).
+  Cadastro pelo ONVIF **funcionou** com o usuário ONVIF criado na
+  interface web. Antes, com a senha do admin, o cadastro passou do pedido
+  com login e parou em "nenhuma câmera": neste aparelho, login sem os
+  dados do usuário ONVIF pode não ser recusado logo, só vir sem perfis.
