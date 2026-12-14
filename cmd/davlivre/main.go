@@ -43,6 +43,11 @@ Uso:
       --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/davlivre/cofre).
       --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/davlivre).
 
+  davlivre diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO
+      Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um
+      relatório sem a senha. Pede a senha sem mostrar (ou use DAVLIVRE_SENHA).
+      --legado: testa também o endereço RTSP antigo (user=…&password=…).
+
   davlivre versao
 
 Nada é enviado para fora do computador. Licença GPL-3.0.
@@ -66,6 +71,8 @@ func rodar(args []string, out, errOut io.Writer) int {
 		return cmdConverter(ctx, args[1:], out, errOut)
 	case "abrir":
 		return cmdAbrir(ctx, args[1:], out, errOut)
+	case "diagnosticar":
+		return cmdDiagnosticar(ctx, args[1:], os.Stdin, out, errOut)
 	case "versao", "--versao", "-v":
 		fmt.Fprintf(out, "davlivre %s\n", versao)
 		return 0

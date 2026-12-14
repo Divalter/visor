@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"net"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,8 @@ import (
 	"time"
 
 	"davlivre/internal/amostra"
+	"davlivre/internal/falso"
+	"davlivre/internal/h26x"
 )
 
 func TestInfoEConverter(t *testing.T) {
@@ -75,5 +79,38 @@ func TestFormatos(t *testing.T) {
 	}
 	if Duracao(3723*time.Second) != "1h02min03s" || Duracao(61*time.Second) != "1min01s" {
 		t.Fatal(Duracao(3723 * time.Second))
+	}
+}
+
+func TestDiagnosticar(t *testing.T) {
+	var qs []falso.Quadro
+	for i := range 6 {
+		qs = append(qs, falso.Sintetico([][]byte{amostra.Quadro(false, i == 0, i, 640, 360)}, h26x.H264, 0)[0])
+		qs[i].Ms = int64(i) * 40
+	}
+	senha := "s3nh@:secreta"
+	fg := &falso.Gravador{Usuario: "admin", Senha: senha, Codec: h26x.H264, Quadros: qs, Ritmo: 4,
+		SemAutoridade: []string{"getDeviceType"}}
+	srv := httptest.NewServer(fg.HTTP())
+	defer srv.Close()
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	defer ln.Close()
+	go fg.ServirRTSP(ln)
+	_, ph, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+	_, pr, _ := net.SplitHostPort(ln.Addr().String())
+
+	t.Setenv("DAVLIVRE_SENHA", senha)
+	var out, errOut bytes.Buffer
+	if c := rodar([]string{"diagnosticar", "--porta-http", ph, "--porta-rtsp", pr, "--legado", "127.0.0.1"}, &out, &errOut); c != 0 {
+		t.Fatalf("código %d: %s", c, errOut.String())
+	}
+	s := out.String()
+	for _, esperado := range []string{"Invalid Authority", "RTSP /cam/realmonitor: OK, vídeo H.264", "RTSP legado", "com símbolos"} {
+		if !strings.Contains(s, esperado) {
+			t.Fatalf("faltou %q em:\n%s", esperado, s)
+		}
+	}
+	if strings.Contains(s+errOut.String(), "secreta") {
+		t.Fatalf("a senha apareceu:\n%s", s)
 	}
 }

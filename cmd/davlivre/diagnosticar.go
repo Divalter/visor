@@ -1,0 +1,184 @@
+package main
+
+// davlivre diagnosticar: testa o login num gravador pela API HTTP e pelo
+// RTSP e imprime um relatório sem a senha, para mandar a quem está
+// ajudando. Cada passo faz no máximo uma tentativa assinada.
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"davlivre/internal/aparelho"
+	"davlivre/internal/digest"
+	"davlivre/internal/h26x"
+	"davlivre/internal/rtsp"
+)
+
+func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) int {
+	fs := novoFlags("diagnosticar", errOut)
+	usuario := fs.String("usuario", "admin", "usuário do gravador")
+	portaHTTP := fs.Int("porta-http", 80, "porta HTTP")
+	portaRTSP := fs.Int("porta-rtsp", 554, "porta RTSP")
+	canal := fs.Int("canal", 1, "câmera para o teste de vídeo")
+	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço)")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintln(errOut, "uso: davlivre diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado] ENDERECO")
+		return 2
+	}
+	host := fs.Arg(0)
+	senha := os.Getenv("DAVLIVRE_SENHA")
+	if senha == "" {
+		var err error
+		if senha, err = lerSenha(in, errOut, fmt.Sprintf("Senha de %s em %s: ", *usuario, host)); err != nil || senha == "" {
+			fmt.Fprintln(errOut, "senha não informada")
+			return 2
+		}
+	}
+	tentativas := 3
+	if *legado {
+		tentativas = 4
+	}
+	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
+
+	r := &relatorio{out: out, senha: senha}
+	r.linha("davlivre %s — diagnóstico de %s (usuário %q, senha com %d caracteres%s)", versao, host, *usuario, len([]rune(senha)), especiais(senha))
+	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
+
+	// Portas abertas (só conectar, sem login).
+	for _, p := range []int{*portaHTTP, *portaRTSP, 37777} {
+		c, err := net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(p)), 3*time.Second)
+		if err != nil {
+			r.linha("porta %d: fechada ou sem resposta (%v)", p, err)
+			continue
+		}
+		c.Close()
+		r.linha("porta %d: aberta", p)
+	}
+
+	// 1. API HTTP: um pedido assinado.
+	cli := digest.NovoCliente(host, *portaHTTP, *usuario, senha, 15*time.Second)
+	c1, cancel := context.WithTimeout(ctx, 20*time.Second)
+	texto, err := cli.Texto(c1, "/cgi-bin/magicBox.cgi?action=getDeviceType")
+	cancel()
+	switch {
+	case err != nil:
+		r.linha("HTTP getDeviceType: erro: %v", err)
+	default:
+		r.linha("HTTP getDeviceType: resposta %q (login Basic: %v)", resumir(texto), cli.SoBasic)
+		if _, err := aparelho.Valores(texto); errors.Is(err, aparelho.ErrSemAutoridade) {
+			r.linha("  → a API respondeu, mas negou o pedido (Invalid Authority)")
+		}
+	}
+
+	// 2. RTSP no formato da documentação.
+	r.rtsp(ctx, "RTSP /cam/realmonitor", rtsp.Opcoes{Host: host, Porta: *portaRTSP, Usuario: *usuario, Senha: senha,
+		Caminho: fmt.Sprintf("/cam/realmonitor?channel=%d&subtype=0", *canal)})
+
+	// 3. Formato antigo, com usuário e senha no endereço (sem Digest).
+	if *legado {
+		caminho := fmt.Sprintf("/user=%s&password=%s&channel=%d&stream=0.sdp", url.PathEscape(*usuario), url.PathEscape(senha), *canal)
+		r.rtsp(ctx, "RTSP legado (user=…&password=…&stream=0.sdp)", rtsp.Opcoes{Host: host, Porta: *portaRTSP, Caminho: caminho})
+	}
+	r.linha("fim. Copie o relatório acima (não tem a senha).")
+	return 0
+}
+
+type relatorio struct {
+	out   io.Writer
+	senha string
+}
+
+// linha escreve tirando a senha, se aparecer por acaso.
+func (r *relatorio) linha(f string, a ...any) {
+	s := fmt.Sprintf(f, a...)
+	if r.senha != "" {
+		s = strings.ReplaceAll(s, r.senha, "***")
+		s = strings.ReplaceAll(s, url.PathEscape(r.senha), "***")
+	}
+	fmt.Fprintln(r.out, s)
+}
+
+func (r *relatorio) rtsp(ctx context.Context, nome string, op rtsp.Opcoes) {
+	c, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	s, err := rtsp.Conectar(c, op)
+	if err != nil {
+		r.linha("%s: erro: %v", nome, err)
+		return
+	}
+	defer s.Fechar()
+	codec := "H.264"
+	if s.Codec() == h26x.H265 {
+		codec = "H.265"
+	}
+	r.linha("%s: OK, vídeo %s", nome, codec)
+}
+
+func resumir(t string) string {
+	t = strings.TrimSpace(strings.ReplaceAll(t, "\r\n", " | "))
+	if len(t) > 160 {
+		t = t[:160] + "…"
+	}
+	return t
+}
+
+// especiais diz se a senha tem caracteres fora de letras e números ASCII
+// (sem dizer quais), para suspeitar de codificação.
+func especiais(s string) string {
+	acento, simbolo := false, false
+	for _, c := range s {
+		switch {
+		case c > 127:
+			acento = true
+		case !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'):
+			simbolo = true
+		}
+	}
+	var p []string
+	if simbolo {
+		p = append(p, "com símbolos")
+	}
+	if acento {
+		p = append(p, "com acento ou caractere não ASCII")
+	}
+	if len(p) == 0 {
+		return ", só letras e números"
+	}
+	return ", " + strings.Join(p, " e ")
+}
+
+// lerSenha lê uma linha do terminal sem mostrar o que é digitado (stty);
+// fora de terminal, lê a linha como está.
+func lerSenha(in io.Reader, errOut io.Writer, pergunta string) (string, error) {
+	fmt.Fprint(errOut, pergunta)
+	if f, ok := in.(*os.File); ok && ehTerminal(f) {
+		desligar := exec.Command("stty", "-echo")
+		desligar.Stdin = f
+		if desligar.Run() == nil {
+			defer func() {
+				ligar := exec.Command("stty", "echo")
+				ligar.Stdin = f
+				ligar.Run()
+				fmt.Fprintln(errOut)
+			}()
+		}
+	}
+	linha, err := bufio.NewReader(in).ReadString('\n')
+	if err != nil && linha == "" {
+		return "", err
+	}
+	return strings.TrimRight(linha, "\r\n"), nil
+}
