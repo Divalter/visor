@@ -80,6 +80,24 @@ func TestImportar(t *testing.T) {
 	if e := c.estado(); len(e.Gravadores) != 1 {
 		t.Fatalf("o cofre mudou com a senha errada: %+v", e.Gravadores)
 	}
+
+	// Exportar devolve a lista com a senha, no formato do import.
+	res, b := c.postar("/api/gravadores/exportar", nil)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("exportar: %d %s", res.StatusCode, b)
+	}
+	var exp struct {
+		Versao     int `json:"versao"`
+		Gravadores []struct {
+			Nome, Endereco, Usuario, Senha string
+		} `json:"gravadores"`
+	}
+	if err := json.Unmarshal(b, &exp); err != nil {
+		t.Fatalf("export json: %s", b)
+	}
+	if exp.Versao != 1 || len(exp.Gravadores) != 1 || exp.Gravadores[0].Endereco != "127.0.0.1" || exp.Gravadores[0].Senha != "certa" {
+		t.Fatalf("export: %+v", exp)
+	}
 }
 
 func esperarImportacao(t *testing.T, c *cliente) struct {

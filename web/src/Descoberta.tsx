@@ -6,7 +6,7 @@ import * as api from './api'
 import type { Cadastro, EstadoTela, Gravador } from './api'
 import { FormGravador, TrocarSenha, useAcao } from './Gravadores'
 import { duracao } from './formato'
-import { IconeAjuste, IconeBusca, IconeCadeado, IconeGravador, IconeHistorico, IconeImportar, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
+import { IconeAjuste, IconeBusca, IconeCadeado, IconeExportar, IconeGravador, IconeHistorico, IconeImportar, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
 import { useSituacao } from './situacao'
 
 export type AbaPainel = 'aovivo' | 'gravacoes' | 'config'
@@ -328,6 +328,24 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
     }
   }
 
+  const exportar = async () => {
+    setErro('')
+    try {
+      const dados = await api.exportarGravadores()
+      if (dados.gravadores.length === 0) throw new Error('Não há gravadores no cofre para exportar.')
+      const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      const dia = new Date().toISOString().slice(0, 10)
+      a.href = url
+      a.download = `gravadores-visor-${dia}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setErro((err as Error).message)
+    }
+  }
+
   const conta = (s: api.ResultadoImport['situacao']) => prog?.resultado.filter((r) => r.situacao === s).length ?? 0
   const rotulo: Record<api.ResultadoImport['situacao'], string> = {
     cadastrado: 'Cadastrados',
@@ -347,10 +365,19 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
             vai para o cofre. O modelo do arquivo e a consulta do Argos estão em{' '}
             <code>docs/importar.md</code>.
           </p>
-          <label className="botao com-icone">
-            <IconeImportar /> Escolher arquivo…
-            <input type="file" accept=".json,application/json" onChange={(e) => void escolher(e)} hidden disabled={enviando} />
-          </label>
+          <p className="fraco">
+            <strong>Exportar os atuais</strong> baixa os gravadores deste cofre no mesmo formato, para levar a outro Visor. O arquivo
+            leva as senhas: guarde com cuidado e apague depois.
+          </p>
+          <div className="acoes">
+            <label className="botao com-icone">
+              <IconeImportar /> Escolher arquivo…
+              <input type="file" accept=".json,application/json" onChange={(e) => void escolher(e)} hidden disabled={enviando} />
+            </label>
+            <button type="button" className="secundario com-icone" onClick={() => void exportar()}>
+              <IconeExportar /> Exportar os atuais
+            </button>
+          </div>
           {enviando && <p className="fraco">Lendo o arquivo…</p>}
         </>
       )}

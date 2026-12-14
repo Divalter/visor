@@ -255,6 +255,9 @@ export interface Importacao {
   duracaoMs: number
 }
 
+export const exportarGravadores = () =>
+  pedirJSON<{ versao: number; gravadores: GravadorImport[] }>('POST', '/api/gravadores/exportar')
+
 export const importar = (gravadores: GravadorImport[]) =>
   pedirJSON<Importacao>('POST', '/api/gravadores/importar', { versao: 1, gravadores })
 export const importacao = () => pedirJSON<Importacao>('GET', '/api/gravadores/importar')

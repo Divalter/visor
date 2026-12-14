@@ -250,6 +250,26 @@ func (s *servidor) handlePararImportacao(w http.ResponseWriter, r *http.Request)
 	s.handleImportacao(w, r)
 }
 
+// handleExportar devolve a lista de gravadores do cofre no mesmo formato
+// do import (com as senhas: ADR 0013, uso interno). Serve para levar os
+// cadastros de um Visor para outro.
+func (s *servidor) handleExportar(w http.ResponseWriter, r *http.Request) {
+	c := s.grav.aberto()
+	if c == nil {
+		erroJSON(w, http.StatusConflict, "abra o cofre primeiro")
+		return
+	}
+	lista := make([]gravadorImport, 0)
+	for _, g := range c.Gravadores() {
+		lista = append(lista, gravadorImport{
+			Nome: g.Nome, Endereco: g.Endereco, PortaHTTP: g.PortaHTTP, PortaRTSP: g.PortaRTSP,
+			Usuario: g.Usuario, Senha: g.Senha, Modelo: g.Modelo, Protocolo: g.Protocolo,
+		})
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="gravadores-visor.json"`)
+	escreverJSON(w, http.StatusOK, map[string]any{"versao": 1, "gravadores": lista})
+}
+
 // ordemSituacao: os que precisam de atenção primeiro.
 func ordemSituacao(s string) int {
 	switch s {

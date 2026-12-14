@@ -20,7 +20,8 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   aba Gravadores lê um arquivo JSON (`nome · IP · usuário · senha`), confere
   cada um no aparelho (uma tentativa) e cadastra em lote, com relatório por
   situação. A lista sai do Argos; formato e consulta em `docs/importar.md`.
-  O Visor passa a ser de uso interno da equipe.
+  No mesmo painel, "Exportar os atuais" baixa o cofre nesse formato, para
+  levar a outra instalação. O Visor passa a ser de uso interno da equipe.
 - **Novo nome: Visor** (antes davlivre; ADR 0010). Comando `visor`; cofre
   e gravações migram sozinhos das pastas antigas na primeira vez.
 

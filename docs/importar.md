@@ -12,6 +12,12 @@ senha é a que você digita **mais um segredo embutido no programa** (ver
 para abrir por fora sem desmontar o programa — o que a sala limpa proíbe.
 A lista limpa sai do **Argos**, que já tem os gravadores.
 
+## Exportar (levar para outro Visor)
+
+No mesmo painel, **Exportar os atuais** baixa os gravadores do cofre neste
+mesmo formato JSON (com as senhas), para importar em outra instalação do
+Visor. O arquivo tem senhas: guarde com cuidado e apague depois.
+
 ## Formato do arquivo
 
 ```json

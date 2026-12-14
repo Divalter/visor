@@ -70,6 +70,13 @@ export const IconeImportar = (p: P) => (
   </Icone>
 )
 
+export const IconeExportar = (p: P) => (
+  <Icone {...p}>
+    <path d="M12 15V3m0 0 4 4m-4-4-4 4" />
+    <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+  </Icone>
+)
+
 export const IconeBusca = (p: P) => (
   <Icone {...p}>
     <circle cx="11" cy="11" r="6.5" />

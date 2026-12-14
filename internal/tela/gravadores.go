@@ -160,6 +160,7 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 	m.HandleFunc("POST /api/gravadores/importar", s.handleImportar)
 	m.HandleFunc("GET /api/gravadores/importar", s.handleImportacao)
 	m.HandleFunc("POST /api/gravadores/importar/parar", s.handlePararImportacao)
+	m.HandleFunc("POST /api/gravadores/exportar", s.handleExportar)
 }
 
 // lerJSON decodifica o corpo (até 64 KB) em v.
