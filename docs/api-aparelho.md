@@ -82,3 +82,12 @@ teste: um antigo e um novo.
   `opaque=""` no HTTP). Levou ao **cadastro sem CGI**: o usuário informa
   quantas câmeras há, a senha é conferida por RTSP (uma tentativa) e só o
   vídeo (ao vivo e reprodução por período) fica liberado.
+- **Mesmo dia, `davlivre diagnosticar --legado` com o usuário `admin`**
+  (senha de 8 caracteres, só letras e números): portas 80, 554 e 37777
+  abertas; API HTTP `Invalid Authority`; RTSP `/cam/realmonitor` recusa o
+  Digest assinado (401 de novo, mesmo nonce, já no OPTIONS); o endereço
+  legado `user=…&password=…&stream=0.sdp` também pede Digest e recusa.
+  Hipótese (não confirmada): a senha vale para o protocolo do plugin do
+  navegador (porta 37777), mas não para os serviços com Digest. Próximo
+  teste: um usuário novo no grupo admin, criado no próprio gravador, e o
+  mesmo diagnóstico no gravador novo.
