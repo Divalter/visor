@@ -24,6 +24,7 @@ import (
 	"davlivre/internal/aparelho"
 	"davlivre/internal/cofre"
 	"davlivre/internal/digest"
+	"davlivre/internal/rtsp"
 )
 
 // gravadorPublico é o cadastro sem a senha.
@@ -36,6 +37,7 @@ type gravadorPublico struct {
 	Usuario   string        `json:"usuario"`
 	Canais    []cofre.Canal `json:"canais"`
 	Modelo    string        `json:"modelo,omitempty"`
+	SemCGI    bool          `json:"semCgi,omitempty"`
 }
 
 func publico(g cofre.Gravador) gravadorPublico {
@@ -44,7 +46,7 @@ func publico(g cofre.Gravador) gravadorPublico {
 		canais = []cofre.Canal{}
 	}
 	return gravadorPublico{ID: g.ID, Nome: g.Nome, Endereco: g.Endereco, PortaHTTP: g.PortaHTTP,
-		PortaRTSP: g.PortaRTSP, Usuario: g.Usuario, Canais: canais, Modelo: g.Modelo}
+		PortaRTSP: g.PortaRTSP, Usuario: g.Usuario, Canais: canais, Modelo: g.Modelo, SemCGI: g.SemCGI}
 }
 
 type estadoCofre struct {
@@ -275,10 +277,17 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 		erroJSON(w, http.StatusConflict, "abra o cofre primeiro")
 		return
 	}
-	var g cofre.Gravador
-	if !lerJSON(w, r, &g) {
+	var pedido struct {
+		cofre.Gravador
+		// QtdCanais é informado pelo usuário quando o aparelho não libera a
+		// API HTTP: o cadastro então é conferido só por RTSP.
+		QtdCanais int `json:"qtdCanais"`
+	}
+	if !lerJSON(w, r, &pedido) {
 		return
 	}
+	g := pedido.Gravador
+	g.SemCGI, g.Canais, g.Modelo = false, nil, ""
 	id := r.PathValue("id")
 	if id != "" {
 		antigo, err := c.Gravador(id)
@@ -305,9 +314,17 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	info, err := aparelho.Novo(g).Identificar(ctx)
 	if errors.Is(err, digest.ErrSemPermissao) {
-		erroJSON(w, http.StatusBadGateway, "O gravador aceitou a senha, mas esse usuário não tem permissão para ler as câmeras ("+
-			err.Error()+"). Use um usuário com permissão de administrador no gravador, ou confira se o acesso pela API (CGI) está liberado nas configurações de rede dele.")
-		return
+		if pedido.QtdCanais < 1 || pedido.QtdCanais > 256 {
+			escreverJSON(w, http.StatusBadGateway, map[string]any{"semCgi": true, "error": "O gravador aceitou a senha, mas não libera a API (CGI) para esse usuário (" +
+				err.Error() + "). Use um usuário administrador do gravador, ou informe quantas câmeras ele tem para usar só o vídeo (ao vivo e reprodução)."})
+			return
+		}
+		info, err = conferirRTSP(ctx, g, pedido.QtdCanais)
+		if err != nil {
+			erroJSON(w, http.StatusBadGateway, aovivo.Mensagem(err, g))
+			return
+		}
+		g.SemCGI = true
 	}
 	if err != nil {
 		erroJSON(w, http.StatusBadGateway, mensagemAparelho(err, g))
@@ -334,6 +351,30 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 	}
 	s.avisar()
 	escreverJSON(w, http.StatusOK, map[string]any{"gravador": publico(g), "info": info})
+}
+
+// conferirRTSP confere o login abrindo (e fechando) o vídeo da câmera 1:
+// uma tentativa só. Os canais ganham nomes genéricos.
+func conferirRTSP(ctx context.Context, g cofre.Gravador, qtd int) (*aparelho.Info, error) {
+	s, err := rtsp.Conectar(ctx, rtsp.Opcoes{
+		Host: g.Endereco, Porta: g.PortaRTSP, Caminho: "/cam/realmonitor?channel=1&subtype=0",
+		Usuario: g.Usuario, Senha: g.Senha,
+	})
+	switch {
+	case errors.Is(err, rtsp.ErrNaoAchado), errors.Is(err, rtsp.ErrSemVideo):
+		// A câmera 1 pode estar vazia; o login passou, e é o que importa aqui.
+	case err != nil:
+		return nil, err
+	default:
+		s.Fechar()
+	}
+	info := &aparelho.Info{Avisos: []string{
+		"O gravador não libera a API (CGI) para esse usuário: o ao vivo e a reprodução por período funcionam (RTSP); a busca e o download de gravações, o PTZ, a foto e os nomes das câmeras não.",
+	}}
+	for i := 1; i <= qtd; i++ {
+		info.Canais = append(info.Canais, cofre.Canal{Numero: i, Nome: fmt.Sprintf("Câmera %d", i)})
+	}
+	return info, nil
 }
 
 func (s *servidor) handleDescadastrar(w http.ResponseWriter, r *http.Request) {

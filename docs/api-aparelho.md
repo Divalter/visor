@@ -75,3 +75,10 @@ teste: um antigo e um novo.
   `ErrorID=0, Detail=Invalid Authority!`; a senha foi aceita. Levou ao
   cadastro tolerante acima. Falta confirmar com que usuário/grupo foi e se o
   resto funciona.
+- **Mesmo dia, mesmo gravador (`10.37.50.2`):** todos os pedidos da API
+  HTTP, inclusive os de reserva, voltam `Invalid Authority`. A página web
+  dele só abre no Internet Explorer (plugin ActiveX): firmware antigo. Sem
+  login, HTTP e RTSP pedem Digest (`realm="Login to <número de série>"`,
+  `opaque=""` no HTTP). Levou ao **cadastro sem CGI**: o usuário informa
+  quantas câmeras há, a senha é conferida por RTSP (uma tentativa) e só o
+  vídeo (ao vivo e reprodução por período) fica liberado.

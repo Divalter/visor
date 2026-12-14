@@ -217,6 +217,7 @@ function CartaoGravador({ gravador: g, abrir, editar }: { gravador: Gravador; ab
       </header>
       <p className="fraco">
         {g.endereco} · {g.canais.length} {g.canais.length === 1 ? 'câmera' : 'câmeras'} · usuário {g.usuario}
+        {g.semCgi && ' · só vídeo'}
       </p>
       <div className="acoes">
         <button type="button" onClick={abrir}>
@@ -248,15 +249,17 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
     portaRtsp: gravador?.portaRtsp ?? 554,
     usuario: gravador?.usuario ?? 'admin',
     senha: '',
+    qtdCanais: gravador?.semCgi ? gravador.canais.length : undefined,
   })
   const [erro, ocupado, rodar] = useAcao()
   const [avisos, setAvisos] = useState<string[] | null>(null)
+  const [semCgi, setSemCgi] = useState(!!gravador?.semCgi)
   const campo = (k: keyof Cadastro, rotulo: string, tipo = 'text', extra: Partial<InputHTMLAttributes<HTMLInputElement>> = {}) => (
     <label className="campo">
       <span>{rotulo}</span>
       <input
         type={tipo}
-        value={c[k]}
+        value={c[k] ?? ''}
         onChange={(e) => setC({ ...c, [k]: tipo === 'number' ? Number(e.target.value) : e.target.value })}
         {...extra}
       />
@@ -280,7 +283,13 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
       onSubmit={(e) => {
         e.preventDefault()
         void rodar(async () => {
-          const r = await api.salvarGravador(c, gravador?.id)
+          let r
+          try {
+            r = await api.salvarGravador(semCgi ? c : { ...c, qtdCanais: undefined }, gravador?.id)
+          } catch (e) {
+            if (e instanceof api.ErroAPI && e.dados.semCgi) setSemCgi(true)
+            throw e
+          }
           const av: string[] = [...(r.info.avisos ?? [])]
           const seg = Math.round(r.info.deslocamento / 1e9)
           if (Math.abs(seg) >= 60)
@@ -305,7 +314,14 @@ function FormGravador({ gravador, inicial, fechar }: { gravador?: Gravador; inic
           autoComplete: 'new-password',
           placeholder: gravador ? 'em branco = manter a atual' : '',
         })}
+        {semCgi && campo('qtdCanais', 'Quantas câmeras o gravador tem', 'number', { min: 1, max: 256, required: true })}
       </div>
+      {semCgi && (
+        <p className="aviso">
+          Este gravador não libera a API para esse usuário. Informe quantas câmeras ele tem: o davlivre confere a senha pelo
+          vídeo (RTSP) e libera o ao vivo e a reprodução por período. Busca, download, PTZ e foto ficam de fora.
+        </p>
+      )}
       <p className="fraco">
         O davlivre confere o usuário e a senha no gravador (uma tentativa só, para não bloquear o usuário) e lê o modelo e as
         câmeras.
@@ -391,13 +407,13 @@ function Painel({ gravador: g, gravacoes, voltar }: { gravador: Gravador; gravac
             Ao vivo
           </button>
           <button type="button" role="tab" aria-selected={aba === 'gravacoes'} onClick={() => setAba('gravacoes')}>
-            Gravações no aparelho
+            {g.semCgi ? 'Reproduzir período' : 'Gravações no aparelho'}
           </button>
         </div>
       </div>
 
       {aba === 'gravacoes' ? (
-        <BuscaGravacoes gravador={g} />
+        g.semCgi ? <ReproduzirPeriodo gravador={g} /> : <BuscaGravacoes gravador={g} />
       ) : foco !== null ? (
         <CameraFoco gravador={g} canal={foco} gravando={gravacoes.find((x) => !x.terminada && x.gravador === g.id && x.canal === foco)} voltar={() => setFoco(null)} />
       ) : (
@@ -560,14 +576,16 @@ function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador: Gravad
             ● Gravar neste computador
           </button>
         )}
-        <a className="botao secundario" href={api.enderecoFoto(g.id, canal, true)} download>
-          Foto
-        </a>
+        {!g.semCgi && (
+          <a className="botao secundario" href={api.enderecoFoto(g.id, canal, true)} download>
+            Foto
+          </a>
+        )}
       </div>
       {erro && <p className="erro">{erro}</p>}
       <div className="foco-corpo">
         <Camera pedido={{ gravador: g.id, canal }} />
-        <aside className="ptz" aria-label="Mover a câmera (PTZ)">
+        {!g.semCgi && <aside className="ptz" aria-label="Mover a câmera (PTZ)">
           <p className="fraco">Mover a câmera (só câmeras PTZ)</p>
           <div className="ptz-direcoes">{PTZ.map(([c, r]) => botaoPTZ(c, r))}</div>
           <div className="ptz-linha">
@@ -580,7 +598,7 @@ function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador: Gravad
             <span>Velocidade: {velocidade}</span>
             <input type="range" min={1} max={8} value={velocidade} onChange={(e) => setVelocidade(Number(e.target.value))} />
           </label>
-        </aside>
+        </aside>}
       </div>
     </div>
   )
@@ -697,6 +715,63 @@ function BuscaGravacoes({ gravador: g }: { gravador: Gravador }) {
             ))}
           </tbody>
         </table>
+      )}
+    </section>
+  )
+}
+
+// ReproduzirPeriodo toca a gravação de um período direto por RTSP, para
+// aparelhos que não liberam a busca (API HTTP).
+function ReproduzirPeriodo({ gravador: g }: { gravador: Gravador }) {
+  const agora = new Date()
+  const umaHora = new Date(agora.getTime() - 3600_000)
+  const [canal, setCanal] = useState(g.canais[0]?.numero ?? 1)
+  const [de, setDe] = useState(paraCampo(umaHora))
+  const [ate, setAte] = useState(paraCampo(agora))
+  const [tocando, setTocando] = useState<{ canal: number; de: string; ate: string } | null>(null)
+  const [erro, setErro] = useState('')
+  return (
+    <section>
+      <form
+        className="cartao busca"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (Date.parse(ate) <= Date.parse(de)) {
+            setErro('O fim precisa ser depois do início.')
+            return
+          }
+          setErro('')
+          setTocando({ canal, de: `${de}:00`, ate: `${ate}:00` })
+        }}
+      >
+        <label className="campo">
+          <span>Câmera</span>
+          <select value={canal} onChange={(e) => setCanal(Number(e.target.value))}>
+            {g.canais.map((c) => (
+              <option key={c.numero} value={c.numero}>
+                {c.numero}. {c.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="campo">
+          <span>De (hora do gravador)</span>
+          <input type="datetime-local" value={de} onChange={(e) => setDe(e.target.value)} required />
+        </label>
+        <label className="campo">
+          <span>Até</span>
+          <input type="datetime-local" value={ate} onChange={(e) => setAte(e.target.value)} required />
+        </label>
+        <button type="submit">Assistir</button>
+      </form>
+      <p className="fraco">
+        Este gravador não libera a busca: o davlivre pede o período direto. Se não houver gravação nele, a câmera avisa.
+      </p>
+      {erro && <p className="erro">{erro}</p>}
+      {tocando && (
+        <div className="cartao">
+          <Camera key={`${tocando.canal}-${tocando.de}-${tocando.ate}`} pedido={{ gravador: g.id, ...tocando }} />
+        </div>
       )}
     </section>
   )

@@ -17,6 +17,11 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
     para a aba Arquivos;
   - **Buscar na rede** (WS-Discovery/ONVIF, só na rede local, só ao
     clicar), com o endereço já preenchido no cadastro.
+- **Gravador que não libera a API (CGI):** cadastro "só vídeo", conferido
+  por RTSP, com a quantidade de câmeras informada; ao vivo e reprodução por
+  período (sem busca, download, PTZ e foto).
+- **"Invalid Authority" no cadastro:** modelo opcional; nomes genéricos
+  quando os títulos das câmeras são negados.
 - **Aba Arquivos:** baixar o `.dav` original.
 - **`abrir`:** `--cofre` e `--gravacoes`.
 - **Por baixo:** cliente RTSP (H.264/H.265, Digest/Basic), API HTTP do

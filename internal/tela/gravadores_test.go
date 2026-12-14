@@ -310,3 +310,55 @@ func lerAte(t *testing.T, r io.Reader, quadro uint32, tipo byte) {
 		t.Fatal(fmt.Sprintf("não chegou a mensagem %c do quadro %d", tipo, quadro))
 	}
 }
+
+// Aparelho que não libera a API HTTP: o cadastro pede a quantidade de
+// câmeras e confere a senha por RTSP; o ao vivo funciona.
+func TestCadastroSemCGI(t *testing.T) {
+	antes := cofre.Iteracoes
+	cofre.Iteracoes = 1000
+	t.Cleanup(func() { cofre.Iteracoes = antes })
+
+	fg, portaHTTP, portaRTSP := gravadorFalso(t)
+	fg.SemAutoridade = []string{"cgi-bin"}
+	c, _ := subir(t)
+	c.postar("/api/cofre/criar", map[string]string{"senha": "senha-mestra-1"})
+
+	cad := map[string]any{"nome": "Antigo", "endereco": "127.0.0.1", "portaHttp": portaHTTP, "portaRtsp": portaRTSP,
+		"usuario": "admin", "senha": "certa"}
+	res, b := c.postar("/api/gravadores", cad)
+	var r struct {
+		SemCgi bool
+		Error  string
+	}
+	json.Unmarshal(b, &r)
+	if res.StatusCode != http.StatusBadGateway || !r.SemCgi || !strings.Contains(r.Error, "informe quantas câmeras") {
+		t.Fatalf("sem CGI: %d %s", res.StatusCode, b)
+	}
+
+	// Senha errada no RTSP: recusada, sem salvar.
+	cad["qtdCanais"], cad["senha"] = 4, "errada"
+	if res, b := c.postar("/api/gravadores", cad); res.StatusCode != http.StatusBadGateway || !strings.Contains(string(b), "recusou") {
+		t.Fatalf("senha errada: %d %s", res.StatusCode, b)
+	}
+	cad["senha"] = "certa"
+	res, b = c.postar("/api/gravadores", cad)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("cadastro por RTSP: %d %s", res.StatusCode, b)
+	}
+	e := c.estado()
+	if len(e.Gravadores) != 1 || !e.Gravadores[0].SemCGI || len(e.Gravadores[0].Canais) != 4 || e.Gravadores[0].Canais[3].Nome != "Câmera 4" {
+		t.Fatalf("gravador: %+v", e.Gravadores)
+	}
+
+	fluxo := "fedcba9876543210fedc"
+	req, _ := http.NewRequest("GET", c.base+"/api/aovivo/"+fluxo, nil)
+	fres, err := c.http.Do(req)
+	if err != nil || fres.StatusCode != http.StatusOK {
+		t.Fatalf("fluxo: %v", err)
+	}
+	defer fres.Body.Close()
+	if res, b := c.postar("/api/aovivo/"+fluxo+"/assistir", map[string]any{"quadro": 1, "gravador": e.Gravadores[0].ID, "canal": 3}); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("assistir: %d %s", res.StatusCode, b)
+	}
+	lerAte(t, fres.Body, 1, 'F')
+}

@@ -59,16 +59,19 @@ type Canal struct {
 
 // Gravador é um DVR/NVR cadastrado.
 type Gravador struct {
-	ID        string    `json:"id"`
-	Nome      string    `json:"nome"`
-	Endereco  string    `json:"endereco"` // IP ou nome na rede
-	PortaHTTP int       `json:"portaHttp"`
-	PortaRTSP int       `json:"portaRtsp"`
-	Usuario   string    `json:"usuario"`
-	Senha     string    `json:"senha"`
-	Canais    []Canal   `json:"canais"`
-	Modelo    string    `json:"modelo,omitempty"`
-	CriadoEm  time.Time `json:"criadoEm"`
+	ID        string  `json:"id"`
+	Nome      string  `json:"nome"`
+	Endereco  string  `json:"endereco"` // IP ou nome na rede
+	PortaHTTP int     `json:"portaHttp"`
+	PortaRTSP int     `json:"portaRtsp"`
+	Usuario   string  `json:"usuario"`
+	Senha     string  `json:"senha"`
+	Canais    []Canal `json:"canais"`
+	Modelo    string  `json:"modelo,omitempty"`
+	// SemCGI: o aparelho não libera a API HTTP para esse usuário; só o
+	// vídeo por RTSP (ao vivo e reprodução) funciona.
+	SemCGI   bool      `json:"semCgi,omitempty"`
+	CriadoEm time.Time `json:"criadoEm"`
 }
 
 // Dados é o conteúdo do cofre.

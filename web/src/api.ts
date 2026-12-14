@@ -70,6 +70,16 @@ async function pedir(metodo: string, caminho: string, corpo?: unknown): Promise<
   await pedirJSON(metodo, caminho, corpo)
 }
 
+// ErroAPI leva junto o JSON da resposta de erro (com sinais como semCgi).
+export class ErroAPI extends Error {
+  constructor(
+    msg: string,
+    public dados: Record<string, unknown> = {},
+  ) {
+    super(msg)
+  }
+}
+
 async function pedirJSON<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
   const r = await fetch(caminho, {
     method: metodo,
@@ -78,13 +88,14 @@ async function pedirJSON<T>(metodo: string, caminho: string, corpo?: unknown): P
   })
   if (!r.ok) {
     let msg = `erro ${r.status}`
+    let dados: Record<string, unknown> = {}
     try {
-      const j = (await r.json()) as { error?: string }
-      if (j.error) msg = j.error
+      dados = (await r.json()) as Record<string, unknown>
+      if (typeof dados.error === 'string') msg = dados.error
     } catch {
       // resposta sem JSON
     }
-    throw new Error(msg)
+    throw new ErroAPI(msg, dados)
   }
   if (r.status === 204) return undefined as T
   const texto = await r.text()
@@ -105,6 +116,7 @@ export interface Gravador {
   usuario: string
   canais: Canal[]
   modelo?: string
+  semCgi?: boolean // o aparelho só libera o vídeo (RTSP)
 }
 
 export interface Gravacao {
@@ -163,6 +175,7 @@ export interface Cadastro {
   portaRtsp: number
   usuario: string
   senha: string
+  qtdCanais?: number // só quando o aparelho não libera a API (CGI)
 }
 
 export interface InfoAparelho {

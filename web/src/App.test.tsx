@@ -167,6 +167,40 @@ describe('Gravadores', () => {
   })
 })
 
+describe('Cadastro sem CGI', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('pede a quantidade de câmeras quando o gravador não libera a API', async () => {
+    const corpos: string[] = []
+    vi.stubGlobal('EventSource', undefined)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/estado')
+          return new Response(JSON.stringify({ arquivos: [], cofre: { existe: true, aberto: true }, gravadores: [], gravacoes: [] }))
+        if (url === '/api/gravadores') {
+          corpos.push(String(init?.body))
+          if (corpos.length === 1) return new Response(JSON.stringify({ semCgi: true, error: 'não libera a API (CGI)' }), { status: 502 })
+          return new Response(JSON.stringify({ gravador: {}, info: { deslocamento: 0, soBasic: false, avisos: ['só vídeo'] } }))
+        }
+        return new Response(null, { status: 204 })
+      }),
+    )
+    render(<App />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar gravador' }))
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Tiradentes' } })
+    fireEvent.change(screen.getByLabelText('Endereço (IP ou nome)'), { target: { value: '10.0.0.9' } })
+    fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('não libera a API (CGI)')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Quantas câmeras o gravador tem'), { target: { value: '8' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(await screen.findByText('só vídeo')).toBeInTheDocument()
+    expect(JSON.parse(corpos[0]).qtdCanais).toBeUndefined()
+    expect(JSON.parse(corpos[1]).qtdCanais).toBe(8)
+  })
+})
+
 describe('App', () => {
   beforeEach(() => simular({ arquivos: [convertido] }))
   afterEach(() => vi.unstubAllGlobals())
