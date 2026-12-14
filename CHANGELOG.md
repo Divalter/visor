@@ -1,5 +1,17 @@
 # Mudanças
 
+## 0.3.0 (2026-12-14)
+
+- **Importar / exportar lista de gravadores** (ADR 0013): botão
+  "Importar / exportar" na aba Gravadores. Importa um JSON
+  (`nome · IP · usuário · senha`), conferindo cada gravador no aparelho
+  (uma tentativa) e cadastrando em lote, com relatório por situação; e
+  "Exportar os atuais" baixa o cofre no mesmo formato, para levar a outra
+  instalação. A lista pode sair do Argos; formato e consulta em
+  `docs/importar.md`. O Visor passa a ser de uso interno da equipe.
+- **Tela:** névoa de cor em movimento por trás do vidro e o botão de tema
+  numa pílula flutuante no canto.
+
 ## 0.2.0 (2026-12-14)
 
 Cliente Linux para gravadores Intelbras (ADR 0007).
@@ -16,12 +28,6 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   PTZ, relógio e, se o gravador oferecer (Profile G), busca e reprodução
   de gravações, inclusive na aba Gravações. Download do arquivo e
   configuração ainda não. `visor diagnosticar --onvif` testa só o ONVIF.
-- **Importar lista de gravadores** (ADR 0013): botão "Importar lista" na
-  aba Gravadores lê um arquivo JSON (`nome · IP · usuário · senha`), confere
-  cada um no aparelho (uma tentativa) e cadastra em lote, com relatório por
-  situação. A lista sai do Argos; formato e consulta em `docs/importar.md`.
-  No mesmo painel, "Exportar os atuais" baixa o cofre nesse formato, para
-  levar a outra instalação. O Visor passa a ser de uso interno da equipe.
 - **Novo nome: Visor** (antes davlivre; ADR 0010). Comando `visor`; cofre
   e gravações migram sozinhos das pastas antigas na primeira vez.
 
