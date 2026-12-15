@@ -299,6 +299,10 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
   const [erro, setErro] = useState('')
   const [prog, setProg] = useState<api.Importacao | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const [modo, setModo] = useState<'menu' | 'exportar' | 'cifrado'>('menu')
+  const [cifrado, setCifrado] = useState<api.ListaCifrada | null>(null)
+  const [senha, setSenha] = useState('')
+  const [repetir, setRepetir] = useState('')
   const rodando = prog?.rodando ?? false
 
   useEffect(() => {
@@ -309,6 +313,14 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
     return () => clearInterval(t)
   }, [rodando])
 
+  const voltar = () => {
+    setModo('menu')
+    setCifrado(null)
+    setSenha('')
+    setRepetir('')
+    setErro('')
+  }
+
   const escolher = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const arq = e.target.files?.[0]
     e.target.value = ''
@@ -317,7 +329,12 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
     setEnviando(true)
     try {
       const texto = await arq.text()
-      const dados = JSON.parse(texto) as { gravadores?: api.GravadorImport[] }
+      const dados = JSON.parse(texto) as { formato?: string; gravadores?: api.GravadorImport[] }
+      if (dados.formato === 'visor-lista-cifrada') {
+        setCifrado(dados as unknown as api.ListaCifrada)
+        setModo('cifrado')
+        return
+      }
       const lista = dados.gravadores
       if (!Array.isArray(lista) || lista.length === 0) throw new Error('O arquivo não tem a lista "gravadores".')
       setProg(await api.importar(lista))
@@ -328,12 +345,33 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
     }
   }
 
+  const importarCifrado = async () => {
+    if (!cifrado) return
+    setErro('')
+    setEnviando(true)
+    try {
+      setProg(await api.importarCifrado(cifrado, senha))
+    } catch (err) {
+      setErro((err as Error).message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
   const exportar = async () => {
     setErro('')
+    if (senha.length < 10) {
+      setErro('A senha precisa ter pelo menos 10 caracteres.')
+      return
+    }
+    if (senha !== repetir) {
+      setErro('As senhas não são iguais.')
+      return
+    }
+    setEnviando(true)
     try {
-      const dados = await api.exportarGravadores()
-      if (dados.gravadores.length === 0) throw new Error('Não há gravadores no cofre para exportar.')
-      const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' })
+      const env = await api.exportarGravadores(senha)
+      const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       const dia = new Date().toISOString().slice(0, 10)
@@ -341,8 +379,11 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
       a.download = `gravadores-visor-${dia}.json`
       a.click()
       URL.revokeObjectURL(url)
+      voltar()
     } catch (err) {
       setErro((err as Error).message)
+    } finally {
+      setEnviando(false)
     }
   }
 
@@ -358,28 +399,76 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
 
   return (
     <div className="modal-corpo importar">
-      {!prog && (
+      {!prog && modo === 'menu' && (
         <>
           <p>
             Escolha um arquivo <strong>JSON</strong> com a lista de gravadores. Cada um é conferido no aparelho (uma tentativa só) e
-            vai para o cofre. O modelo do arquivo e a consulta do Argos estão em{' '}
-            <code>docs/importar.md</code>.
+            vai para o cofre. Um arquivo cifrado (exportado pelo Visor) pede a senha. O modelo do arquivo e a consulta do Argos estão
+            em <code>docs/importar.md</code>.
           </p>
           <p className="fraco">
-            <strong>Exportar os atuais</strong> baixa os gravadores deste cofre no mesmo formato, para levar a outro Visor. O arquivo
-            leva as senhas: guarde com cuidado e apague depois.
+            <strong>Exportar os atuais</strong> baixa os gravadores deste cofre num arquivo cifrado com uma senha, para levar a outro
+            Visor e importar com a mesma senha.
           </p>
           <div className="acoes">
             <label className="botao com-icone">
               <IconeImportar /> Escolher arquivo…
               <input type="file" accept=".json,application/json" onChange={(e) => void escolher(e)} hidden disabled={enviando} />
             </label>
-            <button type="button" className="secundario com-icone" onClick={() => void exportar()}>
+            <button type="button" className="secundario com-icone" onClick={() => setModo('exportar')}>
               <IconeExportar /> Exportar os atuais
             </button>
           </div>
           {enviando && <p className="fraco">Lendo o arquivo…</p>}
         </>
+      )}
+      {!prog && modo === 'exportar' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void exportar()
+          }}
+        >
+          <p>Escolha uma senha para cifrar o arquivo. Guarde-a: sem ela, o arquivo não abre em outro Visor.</p>
+          <label className="campo">
+            Senha do arquivo
+            <input type="password" value={senha} autoFocus onChange={(e) => setSenha(e.target.value)} />
+          </label>
+          <label className="campo">
+            Repita a senha
+            <input type="password" value={repetir} onChange={(e) => setRepetir(e.target.value)} />
+          </label>
+          <div className="acoes">
+            <button type="submit" className="com-icone" disabled={enviando}>
+              <IconeExportar /> {enviando ? 'Cifrando…' : 'Baixar cifrado'}
+            </button>
+            <button type="button" className="secundario" onClick={voltar}>
+              Voltar
+            </button>
+          </div>
+        </form>
+      )}
+      {!prog && modo === 'cifrado' && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            void importarCifrado()
+          }}
+        >
+          <p>Este arquivo é cifrado. Informe a senha usada na exportação.</p>
+          <label className="campo">
+            Senha do arquivo
+            <input type="password" value={senha} autoFocus onChange={(e) => setSenha(e.target.value)} />
+          </label>
+          <div className="acoes">
+            <button type="submit" className="com-icone" disabled={enviando || !senha}>
+              <IconeImportar /> {enviando ? 'Abrindo…' : 'Importar'}
+            </button>
+            <button type="button" className="secundario" onClick={voltar}>
+              Voltar
+            </button>
+          </div>
+        </form>
       )}
       {prog && (
         <>

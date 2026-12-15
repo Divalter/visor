@@ -255,11 +255,23 @@ export interface Importacao {
   duracaoMs: number
 }
 
-export const exportarGravadores = () =>
-  pedirJSON<{ versao: number; gravadores: GravadorImport[] }>('POST', '/api/gravadores/exportar')
+export interface ListaCifrada {
+  formato: string
+  versao: number
+  iter: number
+  sal: string
+  nonce: string
+  cifra: string
+}
+
+export const exportarGravadores = (senha: string) =>
+  pedirJSON<ListaCifrada>('POST', '/api/gravadores/exportar', { senha })
 
 export const importar = (gravadores: GravadorImport[]) =>
   pedirJSON<Importacao>('POST', '/api/gravadores/importar', { versao: 1, gravadores })
+
+export const importarCifrado = (env: ListaCifrada, senha: string) =>
+  pedirJSON<Importacao>('POST', '/api/gravadores/importar', { ...env, senha })
 export const importacao = () => pedirJSON<Importacao>('GET', '/api/gravadores/importar')
 export const pararImportacao = () => pedirJSON<Importacao>('POST', '/api/gravadores/importar/parar')
 

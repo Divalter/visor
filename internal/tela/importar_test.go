@@ -81,22 +81,34 @@ func TestImportar(t *testing.T) {
 		t.Fatalf("o cofre mudou com a senha errada: %+v", e.Gravadores)
 	}
 
-	// Exportar devolve a lista com a senha, no formato do import.
-	res, b := c.postar("/api/gravadores/exportar", nil)
+	// Exportar exige senha e devolve um arquivo cifrado (sem a senha do DVR em claro).
+	if res, _ := c.postar("/api/gravadores/exportar", map[string]string{"senha": "curta"}); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("export com senha curta: %d", res.StatusCode)
+	}
+	res, b := c.postar("/api/gravadores/exportar", map[string]string{"senha": "senha-do-arquivo-1"})
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("exportar: %d %s", res.StatusCode, b)
 	}
-	var exp struct {
-		Versao     int `json:"versao"`
-		Gravadores []struct {
-			Nome, Endereco, Usuario, Senha string
-		} `json:"gravadores"`
+	if strings.Contains(string(b), "certa") {
+		t.Fatalf("a senha do DVR vazou no export: %s", b)
 	}
-	if err := json.Unmarshal(b, &exp); err != nil {
-		t.Fatalf("export json: %s", b)
+	var env map[string]any
+	if err := json.Unmarshal(b, &env); err != nil || env["formato"] != "visor-lista-cifrada" {
+		t.Fatalf("export não é cifrado: %s", b)
 	}
-	if exp.Versao != 1 || len(exp.Gravadores) != 1 || exp.Gravadores[0].Endereco != "127.0.0.1" || exp.Gravadores[0].Senha != "certa" {
-		t.Fatalf("export: %+v", exp)
+
+	// Importar o arquivo cifrado com a senha errada falha; com a certa, funciona.
+	env["senha"] = "errada"
+	if res, _ := c.postar("/api/gravadores/importar", env); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("import cifrado com senha errada: %d", res.StatusCode)
+	}
+	env["senha"] = "senha-do-arquivo-1"
+	if res, b := c.postar("/api/gravadores/importar", env); res.StatusCode != http.StatusOK {
+		t.Fatalf("import cifrado: %d %s", res.StatusCode, b)
+	}
+	prog = esperarImportacao(t, c)
+	if len(prog.Resultado) != 1 || prog.Resultado[0].Endereco != "127.0.0.1" {
+		t.Fatalf("ida e volta cifrada: %+v", prog.Resultado)
 	}
 }
 

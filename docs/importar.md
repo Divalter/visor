@@ -14,9 +14,16 @@ A lista limpa sai do **Argos**, que já tem os gravadores.
 
 ## Exportar (levar para outro Visor)
 
-No mesmo painel, **Exportar os atuais** baixa os gravadores do cofre neste
-mesmo formato JSON (com as senhas), para importar em outra instalação do
-Visor. O arquivo tem senhas: guarde com cuidado e apague depois.
+No mesmo painel, **Exportar os atuais** baixa os gravadores do cofre num
+arquivo **cifrado com uma senha** que você escolhe (PBKDF2-SHA256 +
+AES-256-GCM, a mesma cifra do cofre). Ao importar esse arquivo em outro
+Visor, ele pede a mesma senha. As senhas dos gravadores nunca ficam em
+texto no arquivo; mesmo assim, guarde a senha da exportação, pois sem ela o
+arquivo não abre.
+
+O arquivo gerado a partir do Argos (acima) é texto puro e também é
+importável direto — mas por ter as senhas em claro, apague-o depois de
+usar.
 
 ## Formato do arquivo
 

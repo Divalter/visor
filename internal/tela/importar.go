@@ -67,11 +67,30 @@ func (s *servidor) handleImportar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var corpo struct {
-		Versao     int              `json:"versao"`
+		Formato    string           `json:"formato"`
+		Senha      string           `json:"senha"`
+		Iter       int              `json:"iter"`
+		Sal        string           `json:"sal"`
+		Nonce      string           `json:"nonce"`
+		Cifra      string           `json:"cifra"`
 		Gravadores []gravadorImport `json:"gravadores"`
 	}
 	if !lerJSON(w, r, &corpo) {
 		return
+	}
+	if corpo.Formato == formatoListaCifrada {
+		if corpo.Senha == "" {
+			erroJSON(w, http.StatusBadRequest, "este arquivo é cifrado: informe a senha da exportação")
+			return
+		}
+		gravs, err := decifrarLista(corpo.Senha, listaCifrada{
+			Formato: corpo.Formato, Iter: corpo.Iter, Sal: corpo.Sal, Nonce: corpo.Nonce, Cifra: corpo.Cifra,
+		})
+		if err != nil {
+			erroJSON(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		corpo.Gravadores = gravs
 	}
 	if len(corpo.Gravadores) == 0 {
 		erroJSON(w, http.StatusBadRequest, "o arquivo não tem gravadores")
@@ -259,6 +278,16 @@ func (s *servidor) handleExportar(w http.ResponseWriter, r *http.Request) {
 		erroJSON(w, http.StatusConflict, "abra o cofre primeiro")
 		return
 	}
+	var corpo struct {
+		Senha string `json:"senha"`
+	}
+	if !lerJSON(w, r, &corpo) {
+		return
+	}
+	if len([]rune(corpo.Senha)) < cofre.MinSenha {
+		erroJSON(w, http.StatusBadRequest, cofre.ErrSenhaCurta.Error())
+		return
+	}
 	lista := make([]gravadorImport, 0)
 	for _, g := range c.Gravadores() {
 		lista = append(lista, gravadorImport{
@@ -266,8 +295,14 @@ func (s *servidor) handleExportar(w http.ResponseWriter, r *http.Request) {
 			Usuario: g.Usuario, Senha: g.Senha, Modelo: g.Modelo, Protocolo: g.Protocolo,
 		})
 	}
+	env, err := cifrarLista(corpo.Senha, lista)
+	if err != nil {
+		erroJSON(w, http.StatusInternalServerError, "não foi possível cifrar a lista")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Disposition", `attachment; filename="gravadores-visor.json"`)
-	escreverJSON(w, http.StatusOK, map[string]any{"versao": 1, "gravadores": lista})
+	w.Write(env)
 }
 
 // ordemSituacao: os que precisam de atenção primeiro.

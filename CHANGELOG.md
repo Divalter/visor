@@ -1,14 +1,22 @@
 # Mudanças
 
+## 0.3.1 (2026-12-15)
+
+- **Export da lista cifrado:** "Exportar os atuais" agora baixa um arquivo
+  **cifrado com uma senha** que você escolhe (PBKDF2-SHA256 + AES-256-GCM,
+  a mesma cifra do cofre); importar esse arquivo pede a mesma senha. As
+  senhas dos gravadores não ficam mais em texto no arquivo. A lista em
+  texto do Argos continua importável.
+
 ## 0.3.0 (2026-12-14)
 
 - **Importar / exportar lista de gravadores** (ADR 0013): botão
   "Importar / exportar" na aba Gravadores. Importa um JSON
   (`nome · IP · usuário · senha`), conferindo cada gravador no aparelho
   (uma tentativa) e cadastrando em lote, com relatório por situação; e
-  "Exportar os atuais" baixa o cofre no mesmo formato, para levar a outra
-  instalação. A lista pode sair do Argos; formato e consulta em
-  `docs/importar.md`. O Visor passa a ser de uso interno da equipe.
+  "Exportar os atuais" baixa o cofre, para levar a outra instalação. A
+  lista pode sair do Argos; formato e consulta em `docs/importar.md`. O
+  Visor passa a ser de uso interno da equipe.
 - **Tela:** névoa de cor em movimento por trás do vidro e o botão de tema
   numa pílula flutuante no canto.
 
