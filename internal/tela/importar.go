@@ -75,7 +75,8 @@ func (s *servidor) handleImportar(w http.ResponseWriter, r *http.Request) {
 		Cifra      string           `json:"cifra"`
 		Gravadores []gravadorImport `json:"gravadores"`
 	}
-	if !lerJSON(w, r, &corpo) {
+	// Listas grandes (centenas de gravadores, ou cifradas) passam de 64 KiB.
+	if !lerJSONLimite(w, r, &corpo, 16<<20) {
 		return
 	}
 	if corpo.Formato == formatoListaCifrada {

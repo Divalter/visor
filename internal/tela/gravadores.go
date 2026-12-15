@@ -165,7 +165,13 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 
 // lerJSON decodifica o corpo (até 64 KB) em v.
 func lerJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(v); err != nil {
+	return lerJSONLimite(w, r, v, 64<<10)
+}
+
+// lerJSONLimite lê o corpo com um teto de bytes. Importar/exportar listas
+// grandes (centenas de gravadores) usam um teto bem maior.
+func lerJSONLimite(w http.ResponseWriter, r *http.Request, v any, limite int64) bool {
+	if err := json.NewDecoder(io.LimitReader(r.Body, limite)).Decode(v); err != nil {
 		erroJSON(w, http.StatusBadRequest, "pedido inválido")
 		return false
 	}

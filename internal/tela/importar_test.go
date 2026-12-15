@@ -139,3 +139,31 @@ func esperarImportacao(t *testing.T, c *cliente) struct {
 	t.Fatal("a importação não terminou a tempo")
 	return prog
 }
+
+// Uma lista grande (acima do teto antigo de 64 KiB) não pode virar "pedido
+// inválido": importar/exportar são endpoints de lote.
+func TestImportarListaGrande(t *testing.T) {
+	antes := cofre.Iteracoes
+	cofre.Iteracoes = 1000
+	t.Cleanup(func() { cofre.Iteracoes = antes })
+	esperaAntes := esperaImportacao
+	esperaImportacao = time.Second
+	t.Cleanup(func() { esperaImportacao = esperaAntes })
+
+	c, _ := subir(t)
+	if res, b := c.postar("/api/cofre/criar", map[string]string{"senha": "senha-mestra-1"}); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("criar cofre: %d %s", res.StatusCode, b)
+	}
+	var gravs []map[string]any
+	for i := range 700 { // ~700 * ~90 B > 64 KiB
+		gravs = append(gravs, map[string]any{
+			"nome": "Loja de teste número", "endereco": "127.0.0.2", "usuario": "operador", "senha": "umaSenhaQualquer", "modelo": "MHDX 1016",
+		})
+		_ = i
+	}
+	res, b := c.postar("/api/gravadores/importar", map[string]any{"versao": 1, "gravadores": gravs})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("lista grande recusada: %d %s", res.StatusCode, b)
+	}
+	esperarImportacao(t, c)
+}

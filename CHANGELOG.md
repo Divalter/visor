@@ -1,5 +1,12 @@
 # Mudanças
 
+## 0.3.2 (2026-12-15)
+
+- **Corrige "pedido inválido" ao importar listas grandes:** o teto do corpo
+  das requisições (64 KiB) cortava a importação de centenas de gravadores
+  (ou de um arquivo cifrado, que é maior). Importar passa a aceitar até
+  16 MiB.
+
 ## 0.3.1 (2026-12-15)
 
 - **Export da lista cifrado:** "Exportar os atuais" agora baixa um arquivo
