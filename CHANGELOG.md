@@ -14,8 +14,8 @@
   gravadores marcados "Usar HTTPS" passam a ir por RTSP sobre
   TLS na porta HTTPS (443), a mesma da API, porque neles a 554 fica muda.
   Cadastros que já existem mudam sozinhos, sem editar. `visor diagnosticar
-  --https` testa o vídeo do mesmo jeito. (Falta confirmar o vídeo com login
-  num gravador real.)
+  --https` testa o vídeo do mesmo jeito. (Num NVD 3116 P,
+  o login e o pedido do ao vivo foram aceitos; falta testar a reprodução.)
 - **`visor diagnosticar --sem-login`:** mostra as portas, o tipo de login da
   API e se o vídeo é puro ou por TLS, sem pedir nem enviar senha.
 - **Corrige a marca de modo seguro perdida:** editar o gravador, ou exportar

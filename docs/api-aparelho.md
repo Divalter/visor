@@ -114,7 +114,8 @@ muda (nem RTSP puro, nem TLS), embora o `GetStreamUri` ainda a indique (com
   `x-sessioncookie`, do ONVIF Streaming); o Visor não precisa dele.
 - Se o TLS falhar, o Visor **não** volta sozinho para o RTSP puro: mostra o
   erro com a porta.
-- **Falta confirmar** o vídeo tocando com login (até aqui só o 401).
+- Confirmado com login no NVD 3116 P: `/cam/realmonitor` aceita o PLAY, H.265
+  (2026-12-16). A reprodução (`/cam/playback`) ainda não foi ensaiada nele.
 
 ## Vídeo
 
@@ -300,6 +301,7 @@ teste: um antigo e um novo.
   Com login (15:07), o RTSP na 443 **recusou** o mesmo usuário e senha que a
   API recusa, no primeiro pedido assinado; o ONVIF segue aceitando. Sem
   login, o `GetDeviceInformation` dá **401** com Digest: o ONVIF confere a
-  senha, e ela vale nele. Em aberto se a senha do ONVIF é diferente da do
-  aparelho, se o usuário está bloqueado na API ou se é a assinatura do Visor.
-  "ONVIF OK" não prova a senha da API.
+  senha, e ela vale nele. Às 15:14,
+  com outra senha, a API (`type=NVD 3116 P`) e o RTSP na 443 (H.265)
+  **aceitaram**, e o ONVIF recusou: o `admin` do ONVIF e o do aparelho têm
+  senhas **separadas**. "ONVIF OK" não prova a senha da API, nem o contrário.
