@@ -2,6 +2,14 @@
 
 ## Próxima versão
 
+- **Abre como aplicativo, em janela própria:** o `visor abrir` agora procura
+  um navegador Chromium instalado (Chrome, Chromium, Edge, Brave…) e abre o
+  Visor numa janela só dele — sem abas, sem barra de endereço, com o ícone do
+  Visor. Fechar a janela encerra o Visor, e encerrar o Visor (Ctrl+C ou o
+  botão "Fechar") fecha a janela. Continua tudo local (`127.0.0.1`), sem
+  dependência nova e sem mudar o build. Sem um Chromium instalado, cai no
+  navegador padrão como antes; `--janela=false` força o navegador padrão e
+  `--sem-navegador` não abre nada.
 - **Vídeo de gravadores em modo seguro:** o ao vivo e a reprodução dos
   gravadores marcados "Usar HTTPS" passam a ir por RTSP sobre TLS na
   mesma porta (554), porque neles o RTSP puro não responde. Cadastros que já existem

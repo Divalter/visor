@@ -18,3 +18,4 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0011](0011-outras-marcas-pelo-onvif.md) | Outras marcas pelo ONVIF (ao vivo, foto, PTZ, relógio, busca e reprodução de gravações); Intelbras continua pela API HTTP |
 | [0012](0012-executavel-windows.md) | Executável para Windows (mesmo código, sem instalador nem assinatura) e ícone próprio gerado sem ferramenta de fora |
 | [0013](0013-uso-interno-e-importar-simplay.md) | Visor de uso interno da equipe; exceção à sala limpa só para ler a lista exportada pelo SIM Play |
+| [0014](0014-janela-de-aplicativo.md) | Abre como aplicativo em janela própria (Chromium instalado em modo app, sem dependência nova); fechar a janela encerra o Visor e vice-versa |

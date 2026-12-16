@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -19,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"visor/internal/cofre"
 	"visor/internal/converter"
 	"visor/internal/dhav"
 	"visor/internal/tela"
@@ -37,9 +39,14 @@ Uso:
       Gera um MP4 por canal (ARQUIVO-c1.mp4, ...). Com --audio, o áudio
       G.711/PCM sai num .wav ao lado (o MP4 só leva áudio AAC).
 
-  visor abrir [--porta N] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]
-      Abre a tela no navegador, só neste computador (127.0.0.1): gravadores
-      (ao vivo, PTZ, busca e download de gravações) e arquivos .dav.
+  visor abrir [--porta N] [--janela=false] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]
+      Abre o Visor numa janela própria (modo app), só neste computador
+      (127.0.0.1): gravadores (ao vivo, PTZ, busca e download de gravações) e
+      arquivos .dav. Fechar a janela encerra o Visor. Se não houver um
+      navegador Chromium (Chrome, Chromium, Edge…) instalado, abre no
+      navegador padrão em vez da janela.
+      --janela=false: usa sempre o navegador padrão, não a janela própria.
+      --sem-navegador: não abre nada, só imprime o endereço.
       --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/visor/cofre;
       no Windows, %LOCALAPPDATA%\visor\cofre).
       --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/visor).
@@ -274,11 +281,24 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 	fs := novoFlags("abrir", errOut)
 	porta := fs.Int("porta", 0, "porta local (padrão: uma livre)")
 	semNavegador := fs.Bool("sem-navegador", false, "não abrir o navegador")
+	janela := fs.Bool("janela", true, "abrir em janela própria (modo app); --janela=false usa o navegador padrão")
 	arqCofre := fs.String("cofre", "", "arquivo do cofre dos gravadores")
 	gravacoes := fs.String("gravacoes", "", "pasta dos trechos gravados ao vivo")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
+
+	// ctx próprio para que fechar a janela do app encerre o Visor.
+	ctx, cancelar := context.WithCancel(ctx)
+	defer cancelar()
+
+	// Perfil só do Visor para a janela do app (fica ao lado do cofre).
+	perfil := ""
+	if p, err := cofre.CaminhoPadrao(); err == nil {
+		perfil = filepath.Join(filepath.Dir(p), "janela")
+	}
+
+	var app *exec.Cmd
 	err := tela.Servir(ctx, tela.Opcoes{
 		Endereco:       fmt.Sprintf("127.0.0.1:%d", *porta),
 		Arquivos:       fs.Args(),
@@ -286,12 +306,34 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 		PastaGravacoes: *gravacoes,
 		Log:            errOut,
 		Pronto: func(u string) {
-			fmt.Fprintf(out, "Tela do Visor aberta. Se o navegador não abrir sozinho, use este endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C ou o botão \"Fechar o Visor\".\n", u)
-			if !*semNavegador {
-				abrirNavegador(u, errOut)
+			if *semNavegador {
+				fmt.Fprintf(out, "Visor no ar, só neste computador. Endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C.\n", u)
+				return
 			}
+			// Janela própria (modo app): sem abas nem barra, com ícone do
+			// Visor. Fechá-la encerra o Visor. Sem Chromium, cai no padrão.
+			if *janela {
+				if c := comandoAppMode(u, perfil); c != nil {
+					c.Stdout, c.Stderr = nil, nil
+					if c.Start() == nil {
+						app = c
+						fmt.Fprint(out, "Visor aberto em janela própria. Feche a janela para encerrar (ou Ctrl+C).\n")
+						// Fechar a janela encerra o Visor.
+						go func() { c.Wait(); cancelar() }()
+						// E encerrar o Visor (Ctrl+C) fecha a janela já no
+						// começo do desligamento, para o cliente soltar a
+						// conexão e o servidor conseguir desligar.
+						go func() { <-ctx.Done(); encerrarApp(c) }()
+						return
+					}
+				}
+			}
+			fmt.Fprintf(out, "Tela do Visor aberta. Se o navegador não abrir sozinho, use este endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C ou o botão \"Fechar o Visor\".\n", u)
+			abrirNavegador(u, errOut)
 		},
 	})
+	// Ctrl+C ou o botão "Fechar o Visor" também fecham a janela do app.
+	encerrarApp(app)
 	if err != nil {
 		fmt.Fprintln(errOut, err)
 		return 1
