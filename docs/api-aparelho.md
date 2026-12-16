@@ -106,9 +106,9 @@ campo (ver ensaios).
 `GetStreamUri` do NVD 3116 P indica `rtsp://…:554/…&tls=true` e a 322 (a
 porta de RTSP sobre TLS da RFC 7826) está fechada (ensaio de 2026-12-16).
 O Visor então abre TLS na porta RTSP do cadastro e fala por dentro o mesmo
-RTSP, com endereços `rtsp://`, como o aparelho anuncia. **Falta confirmar**
-que a 554 aceita TLS: `visor diagnosticar --https --sem-login` mostra, sem
-gastar login.
+RTSP, com endereços `rtsp://`, como o aparelho anuncia. **Ainda não
+funciona no NVD 3116 P:** a 554 dele aceita a conexão e não responde nem ao
+TLS nem ao RTSP puro (ver ensaios); a causa está em aberto.
 
 - Se o TLS falhar, o Visor **não** volta sozinho para o RTSP puro: mostra o
   erro com a porta.
@@ -288,3 +288,6 @@ teste: um antigo e um novo.
   (45 perfis, sem PTZ) e `GetStreamUri` dá
   `rtsp://…:554/cam/realmonitor?channel=1&subtype=0&unicast=true&proto=Onvif&tls=true`.
   A API por HTTPS **recusou** o mesmo usuário e senha (causa em aberto).
+  Depois, com `--sem-login`: a 554 conecta, mas o TLS e o RTSP puro dão
+  timeout. O desafio da API é Digest comum (`qop="auth"`, sem `algorithm`,
+  ou seja, MD5), que o Visor já assina.
