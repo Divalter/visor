@@ -401,7 +401,7 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 // uma tentativa só. Os canais ganham nomes genéricos.
 func conferirRTSP(ctx context.Context, g cofre.Gravador, qtd int) (*aparelho.Info, error) {
 	s, err := rtsp.Conectar(ctx, rtsp.Opcoes{
-		Host: g.Endereco, Porta: g.PortaRTSP, TLS: g.Seguro, Caminho: "/cam/realmonitor?channel=1&subtype=0",
+		Host: g.Endereco, Porta: g.PortaVideo(), TLS: g.Seguro, Caminho: "/cam/realmonitor?channel=1&subtype=0",
 		Usuario: g.Usuario, Senha: g.Senha,
 	})
 	switch {

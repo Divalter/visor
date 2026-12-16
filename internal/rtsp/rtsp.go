@@ -31,8 +31,7 @@ var (
 	ErrTLS       = errors.New("a conexão segura (TLS) com o gravador falhou")
 )
 
-// PortaPadrao do RTSP. Aparelho em modo seguro anuncia o TLS nessa mesma
-// porta (não na 322 da RFC 7826).
+// PortaPadrao do RTSP puro.
 const PortaPadrao = 554
 
 // intervaloVida força o intervalo do GET_PARAMETER (só nos testes).
@@ -42,7 +41,7 @@ var intervaloVida time.Duration
 type Opcoes struct {
 	Host    string
 	Porta   int    // 0 = PortaPadrao
-	TLS     bool   // RTSP sobre TLS (aparelho em modo seguro)
+	TLS     bool   // RTSP sobre TLS (aparelho em modo seguro, na porta HTTPS)
 	Caminho string // com a consulta, ex.: /cam/realmonitor?channel=1&subtype=1
 	Usuario string
 	Senha   string

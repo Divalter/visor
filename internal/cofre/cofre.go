@@ -103,13 +103,26 @@ type Gravador struct {
 	SemCGI bool `json:"semCgi,omitempty"`
 	// Seguro: o aparelho atende a API (e o ONVIF) só por HTTPS, não por
 	// HTTP puro (modo seguro de firmware novo). A PortaHTTP é então a do
-	// TLS (costuma ser 443) e o vídeo vai por RTSP sobre TLS, na PortaRTSP. Cert próprio do aparelho é aceito sem conferir.
+	// TLS (costuma ser 443) e o vídeo vai por RTSP sobre TLS nessa mesma porta (PortaVideo). Cert próprio do aparelho é aceito sem conferir.
 	Seguro   bool      `json:"seguro,omitempty"`
 	CriadoEm time.Time `json:"criadoEm"`
 	// Protocolo: ProtocoloAPI ou ProtocoloONVIF (a PortaHTTP é então a
 	// do ONVIF).
 	Protocolo string         `json:"protocolo,omitempty"`
 	ONVIF     *ServicosONVIF `json:"onvif,omitempty"`
+}
+
+// PortaVideo é a porta onde o vídeo é pedido. No modo seguro o aparelho
+// atende o RTSP dentro do TLS na mesma porta da API (a 554 fica muda).
+func (g Gravador) PortaVideo() int {
+	porta, padrao := g.PortaRTSP, 554
+	if g.Seguro {
+		porta, padrao = g.PortaHTTP, 443
+	}
+	if porta == 0 {
+		return padrao
+	}
+	return porta
 }
 
 // EhONVIF diz se o gravador foi cadastrado pelo ONVIF.

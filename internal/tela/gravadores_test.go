@@ -363,7 +363,7 @@ func TestCadastroSemCGI(t *testing.T) {
 	lerAte(t, fres.Body, 1, 'F')
 }
 
-// TestModoSeguro: gravador só com HTTPS e RTSP sobre TLS: cadastra, toca ao
+// TestModoSeguro: API e RTSP na mesma porta TLS e a 554 muda: cadastra, toca ao
 // vivo, e a marca de seguro volta para a tela (senão editar a perderia).
 func TestModoSeguro(t *testing.T) {
 	antes := cofre.Iteracoes
@@ -371,18 +371,16 @@ func TestModoSeguro(t *testing.T) {
 	t.Cleanup(func() { cofre.Iteracoes = antes })
 
 	fg, _, _ := gravadorFalso(t)
-	srv := httptest.NewTLSServer(fg.HTTP())
-	t.Cleanup(srv.Close)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
-	go fg.ServirRTSPS(ln)
+	go fg.ServirSeguro(ln)
 	c, _ := subir(t)
 	c.postar("/api/cofre/criar", map[string]string{"senha": "senha-mestra-1"})
 	res, b := c.postar("/api/gravadores", map[string]any{"nome": "Seguro", "endereco": "127.0.0.1", "seguro": true,
-		"portaHttp": srv.Listener.Addr().(*net.TCPAddr).Port, "portaRtsp": ln.Addr().(*net.TCPAddr).Port,
+		"portaHttp": ln.Addr().(*net.TCPAddr).Port, "portaRtsp": 554,
 		"usuario": "admin", "senha": "certa"})
 	if res.StatusCode != http.StatusOK {
 		t.Fatalf("cadastro: %d %s", res.StatusCode, b)

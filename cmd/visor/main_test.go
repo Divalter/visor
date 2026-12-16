@@ -119,16 +119,19 @@ func TestDiagnosticar(t *testing.T) {
 func TestDiagnosticarHTTPS(t *testing.T) {
 	qs := falso.Sintetico([][]byte{amostra.Quadro(false, true, 0, 640, 360)}, h26x.H264, 40)
 	fg := &falso.Gravador{Usuario: "admin", Senha: "secreta", Codec: h26x.H264, Quadros: qs, Ritmo: 4}
-	srv := httptest.NewTLSServer(fg.HTTP())
-	defer srv.Close()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	go fg.ServirRTSPS(ln)
-	_, ph, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "https://"))
-	_, pr, _ := net.SplitHostPort(ln.Addr().String())
+	go fg.ServirSeguro(ln)
+	_, ph, _ := net.SplitHostPort(ln.Addr().String())
+	mudo, err := net.Listen("tcp", "127.0.0.1:0") // a porta RTSP pura, fechada
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, pr, _ := net.SplitHostPort(mudo.Addr().String())
+	mudo.Close()
 
 	t.Setenv("VISOR_SENHA", "secreta")
 	var out, errOut bytes.Buffer
@@ -136,7 +139,7 @@ func TestDiagnosticarHTTPS(t *testing.T) {
 		t.Fatalf("código %d: %s", c, errOut.String())
 	}
 	s := out.String()
-	for _, esperado := range []string{"HTTPS getDeviceType: resposta", "RTSP sobre TLS (porta " + pr + ") /cam/realmonitor: OK, vídeo H.264"} {
+	for _, esperado := range []string{"HTTPS getDeviceType: resposta", "RTSP sobre TLS (porta " + ph + ") /cam/realmonitor: OK, vídeo H.264"} {
 		if !strings.Contains(s, esperado) {
 			t.Fatalf("faltou %q em:\n%s", esperado, s)
 		}
@@ -153,7 +156,7 @@ func TestDiagnosticarHTTPS(t *testing.T) {
 		t.Fatalf("código %d: %s", c, errOut.String())
 	}
 	s = out.String()
-	for _, esperado := range []string{"API: 401", "Digest realm", "RTSP sobre TLS (porta " + pr + "): responde e pede login", "RTSP puro (porta " + pr + "): erro"} {
+	for _, esperado := range []string{"API: 401", "Digest realm", "RTSP sobre TLS (porta " + ph + "): responde e pede login", "RTSP puro (porta " + pr + "): erro"} {
 		if !strings.Contains(s, esperado) {
 			t.Fatalf("faltou %q em:\n%s", esperado, s)
 		}

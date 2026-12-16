@@ -129,3 +129,19 @@ func TestValidar(t *testing.T) {
 		}
 	}
 }
+
+func TestPortaVideo(t *testing.T) {
+	for _, c := range []struct {
+		g    Gravador
+		quer int
+	}{
+		{Gravador{}, 554},
+		{Gravador{PortaHTTP: 80, PortaRTSP: 8554}, 8554},
+		{Gravador{Seguro: true}, 443},
+		{Gravador{Seguro: true, PortaHTTP: 8443, PortaRTSP: 554}, 8443},
+	} {
+		if p := c.g.PortaVideo(); p != c.quer {
+			t.Errorf("%+v: %d, esperado %d", c.g, p, c.quer)
+		}
+	}
+}

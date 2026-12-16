@@ -11,11 +11,11 @@
   navegador padrão como antes; `--janela=false` força o navegador padrão e
   `--sem-navegador` não abre nada.
 - **Vídeo de gravadores em modo seguro:** o ao vivo e a reprodução dos
-  gravadores marcados "Usar HTTPS" passam a ir por RTSP sobre TLS na
-  mesma porta (554), porque neles o RTSP puro não responde. Cadastros que já existem
-  mudam sozinhos, sem editar. `visor diagnosticar --https` testa o vídeo do
-  mesmo jeito. (Ainda sem
-  sucesso no NVD 3116 P de teste: a 554 dele não responde nem por TLS.)
+  gravadores marcados "Usar HTTPS" passam a ir por RTSP sobre
+  TLS na porta HTTPS (443), a mesma da API, porque neles a 554 fica muda.
+  Cadastros que já existem mudam sozinhos, sem editar. `visor diagnosticar
+  --https` testa o vídeo do mesmo jeito. (Falta confirmar o vídeo com login
+  num gravador real.)
 - **`visor diagnosticar --sem-login`:** mostra as portas, o tipo de login da
   API e se o vídeo é puro ou por TLS, sem pedir nem enviar senha.
 - **Corrige a marca de modo seguro perdida:** editar o gravador, ou exportar

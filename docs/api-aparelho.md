@@ -102,16 +102,19 @@ responder, grava o gravador como `Seguro` (campo `seguro` no cofre; a
 formulário e a opção `visor diagnosticar --https`. Fonte: diagnóstico de
 campo (ver ensaios).
 
-**Vídeo no modo seguro: RTSP sobre TLS na própria porta RTSP (554).** O
-`GetStreamUri` do NVD 3116 P indica `rtsp://…:554/…&tls=true` e a 322 (a
-porta de RTSP sobre TLS da RFC 7826) está fechada (ensaio de 2026-12-16).
-O Visor então abre TLS na porta RTSP do cadastro e fala por dentro o mesmo
-RTSP, com endereços `rtsp://`, como o aparelho anuncia. **Ainda não
-funciona no NVD 3116 P:** a 554 dele aceita a conexão e não responde nem ao
-TLS nem ao RTSP puro (ver ensaios); a causa está em aberto.
+**Vídeo no modo seguro: RTSP dentro do TLS, na porta HTTPS (443).** A mesma
+porta da API atende RTSP: um `OPTIONS … RTSP/1.0` logo depois do TLS recebe
+`RTSP/1.0 401` com o desafio Digest normal. A 554 aceita a conexão, mas fica
+muda (nem RTSP puro, nem TLS), embora o `GetStreamUri` ainda a indique (com
+`tls=true`); a 322 da RFC 7826 está fechada. Fonte: ensaio de 2026-12-16.
 
+- Gravador `Seguro` pede o ao vivo e a reprodução na `PortaHTTP`, por TLS; a
+  porta RTSP do cadastro não é usada.
+- A mesma porta aceita também o túnel RTSP sobre HTTP (GET/POST com
+  `x-sessioncookie`, do ONVIF Streaming); o Visor não precisa dele.
 - Se o TLS falhar, o Visor **não** volta sozinho para o RTSP puro: mostra o
   erro com a porta.
+- **Falta confirmar** o vídeo tocando com login (até aqui só o 401).
 
 ## Vídeo
 
@@ -291,3 +294,6 @@ teste: um antigo e um novo.
   Depois, com `--sem-login`: a 554 conecta, mas o TLS e o RTSP puro dão
   timeout. O desafio da API é Digest comum (`qop="auth"`, sem `algorithm`,
   ou seja, MD5), que o Visor já assina.
+  Sondagem sem senha: na **443**, `OPTIONS` RTSP direto no TLS (1.2) e o
+  túnel RTSP sobre HTTPS (`Server: Rtsp Server/3.0`) respondem
+  `RTSP/1.0 401` com Digest; na 554, silêncio para RTSP, HTTP e TLS 1.0 a 1.3.

@@ -1,6 +1,8 @@
 package falso
 
 import (
+	"bufio"
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -9,12 +11,14 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 	"net"
+	"net/http"
 	"time"
 )
 
-// ServirRTSPS atende RTSP sobre TLS (aparelho em modo seguro), com um
-// certificado autoassinado feito na hora, até o listener fechar.
-func (g *Gravador) ServirRTSPS(ln net.Listener) error {
+// ServirSeguro imita o aparelho em modo seguro: a API (HTTP) e o RTSP na
+// mesma porta TLS, separados pela primeira linha do pedido, com um
+// certificado autoassinado feito na hora. Volta quando o listener fecha.
+func (g *Gravador) ServirSeguro(ln net.Listener) error {
 	chave, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		return err
@@ -27,8 +31,65 @@ func (g *Gravador) ServirRTSPS(ln net.Listener) error {
 	if err != nil {
 		return err
 	}
-	g.ServirRTSP(tls.NewListener(ln, &tls.Config{
+	seguro := tls.NewListener(ln, &tls.Config{
 		Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: chave}},
-	}))
-	return nil
+	})
+	web := &fila{Listener: seguro, conns: make(chan net.Conn), fim: make(chan struct{})}
+	defer close(web.fim)
+	go http.Serve(web, g.HTTP())
+	for {
+		c, err := seguro.Accept()
+		if err != nil {
+			return nil
+		}
+		go func() {
+			r := bufio.NewReader(c)
+			for n := 1; n <= r.Size(); n++ {
+				b, err := r.Peek(n)
+				if err != nil {
+					c.Close()
+					return
+				}
+				if b[n-1] != '\n' {
+					continue
+				}
+				lida := &connLida{Conn: c, r: r}
+				if bytes.Contains(b, []byte(" RTSP/1.0")) {
+					g.conexaoRTSP(lida)
+					return
+				}
+				select {
+				case web.conns <- lida:
+				case <-web.fim:
+					c.Close()
+				}
+				return
+			}
+			c.Close()
+		}()
+	}
+}
+
+// connLida é uma conexão cujo começo já foi lido para o bufio.
+type connLida struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+func (c *connLida) Read(b []byte) (int, error) { return c.r.Read(b) }
+
+// fila entrega ao servidor HTTP as conexões já separadas.
+type fila struct {
+	net.Listener
+	conns chan net.Conn
+	fim   chan struct{}
+}
+
+func (f *fila) Accept() (net.Conn, error) {
+	select {
+	case c := <-f.conns:
+		return c, nil
+	case <-f.fim:
+		return nil, net.ErrClosed
+	}
 }

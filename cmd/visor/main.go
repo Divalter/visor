@@ -54,8 +54,8 @@ Uso:
   visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--https] [--sem-login | --legado | --onvif] ENDERECO
       Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um
       relatório sem a senha. Pede a senha sem mostrar (ou use VISOR_SENHA).
-      --https: aparelho em modo seguro: API por HTTPS (porta 443) e vídeo por
-      RTSP sobre TLS (na porta RTSP, 554).
+      --https: aparelho em modo seguro: API e vídeo (RTSP sobre TLS) na
+      porta HTTPS (443).
       --sem-login: só vê como o aparelho atende (portas, TLS, tipo de login);
       não pede nem envia senha.
       --legado: testa também o endereço RTSP antigo (user=…&password=…), sem

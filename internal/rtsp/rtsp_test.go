@@ -116,7 +116,7 @@ func servirTLS(t *testing.T, g *falso.Gravador) (string, int) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ln.Close() })
-	go g.ServirRTSPS(ln)
+	go g.ServirSeguro(ln)
 	a := ln.Addr().(*net.TCPAddr)
 	return a.IP.String(), a.Port
 }

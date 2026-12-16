@@ -60,7 +60,7 @@ type ReproducaoONVIF func(ctx context.Context, gv cofre.Gravador, canal int, de,
 
 // opcoes monta a conexão RTSP da câmera (ao vivo ou reprodução).
 func (c Chave) opcoes(ctx context.Context, gv cofre.Gravador, rep ReproducaoONVIF) (rtsp.Opcoes, error) {
-	op := rtsp.Opcoes{Host: gv.Endereco, Porta: gv.PortaRTSP, TLS: gv.Seguro, Usuario: gv.Usuario, Senha: gv.Senha}
+	op := rtsp.Opcoes{Host: gv.Endereco, Porta: gv.PortaVideo(), TLS: gv.Seguro, Usuario: gv.Usuario, Senha: gv.Senha}
 	if gv.EhONVIF() && c.Reproducao() {
 		if rep == nil {
 			return op, ErrReproducaoONVIF
@@ -367,11 +367,11 @@ func Mensagem(err error, gv cofre.Gravador) string {
 	case errors.As(err, &ne) && ne.Timeout():
 		return "O gravador não respondeu. Tentando de novo."
 	case errors.Is(err, rtsp.ErrTLS):
-		return "O gravador não aceitou a conexão segura (TLS) do vídeo em " + net.JoinHostPort(gv.Endereco, strconv.Itoa(gv.PortaRTSP)) + ". Confira a porta RTSP no cadastro. Tentando de novo."
+		return "O gravador não aceitou a conexão segura (TLS) do vídeo em " + net.JoinHostPort(gv.Endereco, strconv.Itoa(gv.PortaVideo())) + ". Confira a porta HTTPS no cadastro. Tentando de novo."
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, syscall.ECONNRESET):
 		return "O gravador fechou a conexão. Tentando de novo."
 	case errors.As(err, new(*net.OpError)):
-		return "Não foi possível conectar em " + net.JoinHostPort(gv.Endereco, strconv.Itoa(gv.PortaRTSP)) + ". Tentando de novo."
+		return "Não foi possível conectar em " + net.JoinHostPort(gv.Endereco, strconv.Itoa(gv.PortaVideo())) + ". Tentando de novo."
 	}
 	return "Falha no vídeo: " + err.Error()
 }

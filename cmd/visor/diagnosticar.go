@@ -29,10 +29,10 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	fs := novoFlags("diagnosticar", errOut)
 	usuario := fs.String("usuario", "admin", "usuário do gravador")
 	portaHTTP := fs.Int("porta-http", 80, "porta HTTP")
-	portaRTSP := fs.Int("porta-rtsp", rtsp.PortaPadrao, "porta RTSP")
+	portaRTSP := fs.Int("porta-rtsp", rtsp.PortaPadrao, "porta RTSP (com --https o vídeo vai na porta HTTPS)")
 	canal := fs.Int("canal", 1, "câmera para o teste de vídeo")
 	soONVIF := fs.Bool("onvif", false, "testar só o ONVIF (gravadores de outras marcas): um login, sem os caminhos da API Intelbras")
-	seguro := fs.Bool("https", false, "falar por TLS com a API e o ONVIF (HTTPS, porta 443 por padrão) e com o vídeo (RTSP sobre TLS, na porta RTSP): aparelho em modo seguro")
+	seguro := fs.Bool("https", false, "falar por TLS com a API e o ONVIF e com o vídeo, todos na porta HTTPS (443 por padrão): aparelho em modo seguro")
 	semLogin := fs.Bool("sem-login", false, "só ver como o aparelho atende (portas, TLS, tipo de login), sem senha e sem gastar tentativa")
 	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
 	if err := fs.Parse(args); err != nil {
@@ -94,13 +94,14 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 		}
 	}
 
-	// 2. RTSP no formato da documentação. Com --https, só por TLS (RTSPS):
+	// 2. RTSP no formato da documentação. Com --https, só por TLS:
 	// testar também o RTSP puro gastaria mais um login.
-	video := "RTSP"
+	video, portaVideo := "RTSP", *portaRTSP
 	if *seguro {
-		video = fmt.Sprintf("RTSP sobre TLS (porta %d)", *portaRTSP)
+		portaVideo = *portaHTTP
+		video = fmt.Sprintf("RTSP sobre TLS (porta %d)", portaVideo)
 	}
-	r.rtsp(ctx, video+" /cam/realmonitor", rtsp.Opcoes{Host: host, Porta: *portaRTSP, TLS: *seguro, Usuario: *usuario, Senha: senha,
+	r.rtsp(ctx, video+" /cam/realmonitor", rtsp.Opcoes{Host: host, Porta: portaVideo, TLS: *seguro, Usuario: *usuario, Senha: senha,
 		Caminho: fmt.Sprintf("/cam/realmonitor?channel=%d&subtype=0", *canal)})
 
 	// 3. ONVIF (outro tipo de login: WS-Security). Se o login passar, pede
@@ -141,7 +142,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 		// Sem Usuario em Opcoes: se o aparelho pedir Digest, o teste para sem
 		// assinar (não conta como login errado).
 		caminho := fmt.Sprintf("/user=%s&password=%s&channel=%d&stream=0.sdp", url.PathEscape(*usuario), url.PathEscape(senha), *canal)
-		r.rtsp(ctx, video+" legado (user=…&password=…&stream=0.sdp)", rtsp.Opcoes{Host: host, Porta: *portaRTSP, TLS: *seguro, Caminho: caminho})
+		r.rtsp(ctx, video+" legado (user=…&password=…&stream=0.sdp)", rtsp.Opcoes{Host: host, Porta: portaVideo, TLS: *seguro, Caminho: caminho})
 	}
 	r.linha("fim. Copie o relatório acima (não tem a senha).")
 	return 0
@@ -211,22 +212,27 @@ func diagnosticarSemLogin(ctx context.Context, host string, portaHTTP, portaRTSP
 		res.Body.Close()
 		r.linha("API: %s, login pedido: %q", res.Status, res.Header.Values("WWW-Authenticate"))
 	}
+	portaTLS := portaHTTP
+	if !seguro {
+		portaTLS = 443
+	}
 	for _, t := range []struct {
-		nome string
-		tls  bool
-	}{{"RTSP sobre TLS", true}, {"RTSP puro", false}} {
+		nome  string
+		porta int
+		tls   bool
+	}{{"RTSP sobre TLS", portaTLS, true}, {"RTSP puro", portaRTSP, false}} {
 		c, cancel := context.WithTimeout(ctx, 20*time.Second)
-		s, err := rtsp.Conectar(c, rtsp.Opcoes{Host: host, Porta: portaRTSP, TLS: t.tls,
+		s, err := rtsp.Conectar(c, rtsp.Opcoes{Host: host, Porta: t.porta, TLS: t.tls,
 			Caminho: fmt.Sprintf("/cam/realmonitor?channel=%d&subtype=0", canal)})
 		cancel()
 		switch {
 		case errors.Is(err, digest.ErrSenhaRecusada):
-			r.linha("%s (porta %d): responde e pede login", t.nome, portaRTSP)
+			r.linha("%s (porta %d): responde e pede login", t.nome, t.porta)
 		case err != nil:
-			r.linha("%s (porta %d): erro: %v", t.nome, portaRTSP, err)
+			r.linha("%s (porta %d): erro: %v", t.nome, t.porta, err)
 		default:
 			s.Fechar()
-			r.linha("%s (porta %d): responde e toca sem login", t.nome, portaRTSP)
+			r.linha("%s (porta %d): responde e toca sem login", t.nome, t.porta)
 		}
 	}
 	r.linha("fim (nenhuma senha foi enviada).")

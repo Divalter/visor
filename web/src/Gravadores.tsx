@@ -167,7 +167,7 @@ export function FormGravador({
     setErroTeste('')
     setTeste(null)
     api
-      .testarEndereco(c.endereco.trim(), c.portaHttp, c.portaRtsp)
+      .testarEndereco(c.endereco.trim(), c.portaHttp, c.seguro ? c.portaHttp : c.portaRtsp)
       .then(setTeste)
       .catch((e: Error) => setErroTeste(e.message))
       .finally(() => setTestando(false))
@@ -237,7 +237,7 @@ export function FormGravador({
         {campo('nome', 'Nome', 'text', { required: true, placeholder: 'Loja Centro' })}
         {campo('endereco', 'Endereço (IP ou nome)', 'text', { required: true, placeholder: '192.168.1.108' })}
         {campo('portaHttp', onvif ? `Porta ONVIF (${c.seguro ? 'HTTPS' : 'HTTP'})` : `Porta ${c.seguro ? 'HTTPS' : 'HTTP'}`, 'number', { min: 1, max: 65535 })}
-        {campo('portaRtsp', c.seguro ? 'Porta RTSP (TLS)' : 'Porta RTSP', 'number', { min: 1, max: 65535 })}
+        {!c.seguro && campo('portaRtsp', 'Porta RTSP', 'number', { min: 1, max: 65535 })}
         {campo('usuario', 'Usuário', 'text', { required: true, autoComplete: 'off' })}
         {campo('senha', 'Senha', 'password', {
           required: !gravador,
@@ -256,7 +256,7 @@ export function FormGravador({
             setC({ ...c, seguro, portaHttp })
           }}
         />
-        <span>Usar HTTPS (aparelho em modo seguro: API na porta 443 e vídeo por TLS). O cadastro também detecta sozinho se o HTTP estiver desligado.</span>
+        <span>Usar HTTPS (aparelho em modo seguro: API e vídeo por TLS na porta 443). O cadastro também detecta sozinho se o HTTP estiver desligado.</span>
       </label>
       {onvif && (
         <p className="aviso">
@@ -277,7 +277,7 @@ export function FormGravador({
         câmeras.
       </p>
       {erroTeste && <p className="erro">{erroTeste}</p>}
-      {teste && <ResultadoTeste teste={teste} portaHttp={c.portaHttp} portaRtsp={c.portaRtsp} />}
+      {teste && <ResultadoTeste teste={teste} portaHttp={c.portaHttp} portaRtsp={c.seguro ? c.portaHttp : c.portaRtsp} />}
       {erro && <p className="erro">{erro}</p>}
       <div className="acoes">
         <button type="submit" disabled={ocupado}>
