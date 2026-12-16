@@ -297,3 +297,8 @@ teste: um antigo e um novo.
   Sondagem sem senha: na **443**, `OPTIONS` RTSP direto no TLS (1.2) e o
   túnel RTSP sobre HTTPS (`Server: Rtsp Server/3.0`) respondem
   `RTSP/1.0 401` com Digest; na 554, silêncio para RTSP, HTTP e TLS 1.0 a 1.3.
+  Com login (15:07), o RTSP na 443 **recusou** o mesmo usuário e senha que a
+  API recusa, no primeiro pedido assinado; o ONVIF segue aceitando. Em
+  aberto se a senha é outra, se o usuário está bloqueado ou se o ONVIF desse
+  aparelho nem confere o login (`UserGlobal.OnvifLoginCheck` desligado). Por
+  isso, "ONVIF OK" não prova que a senha está certa.
