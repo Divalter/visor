@@ -3,10 +3,12 @@
 ## Próxima versão
 
 - **Vídeo de gravadores em modo seguro:** o ao vivo e a reprodução dos
-  gravadores marcados "Usar HTTPS" passam a ir por RTSP sobre TLS (porta
-  322), porque neles o RTSP puro (554) não responde. Cadastros que já existem
+  gravadores marcados "Usar HTTPS" passam a ir por RTSP sobre TLS na
+  mesma porta (554), porque neles o RTSP puro não responde. Cadastros que já existem
   mudam sozinhos, sem editar. `visor diagnosticar --https` testa o vídeo do
   mesmo jeito. (Falta confirmar num gravador real.)
+- **`visor diagnosticar --sem-login`:** mostra as portas, o tipo de login da
+  API e se o vídeo é puro ou por TLS, sem pedir nem enviar senha.
 - **Corrige a marca de modo seguro perdida:** editar o gravador, ou exportar
   e importar a lista, apagava o "Usar HTTPS".
 

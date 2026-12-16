@@ -136,12 +136,29 @@ func TestDiagnosticarHTTPS(t *testing.T) {
 		t.Fatalf("código %d: %s", c, errOut.String())
 	}
 	s := out.String()
-	for _, esperado := range []string{"HTTPS getDeviceType: resposta", "RTSPS (TLS, porta " + pr + ") /cam/realmonitor: OK, vídeo H.264", "porta 554:"} {
+	for _, esperado := range []string{"HTTPS getDeviceType: resposta", "RTSP sobre TLS (porta " + pr + ") /cam/realmonitor: OK, vídeo H.264"} {
 		if !strings.Contains(s, esperado) {
 			t.Fatalf("faltou %q em:\n%s", esperado, s)
 		}
 	}
 	if strings.Contains(s+errOut.String(), "secreta") {
 		t.Fatalf("a senha apareceu:\n%s", s)
+	}
+
+	// Sem login: nada de senha, e separa o TLS do RTSP puro.
+	t.Setenv("VISOR_SENHA", "")
+	antes := fg.Recusas()
+	out.Reset()
+	if c := rodar([]string{"diagnosticar", "--https", "--sem-login", "--porta-http", ph, "--porta-rtsp", pr, "127.0.0.1"}, &out, &errOut); c != 0 {
+		t.Fatalf("código %d: %s", c, errOut.String())
+	}
+	s = out.String()
+	for _, esperado := range []string{"API: 401", "Digest realm", "RTSP sobre TLS (porta " + pr + "): responde e pede login", "RTSP puro (porta " + pr + "): erro"} {
+		if !strings.Contains(s, esperado) {
+			t.Fatalf("faltou %q em:\n%s", esperado, s)
+		}
+	}
+	if n := fg.Recusas(); n != antes {
+		t.Fatalf("o diagnóstico sem login gastou %d tentativas", n-antes)
 	}
 }

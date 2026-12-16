@@ -150,7 +150,7 @@ func TestTLS(t *testing.T) {
 			}
 		}
 	}
-	if pedidos, _ := g.Registro(); len(pedidos) != 1 || !strings.HasPrefix(pedidos[0], "RTSP rtsps://") {
+	if pedidos, _ := g.Registro(); len(pedidos) != 1 || !strings.HasPrefix(pedidos[0], "RTSP rtsp://") {
 		t.Fatalf("pedidos: %v", pedidos)
 	}
 	if n := g.Recusas(); n != 0 {

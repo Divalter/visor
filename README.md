@@ -72,7 +72,7 @@ Na aba **Gravadores** da tela:
    ([ADR 0006](docs/decisoes/0006-cofre-de-gravadores.md)). A senha mestra
    não é guardada: se esquecer, cadastre os gravadores de novo.
 2. **Cadastrar:** nome, IP, portas (HTTP 80 e RTSP 554 por padrão; em modo
-   seguro, HTTPS 443 e RTSP sobre TLS 322), usuário e
+   seguro, HTTPS 443 e RTSP sobre TLS na 554), usuário e
    senha. O Visor confere a senha no aparelho com **uma tentativa só**
    (para não bloquear o usuário) e lê o modelo e as câmeras. **Buscar na
    rede** varre as redes que você digitar (`10.37.50.0/24`, `10.37.50.1-50`,

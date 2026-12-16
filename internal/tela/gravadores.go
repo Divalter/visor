@@ -50,7 +50,7 @@ func publico(g cofre.Gravador) gravadorPublico {
 		canais = append(canais, cofre.Canal{Numero: k.Numero, Nome: k.Nome, PTZ: k.PTZ})
 	}
 	return gravadorPublico{ID: g.ID, Nome: g.Nome, Endereco: g.Endereco, PortaHTTP: g.PortaHTTP,
-		PortaRTSP: g.PortaVideo(), Usuario: g.Usuario, Canais: canais, Modelo: g.Modelo, SemCGI: g.SemCGI,
+		PortaRTSP: g.PortaRTSP, Usuario: g.Usuario, Canais: canais, Modelo: g.Modelo, SemCGI: g.SemCGI,
 		Seguro: g.Seguro, Protocolo: g.Protocolo}
 }
 
@@ -401,7 +401,7 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 // uma tentativa só. Os canais ganham nomes genéricos.
 func conferirRTSP(ctx context.Context, g cofre.Gravador, qtd int) (*aparelho.Info, error) {
 	s, err := rtsp.Conectar(ctx, rtsp.Opcoes{
-		Host: g.Endereco, Porta: g.PortaVideo(), TLS: g.Seguro, Caminho: "/cam/realmonitor?channel=1&subtype=0",
+		Host: g.Endereco, Porta: g.PortaRTSP, TLS: g.Seguro, Caminho: "/cam/realmonitor?channel=1&subtype=0",
 		Usuario: g.Usuario, Senha: g.Senha,
 	})
 	switch {

@@ -210,6 +210,7 @@ func (c *Cliente) Get(ctx context.Context, caminho string) (*http.Response, erro
 	if err != nil {
 		return nil, err
 	}
+	detalhe := ""
 	if res.StatusCode == http.StatusUnauthorized {
 		io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
 		res.Body.Close()
@@ -218,6 +219,7 @@ func (c *Cliente) Get(ctx context.Context, caminho string) (*http.Response, erro
 			return nil, err
 		}
 		c.SoBasic = d.Esquema == "Basic"
+		detalhe = fmt.Sprintf("%s, algoritmo %q, qop %q", d.Esquema, d.Algoritmo, d.Qop)
 		req, _ = http.NewRequestWithContext(ctx, http.MethodGet, c.Base+caminho, nil)
 		req.Header.Set("Authorization", d.Autorizacao(http.MethodGet, req.URL.RequestURI(), c.Usuario, c.Senha, 1))
 		res, err = c.HTTP.Do(req)
@@ -232,7 +234,7 @@ func (c *Cliente) Get(ctx context.Context, caminho string) (*http.Response, erro
 	res.Body.Close()
 	switch res.StatusCode {
 	case http.StatusUnauthorized:
-		return nil, ErrSenhaRecusada
+		return nil, fmt.Errorf("%w (%s)", ErrSenhaRecusada, detalhe)
 	case http.StatusForbidden:
 		return nil, ErrSemPermissao
 	case http.StatusNotFound:

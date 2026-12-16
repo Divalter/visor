@@ -403,9 +403,4 @@ func TestModoSeguro(t *testing.T) {
 		t.Fatalf("assistir: %d %s", res.StatusCode, b)
 	}
 	lerAte(t, fres.Body, 1, 'F')
-
-	// O cadastro antigo, com a 554, aparece na tela com a porta usada de fato.
-	if p := publico(cofre.Gravador{Seguro: true, PortaRTSP: 554}); p.PortaRTSP != 322 {
-		t.Fatalf("porta na tela: %d", p.PortaRTSP)
-	}
 }

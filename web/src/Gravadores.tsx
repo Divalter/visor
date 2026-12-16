@@ -210,7 +210,7 @@ export function FormGravador({
           }
           const av: string[] = [...(r.info.avisos ?? [])]
           if (r.gravador.seguro && !c.seguro) {
-            setC((c) => ({ ...c, seguro: true, portaHttp: r.gravador.portaHttp, portaRtsp: r.gravador.portaRtsp }))
+            setC((c) => ({ ...c, seguro: true, portaHttp: r.gravador.portaHttp }))
             av.push('O aparelho não respondeu por HTTP, mas respondeu por HTTPS: foi cadastrado em modo seguro (TLS).')
           }
           const seg = Math.round(r.info.deslocamento / 1e9)
@@ -253,11 +253,10 @@ export function FormGravador({
           onChange={(e) => {
             const seguro = e.target.checked
             const portaHttp = seguro && c.portaHttp === 80 ? 443 : !seguro && c.portaHttp === 443 ? 80 : c.portaHttp
-            const portaRtsp = seguro && c.portaRtsp === 554 ? 322 : !seguro && c.portaRtsp === 322 ? 554 : c.portaRtsp
-            setC({ ...c, seguro, portaHttp, portaRtsp })
+            setC({ ...c, seguro, portaHttp })
           }}
         />
-        <span>Usar HTTPS (aparelho em modo seguro: API na porta 443 e vídeo por TLS na 322). O cadastro também detecta sozinho se o HTTP estiver desligado.</span>
+        <span>Usar HTTPS (aparelho em modo seguro: API na porta 443 e vídeo por TLS). O cadastro também detecta sozinho se o HTTP estiver desligado.</span>
       </label>
       {onvif && (
         <p className="aviso">

@@ -102,15 +102,14 @@ responder, grava o gravador como `Seguro` (campo `seguro` no cofre; a
 formulário e a opção `visor diagnosticar --https`. Fonte: diagnóstico de
 campo (ver ensaios).
 
-**Vídeo no modo seguro: RTSP sobre TLS (RTSPS).** Gravador marcado `Seguro`
-tem o ao vivo e a reprodução pedidos por TLS, na porta **322**, com
-endereços `rtsps://` e o mesmo RTSP (Digest, TCP intercalado) por dentro.
-Fonte: RFC 7826 (porta 322 e esquema `rtsps` para RTSP sobre TLS/TCP).
-**Ainda não confirmado no aparelho:** que o NVD 3116 P use a 322 é hipótese,
-a ensaiar com `visor diagnosticar --https`.
+**Vídeo no modo seguro: RTSP sobre TLS na própria porta RTSP (554).** O
+`GetStreamUri` do NVD 3116 P indica `rtsp://…:554/…&tls=true` e a 322 (a
+porta de RTSP sobre TLS da RFC 7826) está fechada (ensaio de 2026-12-16).
+O Visor então abre TLS na porta RTSP do cadastro e fala por dentro o mesmo
+RTSP, com endereços `rtsp://`, como o aparelho anuncia. **Falta confirmar**
+que a 554 aceita TLS: `visor diagnosticar --https --sem-login` mostra, sem
+gastar login.
 
-- Cadastro com a porta 554 (o padrão do RTSP puro) usa a 322; outra porta
-  informada é respeitada, e falada por TLS.
 - Se o TLS falhar, o Visor **não** volta sozinho para o RTSP puro: mostra o
   erro com a porta.
 
@@ -283,5 +282,9 @@ teste: um antigo e um novo.
   (`realm="Login to NJPG4700074EU"`, = o nº de série). Ou seja: a API está
   viva, só por **HTTPS**. Levou ao cadastro com auto-detecção de HTTPS (ver
   "Modo seguro" acima). Falta confirmar o vídeo: no modo seguro o RTSP puro
-  (554) pode estar desligado — provável RTSP-sobre-TLS (porta 322). O
-  Visor já pede assim (ver "Modo seguro"); falta o ensaio no aparelho.
+  (554) pode estar desligado — provável RTSP-sobre-TLS.
+- **2026-12-16, mesmo NVD 3116 P, `visor diagnosticar --https`:** 443, 554 e
+  37777 abertas; **322 recusa a conexão**. ONVIF por HTTPS aceita o login
+  (45 perfis, sem PTZ) e `GetStreamUri` dá
+  `rtsp://…:554/cam/realmonitor?channel=1&subtype=0&unicast=true&proto=Onvif&tls=true`.
+  A API por HTTPS **recusou** o mesmo usuário e senha (causa em aberto).

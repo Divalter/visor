@@ -308,9 +308,7 @@ func (s *servidor) atualizarCadastro(id string, gravado map[string]string, novoI
 						}
 					}
 				}
-				// No modo seguro o cadastro guarda a porta do RTSP sobre TLS,
-				// que não é a RTSP.Port.
-				if k == "RTSP.Port" && !gv.Seguro {
+				if k == "RTSP.Port" {
 					if p, err := strconv.Atoi(v); err == nil && p > 0 && p < 65536 {
 						gv.PortaRTSP, mudouRede = p, true
 					}

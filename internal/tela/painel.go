@@ -46,7 +46,7 @@ func (s *servidor) handleSituacao(w http.ResponseWriter, r *http.Request) {
 	for _, g := range gs {
 		porta := g.PortaHTTP
 		if g.SemCGI || porta == 0 {
-			porta = g.PortaVideo()
+			porta = g.PortaRTSP
 		}
 		wg.Add(1)
 		go func() {
