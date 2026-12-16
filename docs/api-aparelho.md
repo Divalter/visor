@@ -102,6 +102,18 @@ responder, grava o gravador como `Seguro` (campo `seguro` no cofre; a
 formulário e a opção `visor diagnosticar --https`. Fonte: diagnóstico de
 campo (ver ensaios).
 
+**Vídeo no modo seguro: RTSP sobre TLS (RTSPS).** Gravador marcado `Seguro`
+tem o ao vivo e a reprodução pedidos por TLS, na porta **322**, com
+endereços `rtsps://` e o mesmo RTSP (Digest, TCP intercalado) por dentro.
+Fonte: RFC 7826 (porta 322 e esquema `rtsps` para RTSP sobre TLS/TCP).
+**Ainda não confirmado no aparelho:** que o NVD 3116 P use a 322 é hipótese,
+a ensaiar com `visor diagnosticar --https`.
+
+- Cadastro com a porta 554 (o padrão do RTSP puro) usa a 322; outra porta
+  informada é respeitada, e falada por TLS.
+- Se o TLS falhar, o Visor **não** volta sozinho para o RTSP puro: mostra o
+  erro com a porta.
+
 ## Vídeo
 
 - RTSP (RFC 2326), RTP (RFC 3550), H.264 (RFC 6184), H.265 (RFC 7798).
@@ -271,4 +283,5 @@ teste: um antigo e um novo.
   (`realm="Login to NJPG4700074EU"`, = o nº de série). Ou seja: a API está
   viva, só por **HTTPS**. Levou ao cadastro com auto-detecção de HTTPS (ver
   "Modo seguro" acima). Falta confirmar o vídeo: no modo seguro o RTSP puro
-  (554) pode estar desligado — provável RTSP-sobre-TLS (porta 322), a tratar.
+  (554) pode estar desligado — provável RTSP-sobre-TLS (porta 322). O
+  Visor já pede assim (ver "Modo seguro"); falta o ensaio no aparelho.

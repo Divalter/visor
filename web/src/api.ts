@@ -122,7 +122,7 @@ export interface Gravador {
   canais: Canal[]
   modelo?: string
   semCgi?: boolean // o aparelho só libera o vídeo (RTSP)
-  seguro?: boolean // o aparelho fala a API/ONVIF só por HTTPS (porta 443)
+  seguro?: boolean // o aparelho fala a API/ONVIF só por HTTPS (porta 443) e o vídeo por RTSP sobre TLS (322)
   protocolo?: Protocolo
 }
 

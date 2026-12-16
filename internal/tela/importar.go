@@ -38,6 +38,7 @@ type gravadorImport struct {
 	Senha     string `json:"senha"`
 	Modelo    string `json:"modelo"`
 	Protocolo string `json:"protocolo"`
+	Seguro    bool   `json:"seguro,omitempty"` // API por HTTPS e vídeo por RTSPS
 }
 
 // resultadoImport é o destino de um gravador do arquivo. Nunca carrega a
@@ -171,6 +172,7 @@ func (s *servidor) importarUm(ctx context.Context, c *cofre.Cofre, gi gravadorIm
 		Senha:     gi.Senha,
 		Modelo:    gi.Modelo,
 		Protocolo: gi.Protocolo,
+		Seguro:    gi.Seguro,
 	}
 	if g.PortaHTTP == 0 {
 		g.PortaHTTP = 80
@@ -295,7 +297,7 @@ func (s *servidor) handleExportar(w http.ResponseWriter, r *http.Request) {
 	for _, g := range c.Gravadores() {
 		lista = append(lista, gravadorImport{
 			Nome: g.Nome, Endereco: g.Endereco, PortaHTTP: g.PortaHTTP, PortaRTSP: g.PortaRTSP,
-			Usuario: g.Usuario, Senha: g.Senha, Modelo: g.Modelo, Protocolo: g.Protocolo,
+			Usuario: g.Usuario, Senha: g.Senha, Modelo: g.Modelo, Protocolo: g.Protocolo, Seguro: g.Seguro,
 		})
 	}
 	env, err := cifrarLista(corpo.Senha, lista)

@@ -210,7 +210,7 @@ export function FormGravador({
           }
           const av: string[] = [...(r.info.avisos ?? [])]
           if (r.gravador.seguro && !c.seguro) {
-            setC((c) => ({ ...c, seguro: true, portaHttp: r.gravador.portaHttp }))
+            setC((c) => ({ ...c, seguro: true, portaHttp: r.gravador.portaHttp, portaRtsp: r.gravador.portaRtsp }))
             av.push('O aparelho não respondeu por HTTP, mas respondeu por HTTPS: foi cadastrado em modo seguro (TLS).')
           }
           const seg = Math.round(r.info.deslocamento / 1e9)
@@ -237,7 +237,7 @@ export function FormGravador({
         {campo('nome', 'Nome', 'text', { required: true, placeholder: 'Loja Centro' })}
         {campo('endereco', 'Endereço (IP ou nome)', 'text', { required: true, placeholder: '192.168.1.108' })}
         {campo('portaHttp', onvif ? `Porta ONVIF (${c.seguro ? 'HTTPS' : 'HTTP'})` : `Porta ${c.seguro ? 'HTTPS' : 'HTTP'}`, 'number', { min: 1, max: 65535 })}
-        {campo('portaRtsp', 'Porta RTSP', 'number', { min: 1, max: 65535 })}
+        {campo('portaRtsp', c.seguro ? 'Porta RTSP (TLS)' : 'Porta RTSP', 'number', { min: 1, max: 65535 })}
         {campo('usuario', 'Usuário', 'text', { required: true, autoComplete: 'off' })}
         {campo('senha', 'Senha', 'password', {
           required: !gravador,
@@ -253,10 +253,11 @@ export function FormGravador({
           onChange={(e) => {
             const seguro = e.target.checked
             const portaHttp = seguro && c.portaHttp === 80 ? 443 : !seguro && c.portaHttp === 443 ? 80 : c.portaHttp
-            setC({ ...c, seguro, portaHttp })
+            const portaRtsp = seguro && c.portaRtsp === 554 ? 322 : !seguro && c.portaRtsp === 322 ? 554 : c.portaRtsp
+            setC({ ...c, seguro, portaHttp, portaRtsp })
           }}
         />
-        <span>Usar HTTPS (aparelho em modo seguro; porta 443). O cadastro também detecta sozinho se o HTTP estiver desligado.</span>
+        <span>Usar HTTPS (aparelho em modo seguro: API na porta 443 e vídeo por TLS na 322). O cadastro também detecta sozinho se o HTTP estiver desligado.</span>
       </label>
       {onvif && (
         <p className="aviso">

@@ -390,3 +390,29 @@ func TestCaminhoONVIF(t *testing.T) {
 		t.Fatalf("%+v %v", op, err)
 	}
 }
+
+// TestOpcoesModoSeguro: gravador em modo seguro pede o vídeo por TLS na
+// 322, ao vivo e na reprodução (API e ONVIF).
+func TestOpcoesModoSeguro(t *testing.T) {
+	de := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	rep := func(_ context.Context, _ cofre.Gravador, _ int, de, ate time.Time) (string, time.Time, time.Time, error) {
+		return "/rep", de, ate, nil
+	}
+	api := cofre.Gravador{Endereco: "10.0.0.5", PortaRTSP: 554, Seguro: true}
+	onvif := api
+	onvif.Protocolo = cofre.ProtocoloONVIF
+	for _, gv := range []cofre.Gravador{api, onvif} {
+		gv.Canais = []cofre.Canal{{Numero: 1, RTSP: "/c1"}}
+		for _, ch := range []Chave{{Canal: 1}, {Canal: 1, De: de, Ate: de.Add(time.Hour)}} {
+			op, err := ch.opcoes(context.Background(), gv, rep)
+			if err != nil || !op.TLS || op.Porta != 322 {
+				t.Fatalf("%+v: TLS=%v porta %d, %v", ch, op.TLS, op.Porta, err)
+			}
+			gv2 := gv
+			gv2.Seguro = false
+			if op, err := ch.opcoes(context.Background(), gv2, rep); err != nil || op.TLS || op.Porta != 554 {
+				t.Fatalf("sem modo seguro %+v: TLS=%v porta %d, %v", ch, op.TLS, op.Porta, err)
+			}
+		}
+	}
+}

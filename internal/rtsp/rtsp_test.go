@@ -108,6 +108,75 @@ func TestAoVivo(t *testing.T) {
 	}
 }
 
+// servirTLS é o servir de um aparelho em modo seguro (RTSP sobre TLS).
+func servirTLS(t *testing.T, g *falso.Gravador) (string, int) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	go g.ServirRTSPS(ln)
+	a := ln.Addr().(*net.TCPAddr)
+	return a.IP.String(), a.Port
+}
+
+// TestTLS: o vídeo chega inteiro por RTSP sobre TLS, com o GET_PARAMETER
+// saindo no meio, e Fechar destrava a leitura.
+func TestTLS(t *testing.T) {
+	intervaloVida = 15 * time.Millisecond
+	defer func() { intervaloVida = 0 }()
+	qs := quadros(h26x.H265)
+	g := &falso.Gravador{Usuario: "admin", Senha: "x", Codec: h26x.H265, Quadros: qs, Ritmo: 4}
+	host, porta := servirTLS(t, g)
+	s, err := Conectar(context.Background(), Opcoes{Host: host, Porta: porta, TLS: true,
+		Caminho: "/cam/realmonitor?channel=1&subtype=0", Usuario: "admin", Senha: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Fechar()
+	for i := range 2 * len(qs) {
+		q, err := s.Proximo()
+		if err != nil {
+			t.Fatal(i, err)
+		}
+		esp := qs[i%len(qs)]
+		if len(q.NALs) != len(esp.NALs) {
+			t.Fatalf("quadro %d: %d NALs, esperado %d", i, len(q.NALs), len(esp.NALs))
+		}
+		for j := range esp.NALs {
+			if !bytes.Equal(q.NALs[j], esp.NALs[j]) {
+				t.Fatalf("quadro %d NAL %d diferente", i, j)
+			}
+		}
+	}
+	if pedidos, _ := g.Registro(); len(pedidos) != 1 || !strings.HasPrefix(pedidos[0], "RTSP rtsps://") {
+		t.Fatalf("pedidos: %v", pedidos)
+	}
+	if n := g.Recusas(); n != 0 {
+		t.Fatalf("%d logins recusados", n)
+	}
+	s.Fechar()
+	if _, err := s.Proximo(); err == nil {
+		t.Fatal("Proximo deveria falhar depois de Fechar")
+	}
+}
+
+// TestTLSContraPuro: aparelho que não fala TLS na porta dá ErrTLS, sem
+// login e sem voltar sozinho para o RTSP puro.
+func TestTLSContraPuro(t *testing.T) {
+	g := &falso.Gravador{Usuario: "admin", Senha: "x", Codec: h26x.H264, Quadros: quadros(h26x.H264)}
+	host, porta := servir(t, g)
+	_, err := Conectar(context.Background(), Opcoes{Host: host, Porta: porta, TLS: true, Caminho: "/x",
+		Usuario: "admin", Senha: "x", Limite: 500 * time.Millisecond})
+	if !errors.Is(err, ErrTLS) {
+		t.Fatalf("erro %v", err)
+	}
+	if pedidos, _ := g.Registro(); len(pedidos) != 0 {
+		t.Fatalf("pedidos: %v", pedidos)
+	}
+}
+
 func TestManterViva(t *testing.T) {
 	intervaloVida = 15 * time.Millisecond
 	defer func() { intervaloVida = 0 }()

@@ -1,11 +1,13 @@
 // Package rtsp é um cliente RTSP mínimo para câmeras e gravadores: TCP
 // intercalado, autenticação Digest/Basic, só a faixa de vídeo H.264 ou
-// H.265 (RFC 2326, 3550, 6184 e 7798).
+// H.265 (RFC 2326, 3550, 6184 e 7798). Fala também RTSP sobre TLS (rtsps,
+// RFC 7826) com aparelhos em modo seguro.
 package rtsp
 
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
@@ -26,6 +28,13 @@ var (
 	ErrSemVideo  = errors.New("o gravador não ofereceu vídeo H.264 nem H.265 nesse canal")
 	ErrSemSinal  = errors.New("o vídeo parou de chegar")
 	ErrNaoAchado = errors.New("o gravador não tem esse canal ou trecho")
+	ErrTLS       = errors.New("a conexão segura (TLS) com o gravador falhou")
+)
+
+// Portas padrão do RTSP puro e do RTSP sobre TLS (RFC 7826).
+const (
+	PortaPadrao = 554
+	PortaTLS    = 322
 )
 
 // intervaloVida força o intervalo do GET_PARAMETER (só nos testes).
@@ -34,7 +43,8 @@ var intervaloVida time.Duration
 // Opcoes da conexão.
 type Opcoes struct {
 	Host    string
-	Porta   int
+	Porta   int    // 0 = a padrão (554, ou 322 com TLS)
+	TLS     bool   // RTSP sobre TLS (aparelho em modo seguro)
 	Caminho string // com a consulta, ex.: /cam/realmonitor?channel=1&subtype=1
 	Usuario string
 	Senha   string
@@ -91,7 +101,10 @@ func Conectar(ctx context.Context, op Opcoes) (*Sessao, error) {
 		op.Limite = 10 * time.Second
 	}
 	if op.Porta == 0 {
-		op.Porta = 554
+		op.Porta = PortaPadrao
+		if op.TLS {
+			op.Porta = PortaTLS
+		}
 	}
 	endereco := net.JoinHostPort(op.Host, strconv.Itoa(op.Porta))
 	var d net.Dialer
@@ -101,9 +114,24 @@ func Conectar(ctx context.Context, op Opcoes) (*Sessao, error) {
 	if err != nil {
 		return nil, err
 	}
+	esquema := "rtsp://"
+	if op.TLS {
+		esquema = "rtsps://"
+		// O certificado é do próprio aparelho (autoassinado): não há cadeia
+		// para conferir, como na API por HTTPS.
+		seguro := tls.Client(conn, &tls.Config{InsecureSkipVerify: true})
+		if err := seguro.HandshakeContext(dctx); err != nil {
+			conn.Close()
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, fmt.Errorf("%w: %w", ErrTLS, err)
+		}
+		conn = seguro
+	}
 	s := &Sessao{
 		conn: conn, br: bufio.NewReaderSize(conn, 256<<10),
-		url:     "rtsp://" + endereco + op.Caminho,
+		url:     esquema + endereco + op.Caminho,
 		usuario: op.Usuario, senha: op.Senha, limite: op.Limite,
 		extras: op.Cabecalhos, faixa: op.Faixa,
 		parar: make(chan struct{}),
@@ -269,7 +297,7 @@ func (s *Sessao) negociar() error {
 	s.codec, s.params, s.pt = faixa.codec, faixa.params, faixa.pt
 	controle := faixa.controle
 	switch {
-	case strings.HasPrefix(controle, "rtsp://"):
+	case strings.HasPrefix(controle, "rtsp://"), strings.HasPrefix(controle, "rtsps://"):
 	case controle == "" || controle == "*":
 		controle = base
 	case strings.HasSuffix(base, "/"):

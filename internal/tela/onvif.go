@@ -173,7 +173,7 @@ func desempatar(ctx context.Context, g *cofre.Gravador, c *onvif.Cliente, cams [
 		}
 		cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		s, err := rtsp.Conectar(cctx, rtsp.Opcoes{Host: g.Endereco, Porta: g.PortaRTSP, Caminho: caminho,
+		s, err := rtsp.Conectar(cctx, rtsp.Opcoes{Host: g.Endereco, Porta: g.PortaVideo(), TLS: g.Seguro, Caminho: caminho,
 			Usuario: g.Usuario, Senha: g.Senha, Limite: 8 * time.Second})
 		if err != nil {
 			return 0

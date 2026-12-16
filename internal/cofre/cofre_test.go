@@ -129,3 +129,18 @@ func TestValidar(t *testing.T) {
 		}
 	}
 }
+
+func TestPortaVideo(t *testing.T) {
+	for _, c := range []struct {
+		porta  int
+		seguro bool
+		quer   int
+	}{
+		{0, false, 554}, {554, false, 554}, {8554, false, 8554},
+		{0, true, 322}, {554, true, 322}, {322, true, 322}, {8322, true, 8322},
+	} {
+		if p := (Gravador{PortaRTSP: c.porta, Seguro: c.seguro}).PortaVideo(); p != c.quer {
+			t.Errorf("porta %d, seguro %v: %d, esperado %d", c.porta, c.seguro, p, c.quer)
+		}
+	}
+}

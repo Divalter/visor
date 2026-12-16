@@ -44,9 +44,11 @@ Uso:
       no Windows, %LOCALAPPDATA%\visor\cofre).
       --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/visor).
 
-  visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado | --onvif] ENDERECO
+  visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--https] [--legado | --onvif] ENDERECO
       Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um
       relatório sem a senha. Pede a senha sem mostrar (ou use VISOR_SENHA).
+      --https: aparelho em modo seguro: API por HTTPS (porta 443) e vídeo por
+      RTSP sobre TLS (porta 322).
       --legado: testa também o endereço RTSP antigo (user=…&password=…), sem
       gastar login se o aparelho pedir Digest.
       --onvif: testa só o ONVIF (gravadores de outras marcas), com um login:

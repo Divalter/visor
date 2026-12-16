@@ -406,11 +406,11 @@ func (c *Cliente) EnderecoFoto(ctx context.Context, perfil string) (string, erro
 		escapar(perfil)+`</ProfileToken></GetSnapshotUri>`, "GetSnapshotUriResponse")
 }
 
-// CaminhoRTSP tira de um endereço rtsp:// só o caminho com a consulta
+// CaminhoRTSP tira de um endereço rtsp:// (ou rtsps://) só o caminho com a consulta
 // (sem host, porta nem usuário e senha embutidos).
 func CaminhoRTSP(endereco string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(endereco))
-	if err != nil || u.Scheme != "rtsp" {
+	if err != nil || u.Scheme != "rtsp" && u.Scheme != "rtsps" {
 		return "", fmt.Errorf("endereço de vídeo inesperado: %q", semUsuario(endereco))
 	}
 	return u.RequestURI(), nil

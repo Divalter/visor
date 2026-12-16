@@ -28,10 +28,10 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	fs := novoFlags("diagnosticar", errOut)
 	usuario := fs.String("usuario", "admin", "usuário do gravador")
 	portaHTTP := fs.Int("porta-http", 80, "porta HTTP")
-	portaRTSP := fs.Int("porta-rtsp", 554, "porta RTSP")
+	portaRTSP := fs.Int("porta-rtsp", 0, "porta RTSP (padrão 554; com --https, 322)")
 	canal := fs.Int("canal", 1, "câmera para o teste de vídeo")
 	soONVIF := fs.Bool("onvif", false, "testar só o ONVIF (gravadores de outras marcas): um login, sem os caminhos da API Intelbras")
-	seguro := fs.Bool("https", false, "falar com a API e o ONVIF por HTTPS/TLS (aparelho em modo seguro; porta 443 por padrão)")
+	seguro := fs.Bool("https", false, "falar por TLS com a API e o ONVIF (HTTPS, porta 443 por padrão) e com o vídeo (RTSPS, porta 322): aparelho em modo seguro")
 	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
 	if err := fs.Parse(args); err != nil {
 		return 2
@@ -45,6 +45,12 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	// informada.
 	if *seguro && *portaHTTP == 80 {
 		*portaHTTP = 443
+	}
+	if *portaRTSP == 0 {
+		*portaRTSP = rtsp.PortaPadrao
+		if *seguro {
+			*portaRTSP = rtsp.PortaTLS
+		}
 	}
 	senha := os.Getenv("VISOR_SENHA")
 	if senha == "" {
@@ -65,7 +71,11 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
 
 	// Portas abertas (só conectar, sem login).
-	for _, p := range []int{*portaHTTP, *portaRTSP, 37777} {
+	portas := []int{*portaHTTP, *portaRTSP, 37777}
+	if *seguro && *portaRTSP != rtsp.PortaPadrao {
+		portas = append(portas, rtsp.PortaPadrao) // para comparar com o RTSP puro
+	}
+	for _, p := range portas {
 		c, err := net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(p)), 3*time.Second)
 		if err != nil {
 			r.linha("porta %d: fechada ou sem resposta (%v)", p, err)
@@ -97,8 +107,13 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 		}
 	}
 
-	// 2. RTSP no formato da documentação.
-	r.rtsp(ctx, "RTSP /cam/realmonitor", rtsp.Opcoes{Host: host, Porta: *portaRTSP, Usuario: *usuario, Senha: senha,
+	// 2. RTSP no formato da documentação. Com --https, só por TLS (RTSPS):
+	// testar também o RTSP puro gastaria mais um login.
+	video := "RTSP"
+	if *seguro {
+		video = fmt.Sprintf("RTSPS (TLS, porta %d)", *portaRTSP)
+	}
+	r.rtsp(ctx, video+" /cam/realmonitor", rtsp.Opcoes{Host: host, Porta: *portaRTSP, TLS: *seguro, Usuario: *usuario, Senha: senha,
 		Caminho: fmt.Sprintf("/cam/realmonitor?channel=%d&subtype=0", *canal)})
 
 	// 3. ONVIF (outro tipo de login: WS-Security). Se o login passar, pede
@@ -139,7 +154,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 		// Sem Usuario em Opcoes: se o aparelho pedir Digest, o teste para sem
 		// assinar (não conta como login errado).
 		caminho := fmt.Sprintf("/user=%s&password=%s&channel=%d&stream=0.sdp", url.PathEscape(*usuario), url.PathEscape(senha), *canal)
-		r.rtsp(ctx, "RTSP legado (user=…&password=…&stream=0.sdp)", rtsp.Opcoes{Host: host, Porta: *portaRTSP, Caminho: caminho})
+		r.rtsp(ctx, video+" legado (user=…&password=…&stream=0.sdp)", rtsp.Opcoes{Host: host, Porta: *portaRTSP, TLS: *seguro, Caminho: caminho})
 	}
 	r.linha("fim. Copie o relatório acima (não tem a senha).")
 	return 0

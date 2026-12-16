@@ -46,7 +46,11 @@ usar.
 ```
 
 - `endereco`, `usuario` e `senha` são obrigatórios. `portaHttp` (padrão 80),
-  `portaRtsp` (padrão 554), `nome`, `modelo` e `protocolo` são opcionais.
+  `portaRtsp` (padrão 554), `nome`, `modelo`, `protocolo` e `seguro` são
+  opcionais.
+- `seguro`: `true` para aparelho em modo seguro (API por HTTPS e vídeo por
+  RTSP sobre TLS); sem ele, o Visor detecta sozinho se a API
+  HTTP responder 404.
 - `protocolo`: `""` para a API HTTP (Intelbras) ou `"onvif"` para as demais
   marcas.
 - O `modelo` e as câmeras vêm do próprio aparelho; o do arquivo é só um

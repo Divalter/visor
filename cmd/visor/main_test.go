@@ -114,3 +114,34 @@ func TestDiagnosticar(t *testing.T) {
 		t.Fatalf("a senha apareceu:\n%s", s)
 	}
 }
+
+// TestDiagnosticarHTTPS: com --https, o teste de vídeo vai por RTSP sobre TLS.
+func TestDiagnosticarHTTPS(t *testing.T) {
+	qs := falso.Sintetico([][]byte{amostra.Quadro(false, true, 0, 640, 360)}, h26x.H264, 40)
+	fg := &falso.Gravador{Usuario: "admin", Senha: "secreta", Codec: h26x.H264, Quadros: qs, Ritmo: 4}
+	srv := httptest.NewTLSServer(fg.HTTP())
+	defer srv.Close()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go fg.ServirRTSPS(ln)
+	_, ph, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "https://"))
+	_, pr, _ := net.SplitHostPort(ln.Addr().String())
+
+	t.Setenv("VISOR_SENHA", "secreta")
+	var out, errOut bytes.Buffer
+	if c := rodar([]string{"diagnosticar", "--https", "--porta-http", ph, "--porta-rtsp", pr, "127.0.0.1"}, &out, &errOut); c != 0 {
+		t.Fatalf("código %d: %s", c, errOut.String())
+	}
+	s := out.String()
+	for _, esperado := range []string{"HTTPS getDeviceType: resposta", "RTSPS (TLS, porta " + pr + ") /cam/realmonitor: OK, vídeo H.264", "porta 554:"} {
+		if !strings.Contains(s, esperado) {
+			t.Fatalf("faltou %q em:\n%s", esperado, s)
+		}
+	}
+	if strings.Contains(s+errOut.String(), "secreta") {
+		t.Fatalf("a senha apareceu:\n%s", s)
+	}
+}
