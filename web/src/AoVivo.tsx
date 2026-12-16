@@ -6,6 +6,7 @@ import type { EstadoTela, Gravador } from './api'
 import { Arvore, mesma } from './Arvore'
 import type { Escolha } from './Arvore'
 import { Camera, CameraFoco, useAcao } from './Gravadores'
+import { useFiltroImagem } from './FiltroImagem'
 import { useSituacao } from './situacao'
 
 
@@ -38,6 +39,7 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
   const [foco, setFoco] = useState<Escolha | null>(null)
   const [aviso, setAviso] = useState('')
   const [erro, ocupado, rodar] = useAcao()
+  const filtroImagem = useFiltroImagem()
   const sit = useSituacao(gravadores.map((g) => g.id).join(','))
 
   // Só o que ainda existe no cofre.
@@ -120,6 +122,7 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
               </button>
             </span>
           )}
+          {filtroImagem}
           <button type="button" className="secundario" disabled={ocupado || visiveis.length === 0} onClick={capturar}>
             {ocupado ? 'Salvando fotos…' : 'Foto do mosaico'}
           </button>

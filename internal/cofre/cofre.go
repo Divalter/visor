@@ -100,7 +100,11 @@ type Gravador struct {
 	Modelo    string  `json:"modelo,omitempty"`
 	// SemCGI: o aparelho não libera a API HTTP para esse usuário; só o
 	// vídeo por RTSP (ao vivo e reprodução) funciona.
-	SemCGI   bool      `json:"semCgi,omitempty"`
+	SemCGI bool `json:"semCgi,omitempty"`
+	// Seguro: o aparelho atende a API (e o ONVIF) só por HTTPS, não por
+	// HTTP puro (modo seguro de firmware novo). A PortaHTTP é então a do
+	// TLS (costuma ser 443). Cert próprio do aparelho é aceito sem conferir.
+	Seguro   bool      `json:"seguro,omitempty"`
 	CriadoEm time.Time `json:"criadoEm"`
 	// Protocolo: ProtocoloAPI ou ProtocoloONVIF (a PortaHTTP é então a
 	// do ONVIF).

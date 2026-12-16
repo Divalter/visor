@@ -44,7 +44,7 @@ const validadeRelogio = 10 * time.Minute
 
 // cliente monta o cliente ONVIF do gravador, com o relógio acertado.
 func (r *relogiosONVIF) cliente(ctx context.Context, g cofre.Gravador) *onvif.Cliente {
-	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha)
+	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, g.Seguro)
 	if g.ONVIF != nil {
 		c.Media, c.PTZ, c.Media2, c.UsarMedia2 = g.ONVIF.Media, g.ONVIF.PTZ, g.ONVIF.Media2, g.ONVIF.UsarMedia2
 		c.Busca, c.Reproducao, c.Gravacao = g.ONVIF.Busca, g.ONVIF.Reproducao, g.ONVIF.Gravacao
@@ -74,7 +74,7 @@ func (r *relogiosONVIF) guardar(id string, d time.Duration) {
 // cadastrarONVIF confere o login e lê modelo, serviços e câmeras. O
 // primeiro pedido com login prova a senha: se falhar, para na hora.
 func (s *servidor) cadastrarONVIF(ctx context.Context, g *cofre.Gravador) (*aparelho.Info, error) {
-	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha)
+	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, g.Seguro)
 	info := &aparelho.Info{}
 	if err := c.Sincronizar(ctx); err != nil {
 		info.Avisos = append(info.Avisos, "O gravador não informou a hora pelo ONVIF; se o login falhar, confira o relógio dele.")
@@ -241,7 +241,7 @@ func (s *servidor) fotoCamera(ctx context.Context, g cofre.Gravador, canal int) 
 	if err != nil || (pu.Scheme != "http" && pu.Scheme != "https") {
 		return nil, errors.New("o gravador indicou um endereço de foto inesperado")
 	}
-	res, err := digest.NovoCliente(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, 20*time.Second).Get(ctx, pu.RequestURI())
+	res, err := digest.NovoCliente(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, 20*time.Second, g.Seguro).Get(ctx, pu.RequestURI())
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +262,7 @@ func (s *servidor) relogio(ctx context.Context, g cofre.Gravador) (time.Time, ti
 		return aparelho.Novo(g).Relogio(ctx)
 	}
 	antes := time.Now()
-	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha)
+	c := onvif.Novo(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, g.Seguro)
 	utc, local, err := c.Hora(ctx)
 	if err != nil {
 		return time.Time{}, 0, err

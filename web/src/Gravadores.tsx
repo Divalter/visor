@@ -152,6 +152,7 @@ export function FormGravador({
     usuario: gravador?.usuario ?? 'admin',
     senha: '',
     qtdCanais: gravador?.semCgi ? gravador.canais.length : undefined,
+    seguro: gravador?.seguro ?? false,
     protocolo: gravador?.protocolo ?? inicial?.protocolo ?? '',
   })
   const onvif = c.protocolo === 'onvif'
@@ -176,7 +177,7 @@ export function FormGravador({
       <span>{rotulo}</span>
       <input
         type={tipo}
-        value={c[k] ?? ''}
+        value={(c[k] ?? '') as string | number}
         onChange={(e) => setC({ ...c, [k]: tipo === 'number' ? Number(e.target.value) : e.target.value })}
         {...extra}
       />
@@ -208,6 +209,10 @@ export function FormGravador({
             throw e
           }
           const av: string[] = [...(r.info.avisos ?? [])]
+          if (r.gravador.seguro && !c.seguro) {
+            setC((c) => ({ ...c, seguro: true, portaHttp: r.gravador.portaHttp }))
+            av.push('O aparelho não respondeu por HTTP, mas respondeu por HTTPS: foi cadastrado em modo seguro (TLS).')
+          }
           const seg = Math.round(r.info.deslocamento / 1e9)
           if (Math.abs(seg) >= 60)
             av.push(
@@ -231,7 +236,7 @@ export function FormGravador({
       <div className="campos">
         {campo('nome', 'Nome', 'text', { required: true, placeholder: 'Loja Centro' })}
         {campo('endereco', 'Endereço (IP ou nome)', 'text', { required: true, placeholder: '192.168.1.108' })}
-        {campo('portaHttp', onvif ? 'Porta ONVIF (HTTP)' : 'Porta HTTP', 'number', { min: 1, max: 65535 })}
+        {campo('portaHttp', onvif ? `Porta ONVIF (${c.seguro ? 'HTTPS' : 'HTTP'})` : `Porta ${c.seguro ? 'HTTPS' : 'HTTP'}`, 'number', { min: 1, max: 65535 })}
         {campo('portaRtsp', 'Porta RTSP', 'number', { min: 1, max: 65535 })}
         {campo('usuario', 'Usuário', 'text', { required: true, autoComplete: 'off' })}
         {campo('senha', 'Senha', 'password', {
@@ -241,6 +246,18 @@ export function FormGravador({
         })}
         {semCgi && !onvif && campo('qtdCanais', 'Quantas câmeras o gravador tem', 'number', { min: 1, max: 256, required: true })}
       </div>
+      <label className="interruptor">
+        <input
+          type="checkbox"
+          checked={!!c.seguro}
+          onChange={(e) => {
+            const seguro = e.target.checked
+            const portaHttp = seguro && c.portaHttp === 80 ? 443 : !seguro && c.portaHttp === 443 ? 80 : c.portaHttp
+            setC({ ...c, seguro, portaHttp })
+          }}
+        />
+        <span>Usar HTTPS (aparelho em modo seguro; porta 443). O cadastro também detecta sozinho se o HTTP estiver desligado.</span>
+      </label>
       {onvif && (
         <p className="aviso">
           Pelo ONVIF funcionam o ao vivo, a foto, o PTZ e a busca e reprodução de gravações (se o gravador oferecer); o

@@ -344,7 +344,9 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 	if g.EhONVIF() {
 		info, err = s.cadastrarONVIF(ctx, &g)
 	} else {
-		info, err = aparelho.Novo(g).Identificar(ctx)
+		// IdentificarAuto pode promover o gravador a HTTPS (modo seguro) e
+		// devolver o gravador ajustado, que é o que será salvo.
+		info, g, err = aparelho.IdentificarAuto(ctx, g)
 	}
 	if errors.Is(err, digest.ErrSemPermissao) && !g.EhONVIF() {
 		if pedido.QtdCanais < 1 || pedido.QtdCanais > 256 {

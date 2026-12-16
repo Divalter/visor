@@ -1,5 +1,26 @@
 # Mudanças
 
+## 0.4.0 (2026-12-16)
+
+- **Filtro na lista de câmeras (ao vivo e gravações):** um campo de busca na
+  lista lateral filtra por **gravador** (nome ou IP) e por **câmera** (nome);
+  ao achar por câmera, abre o gravador e mostra só as que batem. Sem acento e
+  sem caixa ("portao" acha "Portão"). Útil com centenas de gravadores.
+- **Ajuste de imagem do vídeo:** botão "Imagem" no ao vivo e na reprodução,
+  com brilho, contraste, saturação, matiz, **nitidez**, desfoque, sépia,
+  preto-e-branco e inverter cores, aplicado a todo o vídeo da tela e lembrado
+  entre sessões. A nitidez usa convolução (filtro SVG) e só entra na cadeia
+  quando está acima de zero. Não altera o arquivo, só a exibição.
+- **Gravadores em modo seguro (API por HTTPS):** firmware novo pode desligar
+  a API por HTTP puro e servi-la só por HTTPS (porta 443) — aí o cadastro
+  dava "O gravador não tem esse recurso" (um 404). Agora o cadastro
+  **detecta sozinho**: se a API HTTP responder 404, tenta por HTTPS na 443 e
+  grava o gravador em modo seguro. Há também a caixa **"Usar HTTPS"** no
+  formulário e a opção `visor diagnosticar --https`. O certificado próprio
+  do aparelho (autoassinado) é aceito. A importação em lote faz o mesmo.
+  (Falta o vídeo desses aparelhos: no modo seguro o RTSP puro pode estar
+  desligado — a tratar.)
+
 ## 0.3.2 (2026-12-15)
 
 - **Corrige "pedido inválido" ao importar listas grandes:** o teto do corpo

@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
@@ -61,13 +62,21 @@ const (
 
 const caminhoDispositivo = "/onvif/device_service"
 
-// Novo cria o cliente para http://host:porta.
-func Novo(host string, porta int, usuario, senha string) *Cliente {
+// Novo cria o cliente para host:porta. Com seguro, fala HTTPS (TLS),
+// aceitando o certificado próprio do aparelho sem conferir (aparelho da
+// rede local, de cert autoassinado).
+func Novo(host string, porta int, usuario, senha string, seguro bool) *Cliente {
+	esquema := "http"
+	cli := &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	if seguro {
+		esquema = "https"
+		cli.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+	}
 	return &Cliente{
-		Base: fmt.Sprintf("http://%s:%d", host, porta), Usuario: usuario, Senha: senha,
-		HTTP: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		}},
+		Base: fmt.Sprintf("%s://%s:%d", esquema, host, porta), Usuario: usuario, Senha: senha,
+		HTTP:  cli,
 		Agora: time.Now,
 	}
 }

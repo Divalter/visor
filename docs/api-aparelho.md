@@ -83,6 +83,25 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 - Digest (RFC 7616/2617) no HTTP e no RTSP; Basic só em firmware que não
   oferece outra coisa. Fonte: as RFCs e ensaio.
 
+## Modo seguro (API só por HTTPS)
+
+Firmware novo pode desligar a API por HTTP puro e servi-la só por **HTTPS**
+(TLS, porta 443). Nesse modo:
+
+- os CGI em `http://aparelho/cgi-bin/...` (porta 80) respondem **404**,
+  antes mesmo de pedir senha;
+- `https://aparelho/cgi-bin/...` (porta 443) responde **401** com o desafio
+  Digest normal (`realm="Login to <nº de série>"`) e funciona igual;
+- o ONVIF por HTTP puro responde **403** pedindo HTTPS.
+
+O certificado é próprio do aparelho (autoassinado): o Visor fala TLS sem
+conferir a cadeia (aparelho da rede local, sem CA). O cadastro **detecta
+sozinho**: se a API HTTP der 404, tenta de novo por HTTPS na 443 e, se
+responder, grava o gravador como `Seguro` (campo `seguro` no cofre; a
+`PortaHTTP` passa a ser a do TLS). Há também a caixa "Usar HTTPS" no
+formulário e a opção `visor diagnosticar --https`. Fonte: diagnóstico de
+campo (ver ensaios).
+
 ## Vídeo
 
 - RTSP (RFC 2326), RTP (RFC 3550), H.264 (RFC 6184), H.265 (RFC 7798).
@@ -241,3 +260,15 @@ teste: um antigo e um novo.
     nas últimas 2 h em 1,8 s (gravação por evento: trechos de 1 a 10 min);
     alguns colados no mesmo segundo, que o Visor junta;
   - `GetReplayUri`: `rtsp://…:554/ONVIF/Streaming/tracks/101`.
+- **2026-12-15, NVD 3116 P (10.91.50.3), firmware `V4.000.00IB001.2`
+  (10/08/2022), "Versão de Segurança V2.0":** aparelho em **modo seguro**.
+  `visor diagnosticar`: portas 80, 554 e 37777 abertas; **API HTTP dá 404**
+  até no `getDeviceType`; RTSP `/cam/realmonitor` conecta na 554 mas dá
+  timeout; ONVIF por HTTP responde **403** ("disable HTTPS in the Device
+  configuration settings"). Sondagem sem senha: `http://.../ (porta 80)`
+  responde 200 mas os CGI dão 404; na **443**,
+  `https://.../cgi-bin/magicBox.cgi` responde **401 Digest**
+  (`realm="Login to NJPG4700074EU"`, = o nº de série). Ou seja: a API está
+  viva, só por **HTTPS**. Levou ao cadastro com auto-detecção de HTTPS (ver
+  "Modo seguro" acima). Falta confirmar o vídeo: no modo seguro o RTSP puro
+  (554) pode estar desligado — provável RTSP-sobre-TLS (porta 322), a tratar.

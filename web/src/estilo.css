@@ -487,6 +487,61 @@ button:disabled {
   height: 100%;
   object-fit: contain;
   display: block;
+  /* Ajuste de imagem do usuário (FiltroImagem); none = sem alteração. */
+  filter: var(--filtro-video, none);
+}
+
+.filtro-imagem {
+  position: relative;
+  display: inline-flex;
+}
+
+.filtro-svg {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.filtro-imagem .tem-filtro {
+  border-color: var(--primaria);
+  color: var(--primaria);
+}
+
+.filtro-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 12px;
+  width: 260px;
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--vidro-forte);
+  border: 1px solid var(--borda);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.filtro-linha {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+}
+
+.filtro-linha input[type='range'] {
+  width: 100%;
+  margin: 0;
+}
+
+.filtro-linha .mono {
+  min-width: 3.4em;
+  text-align: right;
 }
 
 .camera-msg {
@@ -1677,6 +1732,17 @@ button.chip.ativo:hover {
 }
 
 .lateral-topo h2 {
+  margin: 0;
+}
+
+.lateral-busca {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.vazio.pequeno {
+  font-size: 0.85rem;
+  padding: 8px 2px;
   margin: 0;
 }
 

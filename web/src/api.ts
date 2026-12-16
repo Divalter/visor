@@ -122,6 +122,7 @@ export interface Gravador {
   canais: Canal[]
   modelo?: string
   semCgi?: boolean // o aparelho só libera o vídeo (RTSP)
+  seguro?: boolean // o aparelho fala a API/ONVIF só por HTTPS (porta 443)
   protocolo?: Protocolo
 }
 
@@ -183,6 +184,7 @@ export interface Cadastro {
   usuario: string
   senha: string
   qtdCanais?: number // só quando o aparelho não libera a API (CGI)
+  seguro?: boolean // forçar HTTPS (porta 443); o cadastro também detecta sozinho
   protocolo?: Protocolo
 }
 

@@ -31,15 +31,21 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	portaRTSP := fs.Int("porta-rtsp", 554, "porta RTSP")
 	canal := fs.Int("canal", 1, "câmera para o teste de vídeo")
 	soONVIF := fs.Bool("onvif", false, "testar só o ONVIF (gravadores de outras marcas): um login, sem os caminhos da API Intelbras")
+	seguro := fs.Bool("https", false, "falar com a API e o ONVIF por HTTPS/TLS (aparelho em modo seguro; porta 443 por padrão)")
 	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	if fs.NArg() != 1 {
-		fmt.Fprintln(errOut, "uso: visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--legado | --onvif] ENDERECO")
+		fmt.Fprintln(errOut, "uso: visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--https] [--legado | --onvif] ENDERECO")
 		return 2
 	}
 	host := fs.Arg(0)
+	// No modo seguro a API costuma ficar na 443; só muda se a porta não foi
+	// informada.
+	if *seguro && *portaHTTP == 80 {
+		*portaHTTP = 443
+	}
 	senha := os.Getenv("VISOR_SENHA")
 	if senha == "" {
 		var err error
@@ -49,7 +55,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 		}
 	}
 	if *soONVIF {
-		return diagnosticarONVIF(ctx, host, *portaHTTP, *usuario, senha, out, errOut)
+		return diagnosticarONVIF(ctx, host, *portaHTTP, *usuario, senha, *seguro, out, errOut)
 	}
 	tentativas := 3
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
@@ -70,15 +76,22 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	}
 
 	// 1. API HTTP: um pedido assinado.
-	cli := digest.NovoCliente(host, *portaHTTP, *usuario, senha, 15*time.Second)
+	esquema := "HTTP"
+	if *seguro {
+		esquema = "HTTPS"
+	}
+	cli := digest.NovoCliente(host, *portaHTTP, *usuario, senha, 15*time.Second, *seguro)
 	c1, cancel := context.WithTimeout(ctx, 20*time.Second)
 	texto, err := cli.Texto(c1, "/cgi-bin/magicBox.cgi?action=getDeviceType")
 	cancel()
 	switch {
 	case err != nil:
-		r.linha("HTTP getDeviceType: erro: %v", err)
+		r.linha("%s getDeviceType: erro: %v", esquema, err)
+		if !*seguro && errors.Is(err, digest.ErrNaoEncontrado) {
+			r.linha("  → 404 na API HTTP: o aparelho pode estar em modo seguro (API só por HTTPS). Tente de novo com --https.")
+		}
 	default:
-		r.linha("HTTP getDeviceType: resposta %q (login Basic: %v)", resumir(texto), cli.SoBasic)
+		r.linha("%s getDeviceType: resposta %q (login Basic: %v)", esquema, resumir(texto), cli.SoBasic)
 		if _, err := aparelho.Valores(texto); errors.Is(err, aparelho.ErrSemAutoridade) {
 			r.linha("  → Invalid Authority: senha errada (é assim no MHDX 1016) ou usuário sem permissão")
 		}
@@ -90,7 +103,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 
 	// 3. ONVIF (outro tipo de login: WS-Security). Se o login passar, pede
 	// o endereço RTSP que o próprio aparelho indica.
-	ov := onvif.Novo(host, *portaHTTP, *usuario, senha)
+	ov := onvif.Novo(host, *portaHTTP, *usuario, senha, *seguro)
 	c3, cancel3 := context.WithTimeout(ctx, 30*time.Second)
 	if err := ov.Sincronizar(c3); err != nil {
 		r.linha("ONVIF GetSystemDateAndTime (sem login): erro: %v", err)
@@ -230,7 +243,7 @@ func lerSenha(in io.Reader, errOut io.Writer, pergunta string) (string, error) {
 // diagnosticarONVIF testa só o ONVIF: a hora sem login, um pedido com login
 // e, se ele passar, os serviços e as câmeras (perfis), com um trecho das
 // respostas cruas. Se o login falhar, para.
-func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, senha string, out, errOut io.Writer) int {
+func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, senha string, seguro bool, out, errOut io.Writer) int {
 	fmt.Fprintln(errOut, "Atenção: é 1 login no gravador pelo ONVIF; se a senha estiver errada, o diagnóstico para.")
 	fmt.Fprintln(errOut)
 	r := &relatorio{out: out, senha: senha}
@@ -238,7 +251,7 @@ func diagnosticarONVIF(ctx context.Context, host string, porta int, usuario, sen
 	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Minute)
 	defer cancel()
-	ov := onvif.Novo(host, porta, usuario, senha)
+	ov := onvif.Novo(host, porta, usuario, senha, seguro)
 	if err := ov.Sincronizar(ctx); err != nil {
 		r.linha("GetSystemDateAndTime (sem login): erro: %v", err)
 	} else {

@@ -11,6 +11,14 @@ export interface Escolha {
 
 export const mesma = (a: Escolha, b: Escolha) => a.gravador === b.gravador && a.canal === b.canal
 
+// sem tira acentos e caixa, para a busca não depender deles ("portao" acha
+// "Portão").
+const sem = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+
 export function Arvore({
   gravadores,
   situacao: sit,
@@ -36,6 +44,17 @@ export function Arvore({
       else n.add(id)
       return n
     })
+  const [busca, setBusca] = useState('')
+  const q = sem(busca.trim())
+  const nomeCanal = (c: api.Canal) => c.nome || `Câmera ${c.numero}`
+  // Para cada gravador: se ele bate pelo nome/IP, ou quais câmeras batem.
+  const visao = gravadores
+    .map((gr) => {
+      const nomeBate = q === '' || sem(gr.nome).includes(q) || sem(gr.endereco).includes(q)
+      const canais = nomeBate ? gr.canais : gr.canais.filter((c) => sem(nomeCanal(c)).includes(q) || String(c.numero).padStart(2, '0').includes(q))
+      return { gr, nomeBate, canais }
+    })
+    .filter((v) => q === '' || v.nomeBate || v.canais.length > 0)
   return (
     <aside className="cartao lateral" aria-label="Gravadores e câmeras">
       <div className="lateral-topo">
@@ -46,9 +65,19 @@ export function Arvore({
           </button>
         )}
       </div>
-      {gravadores.map((gr) => {
+      <input
+        type="search"
+        className="lateral-busca"
+        placeholder="Filtrar por gravador ou câmera"
+        aria-label="Filtrar gravadores e câmeras"
+        value={busca}
+        onChange={(e) => setBusca(e.target.value)}
+      />
+      {q !== '' && visao.length === 0 && <p className="vazio pequeno">Nada encontrado para “{busca.trim()}”.</p>}
+      {visao.map(({ gr, nomeBate, canais }) => {
         const st = sit?.[gr.id]
-        const aberto = expandidos.has(gr.id)
+        // Ao buscar, abre sozinho quem casou por câmera, para mostrar o porquê.
+        const aberto = expandidos.has(gr.id) || (q !== '' && !nomeBate && canais.length > 0)
         const n = escolhas.filter((e) => e.gravador === gr.id).length
         return (
           <div key={gr.id} className={`arvore-gravador${aberto ? ' aberto' : ''}`}>
@@ -73,13 +102,13 @@ export function Arvore({
             </div>
             {aberto && (
               <ul className="arvore-canais" id={`canais-${gr.id}`}>
-                {gr.canais.map((c) => {
+                {canais.map((c) => {
                   const e = { gravador: gr.id, canal: c.numero }
                   const no = escolhas.some((x) => mesma(x, e))
                   return (
                     <li key={c.numero}>
                       <button type="button" className={`canal${no ? ' escolhido' : ''}`} aria-pressed={no} onClick={() => alternar(e)}>
-                        {String(c.numero).padStart(2, '0')} · {c.nome || `Câmera ${c.numero}`}
+                        {String(c.numero).padStart(2, '0')} · {nomeCanal(c)}
                       </button>
                     </li>
                   )

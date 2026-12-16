@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
@@ -174,5 +175,50 @@ func TestValores(t *testing.T) {
 	}
 	if _, err := Valores("Error\r\nErrorID=5, Detail=Server internal error!\r\n"); err == nil {
 		t.Fatal("Error devia virar erro")
+	}
+}
+
+// TestIdentificarAutoHTTPS: um aparelho em modo seguro responde 404 na API
+// por HTTP (porta "80"), mas atende por HTTPS. IdentificarAuto deve detectar
+// isso, cadastrar por TLS e devolver o gravador marcado Seguro.
+func TestIdentificarAutoHTTPS(t *testing.T) {
+	g := novoFalso()
+	// Servidor HTTPS com a API de verdade (cert próprio do httptest).
+	tls := httptest.NewTLSServer(g.HTTP())
+	t.Cleanup(tls.Close)
+	hostTLS, portaTLS, _ := net.SplitHostPort(strings.TrimPrefix(tls.URL, "https://"))
+	pTLS, _ := strconv.Atoi(portaTLS)
+	// Servidor HTTP que só dá 404 (API desligada no modo seguro).
+	so404 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "not found", http.StatusNotFound)
+	}))
+	t.Cleanup(so404.Close)
+	host404, porta404, _ := net.SplitHostPort(strings.TrimPrefix(so404.URL, "http://"))
+	p404, _ := strconv.Atoi(porta404)
+	if host404 != hostTLS {
+		t.Skipf("httptest em hosts diferentes: %s e %s", host404, hostTLS)
+	}
+	// Seam: a tentativa segura vai para a porta do servidor TLS.
+	orig := portaSeguraDe
+	portaSeguraDe = func(int) int { return pTLS }
+	t.Cleanup(func() { portaSeguraDe = orig })
+
+	grav := cofre.Gravador{Endereco: host404, PortaHTTP: p404, Usuario: "admin", Senha: "s3nh@#:x"}
+	info, salvo, err := IdentificarAuto(context.Background(), grav)
+	if err != nil {
+		t.Fatalf("IdentificarAuto: %v", err)
+	}
+	if !salvo.Seguro || salvo.PortaHTTP != pTLS {
+		t.Fatalf("gravador não promovido ao HTTPS: %+v", salvo)
+	}
+	if info == nil || info.Modelo != "DVR-FICTICIO" || len(info.Canais) != 3 {
+		t.Fatalf("info por HTTPS veio errada: %+v", info)
+	}
+
+	// Sem o seam (porta 443 inacessível), um gravador já marcado Seguro não
+	// é testado por HTTP: a primeira tentativa já é TLS.
+	jaSeguro := cofre.Gravador{Endereco: hostTLS, PortaHTTP: pTLS, Usuario: "admin", Senha: "s3nh@#:x", Seguro: true}
+	if _, _, err := IdentificarAuto(context.Background(), jaSeguro); err != nil {
+		t.Fatalf("gravador já seguro por HTTPS: %v", err)
 	}
 }

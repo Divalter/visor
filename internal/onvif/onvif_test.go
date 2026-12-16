@@ -63,7 +63,7 @@ func aparelho(t *testing.T, senha string) *httptest.Server {
 func TestCliente(t *testing.T) {
 	s := aparelho(t, "certa")
 	defer s.Close()
-	c := Novo("x", 1, "admin", "certa")
+	c := Novo("x", 1, "admin", "certa", false)
 	c.Base = s.URL
 	d, err := c.Informacoes(context.Background())
 	if err != nil || d.Modelo != "DVR-X" || d.Firmware != "1.0" {
@@ -137,7 +137,7 @@ func TestServicosPerfisFotoPTZ(t *testing.T) {
 	s := nvr(t, &pedidos)
 	defer s.Close()
 	ctx := context.Background()
-	c := Novo("x", 1, "u", "s")
+	c := Novo("x", 1, "u", "s", false)
 	c.Base = s.URL
 	c.Agora = func() time.Time { return time.Date(2026, 12, 14, 13, 0, 0, 0, time.UTC) }
 
@@ -209,7 +209,7 @@ func TestDigestHTTP(t *testing.T) {
 		io.WriteString(w, envIni+`<tds:GetDeviceInformationResponse xmlns:tds="http://www.onvif.org/ver10/device/wsdl"><tds:Model>NVR</tds:Model></tds:GetDeviceInformationResponse>`+envFim)
 	}))
 	defer s.Close()
-	c := Novo("x", 1, "u", "certa")
+	c := Novo("x", 1, "u", "certa", false)
 	c.Base = s.URL
 	if d, err := c.Informacoes(context.Background()); err != nil || d.Modelo != "NVR" || pedidos != 2 {
 		t.Fatalf("%+v %v %d", d, err, pedidos)
@@ -255,7 +255,7 @@ func TestMedia2(t *testing.T) {
 	}))
 	defer s.Close()
 	ctx := context.Background()
-	c := Novo("x", 1, "u", "s")
+	c := Novo("x", 1, "u", "s", false)
 	c.Base = s.URL
 	if err := c.Servicos(ctx); err != nil || c.Media != "/onvif/Media" || c.Media2 != "/onvif/Media2" || c.PTZ != "/onvif/PTZ" {
 		t.Fatalf("%q %q %q %v", c.Media, c.Media2, c.PTZ, err)
@@ -313,7 +313,7 @@ func TestGravacoesPorLista(t *testing.T) {
 		io.WriteString(w, envFim)
 	}))
 	defer s.Close()
-	c := Novo("x", 1, "u", "s")
+	c := Novo("x", 1, "u", "s", false)
 	c.Base, c.Gravacao, c.Busca = s.URL, "/onvif/recording_service", "/onvif/search_service"
 	gs, err := c.Gravacoes(context.Background())
 	if err != nil || len(gs) != 1 || gs[0].Token != "R01" || gs[0].Fonte != "VideoSourceToken001" || gs[0].Trilhas[0].Tipo != "Video" || buscas != 0 {

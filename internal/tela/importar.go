@@ -196,7 +196,9 @@ func (s *servidor) importarUm(ctx context.Context, c *cofre.Cofre, gi gravadorIm
 	if g.EhONVIF() {
 		info, err = s.cadastrarONVIF(ctxUm, &g)
 	} else {
-		info, err = aparelho.Novo(g).Identificar(ctxUm)
+		// Aparelho em modo seguro (API só por HTTPS) é promovido e salvo
+		// com Seguro = true.
+		info, g, err = aparelho.IdentificarAuto(ctxUm, g)
 	}
 	if err != nil {
 		var opErr *net.OpError

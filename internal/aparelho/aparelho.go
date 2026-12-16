@@ -41,9 +41,9 @@ type Aparelho struct {
 
 // Novo cria o acesso ao gravador.
 func Novo(g cofre.Gravador) *Aparelho {
-	longo := digest.NovoCliente(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, 0)
+	longo := digest.NovoCliente(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, 0, g.Seguro)
 	return &Aparelho{
-		cli:   digest.NovoCliente(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, 15*time.Second),
+		cli:   digest.NovoCliente(g.Endereco, g.PortaHTTP, g.Usuario, g.Senha, 15*time.Second, g.Seguro),
 		longo: longo,
 	}
 }
@@ -155,6 +155,44 @@ func (a *Aparelho) Identificar(ctx context.Context) (*Info, error) {
 	}
 	info.SoBasic = a.cli.SoBasic
 	return info, nil
+}
+
+// PortaHTTPS é a porta TLS padrão dos gravadores em modo seguro.
+const PortaHTTPS = 443
+
+// portaSeguraDe diz em que porta tentar o HTTPS quando a API HTTP respondeu
+// 404: a 443 quando o cadastro está na 80 (ou sem porta), senão a mesma
+// porta. É variável para os testes poderem apontar para um servidor TLS
+// local (que não roda na 443).
+var portaSeguraDe = func(porta int) int {
+	if porta == 0 || porta == 80 {
+		return PortaHTTPS
+	}
+	return porta
+}
+
+// IdentificarAuto confere o gravador e, se a API HTTP responder 404 (aparelho
+// em modo seguro, que serve a API só por HTTPS), tenta de novo por HTTPS
+// (porta 443 quando a atual é a 80 ou nenhuma) e devolve o gravador ajustado
+// com Seguro = true. Devolve o gravador que de fato funcionou, para quem
+// chama salvar esse. Não gasta login à toa: a segunda tentativa só acontece
+// depois de um 404 claro, e um gravador já marcado Seguro não é testado por
+// HTTP.
+func IdentificarAuto(ctx context.Context, g cofre.Gravador) (*Info, cofre.Gravador, error) {
+	info, err := Novo(g).Identificar(ctx)
+	if err == nil || g.Seguro || !errors.Is(err, digest.ErrNaoEncontrado) {
+		return info, g, err
+	}
+	seg := g
+	seg.Seguro = true
+	seg.PortaHTTP = portaSeguraDe(seg.PortaHTTP)
+	info2, err2 := Novo(seg).Identificar(ctx)
+	if err2 != nil {
+		// A API por HTTPS também não respondeu: fica o erro original (HTTP),
+		// que descreve o que o usuário vê primeiro.
+		return nil, g, err
+	}
+	return info2, seg, nil
 }
 
 // Canais lê os nomes das câmeras (índice 0 no aparelho, 1 para o usuário).

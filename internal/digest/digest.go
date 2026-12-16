@@ -11,6 +11,7 @@ import (
 	"crypto/md5"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -173,17 +174,28 @@ type Cliente struct {
 }
 
 // NovoCliente cria um cliente para host:porta, com tempo limite por pedido.
-func NovoCliente(host string, porta int, usuario, senha string, limite time.Duration) *Cliente {
+// Com seguro, fala HTTPS (TLS) em vez de HTTP puro, aceitando o certificado
+// próprio do aparelho sem conferir (o gravador é um aparelho da rede local,
+// de cert autoassinado; não há cadeia a validar).
+func NovoCliente(host string, porta int, usuario, senha string, limite time.Duration, seguro bool) *Cliente {
+	esquema := "http://"
+	cli := &http.Client{
+		Timeout: limite,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	if seguro {
+		esquema = "https://"
+		cli.Transport = &http.Transport{
+			TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
+		}
+	}
 	return &Cliente{
-		Base:    "http://" + net.JoinHostPort(host, strconv.Itoa(porta)),
+		Base:    esquema + net.JoinHostPort(host, strconv.Itoa(porta)),
 		Usuario: usuario,
 		Senha:   senha,
-		HTTP: &http.Client{
-			Timeout: limite,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
+		HTTP:    cli,
 	}
 }
 

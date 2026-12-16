@@ -7,6 +7,7 @@ import type { EstadoTela, Gravador, Trecho } from './api'
 import { Arvore, mesma } from './Arvore'
 import type { Escolha } from './Arvore'
 import { Camera, paraCampo, semFuso, useAcao } from './Gravadores'
+import { useFiltroImagem } from './FiltroImagem'
 import { duracao, horaGravador, tamanho } from './formato'
 import { useSituacao } from './situacao'
 
@@ -42,6 +43,7 @@ function periodoRapido(tipo: 'hora' | 'hoje' | 'ontem'): [string, string] {
 export default function Reproducao({ estado }: { estado: EstadoTela }) {
   const gravadores = estado.gravadores
   const sit = useSituacao(gravadores.map((g) => g.id).join(','))
+  const filtroImagem = useFiltroImagem()
   const [escolhas, setEscolhas] = useState<Escolha[]>([])
   const [[de, ate], setPeriodo] = useState<[string, string]>(() => periodoRapido('hoje'))
   const [resultados, setResultados] = useState<Resultado[] | null>(null)
@@ -156,6 +158,7 @@ export default function Reproducao({ estado }: { estado: EstadoTela }) {
               <strong>
                 Assistindo de {horaGravador(new Date(tocando.de).toISOString())} até {hhmm(tocando.ate)}
               </strong>
+              {filtroImagem}
               <button type="button" className="secundario pequeno" onClick={() => setTocando(null)}>
                 Fechar
               </button>
