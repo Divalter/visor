@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.5.0 (2026-12-16)
 
 - **Abre como aplicativo, em janela própria:** o `visor abrir` agora procura
   um navegador Chromium instalado (Chrome, Chromium, Edge, Brave…) e abre o
