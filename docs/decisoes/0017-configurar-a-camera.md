@@ -58,6 +58,7 @@ ainda declara `Col=22`/`Row=18`), `VideoColor` com índice duplo, agenda por
   **23:59**, e um dia inteiro continua um dia inteiro.
 - `VideoColor` tem 3 perfis; o Visor ajusta o perfil 0 (ativo).
 
-**Pendente:** a **gravação** (setConfig) nesses grupos ainda não foi ensaiada
-no aparelho — só a leitura. Fica para um ensaio de escrita antes de confiar de
-olhos fechados.
+A **gravação** foi confirmada no mesmo aparelho (ensaio de escrita idempotente,
+`visor diagnosticar --config-camera-escrita`): `setConfig` da sensibilidade
+respondeu `OK` e a releitura bateu, sem mudar a configuração. A tela grava
+nesses grupos como esperado.

@@ -446,5 +446,8 @@ teste: um antigo e um novo.
 
   Conclusão: os campos batem com o que o Visor lê e grava (grade 22×18 na
   janela 0, índice duplo do `VideoColor`, agenda por `TimeSection[dia][0]`).
-  Falta só confirmar a **gravação** (setConfig) nesses grupos num ensaio à
-  parte; a leitura não escreve nada.
+- **2026-12-17, mesmo NVD 3116 P, `visor diagnosticar --config-camera-escrita`
+  (escrita idempotente):** gravar `MotionDetect[0].MotionDetectWindow[0]`
+  `.Sensitive` com o mesmo valor lido (60) respondeu **`OK`** e a releitura
+  bateu — o `setConfig` desses grupos é aceito e a conferência fecha, sem mudar
+  a configuração. Confirma que a tela "Configurar" grava de fato.

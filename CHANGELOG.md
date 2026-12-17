@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.9.0 (2026-12-17)
 
 - **Configurar a câmera:** botão "Configurar" no modo tela cheia abre um painel
   com três abas. **Movimento:** liga/desliga a detecção, sensibilidade, ações
