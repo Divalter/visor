@@ -9,7 +9,9 @@
 - **Ver a câmera ao vivo dentro do painel:** a aba Câmera agora mostra a
   imagem ao vivo junto dos dados, e a **área de detecção** de movimento é
   desenhada **por cima da imagem ao vivo** — dá para marcar a região olhando a
-  cena de verdade.
+  cena de verdade. A aba Imagem também mostra a prévia ao vivo, que acompanha
+  os controles de brilho, contraste, saturação e matiz (aproximação; o valor
+  real vai ao gravador ao gravar).
 - **Painel de configuração arrastável:** o painel Configurar pode ser movido
   pela barra do título, como a Sobreposição.
 - **Correção:** o “✕” que fecha a Sobreposição voltou a funcionar (o arrastar

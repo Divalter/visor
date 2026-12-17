@@ -328,7 +328,7 @@ export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravado
         {aba !== 'camera' && carregando && <p className="fraco">Lendo do gravador…</p>}
         {aba !== 'camera' && erro && <p className="erro">{erro}</p>}
         {est && aba === 'movimento' && <AbaMovimento m={est.mov} mudar={mudar} g={g} canal={canal} />}
-        {est && aba === 'imagem' && <AbaImagem img={est.img} mudar={mudar} />}
+        {est && aba === 'imagem' && <AbaImagem img={est.img} mudar={mudar} g={g} canal={canal} />}
         {est && aba === 'alertas' && <AbaAlertas perda={est.perda} obstr={est.obstr} mudar={mudar} />}
       </div>
 
@@ -478,10 +478,26 @@ function AbaMovimento({ m, mudar, g, canal }: { m: Movimento; mudar: (f: (e: Est
   )
 }
 
-function AbaImagem({ img, mudar }: { img: Imagem; mudar: (f: (e: Estado) => Estado) => void }) {
+// filtroPreview aproxima, no navegador, o efeito dos ajustes de imagem (que só
+// vão ao gravador ao gravar), para a prévia mudar enquanto se arrastam os
+// controles. 50 = neutro. Gama não tem equivalente em CSS; fica de fora.
+function filtroPreview(v: Record<string, number>): string {
+  return [
+    `brightness(${(0.5 + v.Brightness / 100).toFixed(2)})`,
+    `contrast(${(0.5 + v.Contrast / 100).toFixed(2)})`,
+    `saturate(${(v.Saturation / 50).toFixed(2)})`,
+    `hue-rotate(${Math.round((v.Hue - 50) * 1.8)}deg)`,
+  ].join(' ')
+}
+
+function AbaImagem({ img, mudar, g, canal }: { img: Imagem; mudar: (f: (e: Estado) => Estado) => void; g: Gravador; canal: number }) {
   if (!img.tem) return <p className="fraco">Este gravador não oferece ajuste de imagem nesta câmera.</p>
+  const estiloPreview = { ['--filtro-video']: filtroPreview(img.valores) } as React.CSSProperties
   return (
     <>
+      <div className="config-cam-preview" style={estiloPreview}>
+        <Camera pedido={{ gravador: g.id, canal }} />
+      </div>
       {IMG_CAMPOS.map((c) => (
         <label key={c.k} className="config-linha">
           <span>{c.r}</span>
@@ -490,7 +506,7 @@ function AbaImagem({ img, mudar }: { img: Imagem; mudar: (f: (e: Estado) => Esta
           <span className="mono">{img.valores[c.k]}</span>
         </label>
       ))}
-      <p className="fraco">Ajusta o perfil de dia da câmera.</p>
+      <p className="fraco">Ajusta o perfil de dia da câmera. A prévia é uma aproximação; o valor real é aplicado ao gravar.</p>
     </>
   )
 }

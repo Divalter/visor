@@ -2477,3 +2477,7 @@ div.quadro {
 .config-grade.sobre-video.desligada {
   opacity: 0.5;
 }
+
+.config-cam-preview {
+  max-width: 440px;
+}
