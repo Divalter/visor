@@ -360,12 +360,14 @@ function AbaCamera({ cam, nome, g, canal }: { cam: CameraRemota | null | undefin
       <Camera pedido={{ gravador: g.id, canal }} />
       {cam === undefined && <p className="fraco">Lendo os dados da câmera…</p>}
       {cam === null && <p className="fraco">Sem dados de câmera IP para {nome} (pode ser uma câmera local do gravador).</p>}
-      {cam && <AbaCameraDados cam={cam} />}
+      {cam && <DadosCamera cam={cam} />}
     </div>
   )
 }
 
-function AbaCameraDados({ cam }: { cam: CameraRemota }) {
+// DadosCamera: ficha da câmera IP (de getCameraAll) + atalho para acessá-la.
+// Usada no painel (aba Câmera) e na lista de câmeras do Configurar do DVR.
+export function DadosCamera({ cam }: { cam: CameraRemota }) {
   return (
     <>
       <dl className="info-grade">

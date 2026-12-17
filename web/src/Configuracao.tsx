@@ -5,10 +5,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import * as api from './api'
-import type { Gravador, Mudanca, ResultadoConfig } from './api'
+import type { Gravador, Mudanca, ResultadoConfig, CameraRemota } from './api'
 import { duracao, horaGravador } from './formato'
 import { IconeDica } from './icones'
-import ConfigCamera from './ConfigCamera'
+import ConfigCamera, { DadosCamera } from './ConfigCamera'
 
 type Valores = Record<string, string>
 
@@ -508,7 +508,7 @@ function Stream({ s, n, stream, rotulo, caps }: { s: Secao; n: number; stream: '
   )
 }
 
-function CameraConfig({ g, s, numero, onConfigurar }: { g: Gravador; s: Secao; numero: number; onConfigurar: () => void }) {
+function CameraConfig({ g, s, numero, cam, onConfigurar }: { g: Gravador; s: Secao; numero: number; cam?: CameraRemota; onConfigurar: () => void }) {
   const n = numero - 1
   const [caps, setCaps] = useState<Record<string, string> | undefined>()
   const [aberta, setAberta] = useState(false)
@@ -535,6 +535,7 @@ function CameraConfig({ g, s, numero, onConfigurar }: { g: Gravador; s: Secao; n
       <div className="campos">
         <Campo s={s} k={`ChannelTitle[${n}].Name`} rotulo="Nome da câmera" dica='"|" quebra a linha na imagem.' />
       </div>
+      {cam && <DadosCamera cam={cam} />}
       <button type="button" className="secundario" onClick={onConfigurar}>
         Detecção, imagem e alertas…
       </button>
@@ -551,14 +552,27 @@ function CameraConfig({ g, s, numero, onConfigurar }: { g: Gravador; s: Secao; n
 function Cameras({ g }: { g: Gravador }) {
   const s = useSecao(g.id, ['ChannelTitle', 'Encode'])
   const [configCanal, setConfigCanal] = useState<number | null>(null)
+  // Dados das câmeras IP (getCameraAll), mostrados junto da codificação.
+  const [cameras, setCameras] = useState<CameraRemota[] | undefined>(g.detalhes?.cameras)
+  useEffect(() => {
+    if (cameras) return
+    let vivo = true
+    api.detalhesGravador(g.id).then((r) => vivo && setCameras(r.detalhes.cameras ?? [])).catch(() => vivo && setCameras([]))
+    return () => {
+      vivo = false
+    }
+  }, [g.id, cameras])
   return (
     <section>
       <Estado s={s} />
       <p className="fraco">
-        Abra uma câmera para ver e mudar a codificação (gravadas juntas), ou use “Detecção, imagem e alertas” para configurar
-        cada câmera, vê-la ao vivo e acessá-la.
+        Abra uma câmera para ver os dados e mudar a codificação (gravadas juntas), ou use “Detecção, imagem e alertas” para
+        configurar cada câmera, vê-la ao vivo e acessá-la.
       </p>
-      {s.valores && g.canais.map((c) => <CameraConfig key={c.numero} g={g} s={s} numero={c.numero} onConfigurar={() => setConfigCanal(c.numero)} />)}
+      {s.valores &&
+        g.canais.map((c) => (
+          <CameraConfig key={c.numero} g={g} s={s} numero={c.numero} cam={cameras?.find((x) => x.canal === c.numero)} onConfigurar={() => setConfigCanal(c.numero)} />
+        ))}
       <Aplicar id={g.id} s={s} />
       {configCanal !== null && <ConfigCamera gravador={g} canal={configCanal} onFechar={() => setConfigCanal(null)} />}
     </section>

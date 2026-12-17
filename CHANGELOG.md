@@ -1,5 +1,12 @@
 # Mudanças
 
+## Próxima versão
+
+- **Dados da câmera na própria tela de codificação:** na aba Câmeras do
+  Configurar do gravador, cada câmera já mostra, ao abrir, a ficha da câmera IP
+  (IP, modelo, série, MAC, protocolo, ligação) e o atalho para acessá-la — sem
+  precisar abrir o painel de configuração.
+
 ## 0.11.0 (2026-12-17)
 
 - **Configurar a câmera também pelo Configurar do DVR:** na aba Câmeras da

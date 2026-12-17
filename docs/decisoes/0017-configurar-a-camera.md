@@ -56,6 +56,9 @@ limpa (ADR 0001/0007). Campos e fontes em `docs/api-aparelho.md`
   dados; a área de detecção é a grade desenhada **por cima do vídeo ao vivo**
   (reaproveita o componente `Camera` como moldura, com a grade por `position:
   absolute`), para marcar a região olhando a cena.
+- **Ficha da câmera inline:** o componente `DadosCamera` (ficha da câmera IP +
+  atalho de acesso) é reutilizado na aba Câmeras do Configurar do gravador, ao
+  lado da codificação, para ver os dados sem abrir o painel.
 
 ## Ensaio (2026-12-17, NVD 3116 P)
 
