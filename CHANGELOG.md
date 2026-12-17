@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.11.0 (2026-12-17)
 
 - **Configurar a câmera também pelo Configurar do DVR:** na aba Câmeras da
   configuração do gravador, cada câmera ganhou o botão “Detecção, imagem e
