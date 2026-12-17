@@ -101,20 +101,24 @@ describe('ConfigCamera', () => {
     )
   })
 
-  it('pinta a área de detecção e grava o bitmask da linha', async () => {
+  it('pinta a área arrastando e grava o bitmask da linha', async () => {
     lerConfig.mockResolvedValue(cfg())
     gravarConfig.mockResolvedValue({ mudancas: [], conferido: true })
     render(<ConfigCamera gravador={g} canal={1} onFechar={() => {}} />)
 
     irPara('Movimento')
     fireEvent.click(await screen.findByLabelText('Detecção de movimento'))
-    fireEvent.click(screen.getByLabelText('linha 1 coluna 1')) // bit 0 → 1
-    fireEvent.click(screen.getByLabelText('linha 1 coluna 3')) // bit 2 → 4
+    // Aperta na coluna 1 e arrasta até a 3: marca 1, 2 e 3.
+    const c1 = screen.getByLabelText('linha 1 coluna 1')
+    fireEvent.pointerDown(c1) // bit 0 → 1
+    fireEvent.pointerEnter(screen.getByLabelText('linha 1 coluna 2')) // bit 1 → 2
+    fireEvent.pointerEnter(screen.getByLabelText('linha 1 coluna 3')) // bit 2 → 4
+    fireEvent.pointerUp(c1)
     fireEvent.click(screen.getByRole('button', { name: /Gravar no gravador/ }))
 
     await waitFor(() => {
       const [, enviado] = gravarConfig.mock.calls[0] as [string, Record<string, string>]
-      expect(enviado['MotionDetect[0].MotionDetectWindow[0].Region[0]']).toBe('5') // 1 + 4
+      expect(enviado['MotionDetect[0].MotionDetectWindow[0].Region[0]']).toBe('7') // 1 + 2 + 4
     })
   })
 

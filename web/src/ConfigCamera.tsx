@@ -413,8 +413,48 @@ function Acoes({ a, onAcao }: { a: Alerta | Movimento; onAcao: (k: string, v: bo
 }
 
 function AbaMovimento({ m, mudar, g, canal }: { m: Movimento; mudar: (f: (e: Estado) => Estado) => void; g: Gravador; canal: number }) {
+  // Pintura da grade por arrasto: pintar.current guarda o valor que se está
+  // pintando (marcar/desmarcar) enquanto o botão do mouse está apertado.
+  const pintar = useRef<boolean | null>(null)
+  useEffect(() => {
+    const fim = () => {
+      pintar.current = null
+    }
+    window.addEventListener('pointerup', fim)
+    window.addEventListener('pointercancel', fim)
+    return () => {
+      window.removeEventListener('pointerup', fim)
+      window.removeEventListener('pointercancel', fim)
+    }
+  }, [])
   if (!m.tem) return <p className="fraco">Este gravador não oferece detecção de movimento nesta câmera.</p>
   const setMov = (f: (mm: Movimento) => Movimento) => mudar((e) => ({ ...e, mov: f(e.mov) }))
+  const pinta = (r: number, c: number, valor: boolean) =>
+    setMov((mm) => ({ ...mm, grade: mm.grade.map((l, rr) => (rr === r ? l.map((v, cc) => (cc === c ? valor : v)) : l)) }))
+  const descerCel = (r: number, c: number, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!m.enable) return
+    // Solta a captura do ponteiro para o arrasto cruzar as células (toque).
+    const alvo = e.currentTarget
+    if (typeof alvo.releasePointerCapture === 'function') {
+      try {
+        alvo.releasePointerCapture(e.pointerId)
+      } catch {
+        /* não havia captura: tudo bem */
+      }
+    }
+    const valor = !m.grade[r][c]
+    pintar.current = valor
+    pinta(r, c, valor)
+  }
+  const entrarCel = (r: number, c: number) => {
+    if (pintar.current !== null) pinta(r, c, pintar.current)
+  }
+  const teclarCel = (r: number, c: number, e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault()
+      pinta(r, c, !m.grade[r][c])
+    }
+  }
   return (
     <>
       <label className="interruptor grande">
@@ -466,14 +506,16 @@ function AbaMovimento({ m, mudar, g, canal }: { m: Movimento; mudar: (f: (e: Est
                 <div key={r} className="config-grade-linha">
                   {linha.map((cel, c) => (
                     <button key={c} type="button" className={cel ? 'cel on' : 'cel'} disabled={!m.enable}
-                      aria-label={`linha ${r + 1} coluna ${c + 1}`}
-                      onClick={() => setMov((mm) => ({ ...mm, grade: mm.grade.map((l, rr) => (rr === r ? l.map((v, cc) => (cc === c ? !v : v)) : l)) }))} />
+                      aria-label={`linha ${r + 1} coluna ${c + 1}`} aria-pressed={cel}
+                      onPointerDown={(e) => descerCel(r, c, e)}
+                      onPointerEnter={() => entrarCel(r, c)}
+                      onKeyDown={(e) => teclarCel(r, c, e)} />
                   ))}
                 </div>
               ))}
             </div>
           </Camera>
-          <p className="fraco">Clique sobre a imagem para marcar onde o movimento é vigiado (marcado = vigiado).</p>
+          <p className="fraco">Clique ou arraste sobre a imagem para marcar onde o movimento é vigiado (marcado = vigiado).</p>
         </div>
       )}
     </>
