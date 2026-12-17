@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.12.0 (2026-12-17)
 
 - **Dados da câmera na própria tela de codificação:** na aba Câmeras do
   Configurar do gravador, cada câmera já mostra, ao abrir, a ficha da câmera IP
