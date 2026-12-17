@@ -2272,3 +2272,145 @@ div.quadro {
 .revisao-importar table {
   margin-top: 8px;
 }
+
+/* Configuração da câmera (movimento, imagem, alertas) */
+.config-camera {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  margin: auto;
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--vidro-forte);
+  border: 1px solid var(--borda);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+
+.config-camera > .barra-acoes {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--borda);
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.config-camera > .barra-acoes h2 {
+  font-size: 1rem;
+  margin: 0;
+  flex: 1;
+}
+
+.config-corpo {
+  padding: 14px 16px;
+  display: grid;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.config-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--borda);
+}
+
+.config-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.config-linha > span:first-child {
+  min-width: 110px;
+}
+
+.config-linha input[type='range'] {
+  flex: 1;
+}
+
+.config-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+}
+
+.config-agenda,
+.config-alerta {
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.config-agenda legend,
+.config-alerta legend {
+  font-weight: 600;
+  padding: 0 6px;
+}
+
+.config-agenda[disabled] {
+  opacity: 0.5;
+}
+
+.config-dia {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-dia .interruptor {
+  min-width: 78px;
+}
+
+.config-grade-bloco {
+  display: grid;
+  gap: 8px;
+}
+
+.config-grade {
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.12);
+}
+
+.config-grade.desligada {
+  opacity: 0.45;
+}
+
+.config-grade-linha {
+  display: flex;
+  gap: 2px;
+}
+
+.config-grade .cel {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 2px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.config-grade .cel.on {
+  background: var(--primaria);
+  border-color: var(--primaria);
+}
+
+.config-grade .cel:disabled {
+  cursor: default;
+}

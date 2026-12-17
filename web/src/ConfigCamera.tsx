@@ -1,0 +1,417 @@
+// Configuração de uma câmera, gravada no gravador (NVR repassa à câmera):
+// detecção de movimento (liga, sensibilidade, ações, agenda semanal e área),
+// imagem (brilho/contraste/saturação/matiz/gama) e alertas (perda de vídeo e
+// câmera obstruída). Grupos MotionDetect, VideoColor, LossDetect, BlindDetect
+// — ver docs/api-aparelho.md. Lê tudo, edita e grava só o que mudou.
+import { useEffect, useState } from 'react'
+import * as api from './api'
+import type { Gravador } from './api'
+
+type Aba = 'movimento' | 'imagem' | 'alertas'
+type Cfg = Record<string, string>
+const bool = (v?: string) => v === 'true' || v === '1'
+const sb = (b: boolean) => (b ? 'true' : 'false')
+const COLUNAS = 22 // a grade de movimento tem 22 colunas (bitmask de 22 bits)
+const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const ACOES = [
+  { k: 'RecordEnable', r: 'Gravar' },
+  { k: 'SnapshotEnable', r: 'Tirar foto' },
+  { k: 'MailEnable', r: 'Enviar e-mail' },
+  { k: 'BeepEnable', r: 'Bipe no gravador' },
+] as const
+
+interface DiaAgenda {
+  ativo: boolean
+  ini: string // "HH:MM"
+  fim: string
+}
+interface Movimento {
+  tem: boolean
+  enable: boolean
+  sensibilidade: number
+  acoes: Record<string, boolean>
+  temAcao: Record<string, boolean>
+  agenda: DiaAgenda[]
+  temAgenda: boolean
+  grade: boolean[][] // linhas × COLUNAS
+  temGrade: boolean
+}
+interface Alerta {
+  tem: boolean
+  enable: boolean
+  acoes: Record<string, boolean>
+  temAcao: Record<string, boolean>
+}
+interface Imagem {
+  tem: boolean
+  valores: Record<string, number>
+}
+interface Estado {
+  mov: Movimento
+  img: Imagem
+  perda: Alerta
+  obstr: Alerta
+}
+
+const IMG_CAMPOS = [
+  { k: 'Brightness', r: 'Brilho' },
+  { k: 'Contrast', r: 'Contraste' },
+  { k: 'Saturation', r: 'Saturação' },
+  { k: 'Hue', r: 'Matiz' },
+  { k: 'Gamma', r: 'Gama' },
+] as const
+
+// --- leitura ---
+
+function horaCurta(hms: string): string {
+  return hms.slice(0, 5) // "08:00:00" → "08:00"
+}
+
+function lerDia(v: string): DiaAgenda {
+  // "1 00:00:00-23:59:59"
+  const [flag, faixa = ''] = v.split(' ')
+  const [ini = '00:00:00', fim = '23:59:59'] = faixa.split('-')
+  return { ativo: flag === '1', ini: horaCurta(ini), fim: horaCurta(fim) }
+}
+
+function lerAlerta(cfg: Cfg, grupo: string, ch: number): Alerta {
+  const p = `${grupo}[${ch}]`
+  const acoes: Record<string, boolean> = {}
+  const temAcao: Record<string, boolean> = {}
+  for (const a of ACOES) {
+    const k = `${p}.EventHandler.${a.k}`
+    temAcao[a.k] = k in cfg
+    acoes[a.k] = bool(cfg[k])
+  }
+  return { tem: `${p}.Enable` in cfg, enable: bool(cfg[`${p}.Enable`]), acoes, temAcao }
+}
+
+function lerMovimento(cfg: Cfg, ch: number): Movimento {
+  const base = lerAlerta(cfg, 'MotionDetect', ch)
+  const jp = `MotionDetect[${ch}].MotionDetectWindow[0]`
+  const sens = cfg[`${jp}.Sensitive`]
+  // Agenda: TimeSection[dia][0].
+  const agenda: DiaAgenda[] = []
+  let temAgenda = false
+  for (let d = 0; d < 7; d++) {
+    const v = cfg[`MotionDetect[${ch}].EventHandler.TimeSection[${d}][0]`]
+    if (v !== undefined) temAgenda = true
+    agenda.push(v !== undefined ? lerDia(v) : { ativo: true, ini: '00:00', fim: '23:59' })
+  }
+  // Grade: Region[0..n], cada linha um bitmask de COLUNAS colunas.
+  const grade: boolean[][] = []
+  for (let r = 0; ; r++) {
+    const v = cfg[`${jp}.Region[${r}]`]
+    if (v === undefined) break
+    const n = Number(v)
+    const linha: boolean[] = []
+    for (let c = 0; c < COLUNAS; c++) linha.push((Math.floor(n / 2 ** c) & 1) === 1)
+    grade.push(linha)
+  }
+  return {
+    tem: base.tem,
+    enable: base.enable,
+    sensibilidade: sens !== undefined ? Number(sens) : 60,
+    acoes: base.acoes,
+    temAcao: base.temAcao,
+    agenda,
+    temAgenda,
+    grade,
+    temGrade: grade.length > 0,
+  }
+}
+
+function lerImagem(cfg: Cfg, ch: number): Imagem {
+  const p = `VideoColor[${ch}][0]` // perfil 0 = dia
+  const valores: Record<string, number> = {}
+  let tem = false
+  for (const c of IMG_CAMPOS) {
+    const v = cfg[`${p}.${c.k}`]
+    if (v !== undefined) {
+      tem = true
+      valores[c.k] = Number(v)
+    } else {
+      valores[c.k] = 50
+    }
+  }
+  return { tem, valores }
+}
+
+function lerEstado(configs: Record<string, Cfg>, ch: number): Estado {
+  return {
+    mov: lerMovimento(configs['MotionDetect'] ?? {}, ch),
+    img: lerImagem(configs['VideoColor'] ?? {}, ch),
+    perda: lerAlerta(configs['LossDetect'] ?? {}, 'LossDetect', ch),
+    obstr: lerAlerta(configs['BlindDetect'] ?? {}, 'BlindDetect', ch),
+  }
+}
+
+// --- diff ---
+
+function difAlerta(m: Cfg, grupo: string, ch: number, a: Alerta, b: Alerta) {
+  if (!a.tem) return
+  const p = `${grupo}[${ch}]`
+  if (a.enable !== b.enable) m[`${p}.Enable`] = sb(b.enable)
+  for (const ac of ACOES) {
+    if (a.temAcao[ac.k] && a.acoes[ac.k] !== b.acoes[ac.k]) {
+      m[`${p}.EventHandler.${ac.k}`] = sb(b.acoes[ac.k])
+    }
+  }
+}
+
+function mudancas(ch: number, o: Estado, e: Estado): Cfg {
+  const m: Cfg = {}
+  // Movimento
+  difAlerta(m, 'MotionDetect', ch, o.mov, e.mov)
+  const jp = `MotionDetect[${ch}].MotionDetectWindow[0]`
+  if (o.mov.tem && o.mov.sensibilidade !== e.mov.sensibilidade) m[`${jp}.Sensitive`] = String(e.mov.sensibilidade)
+  if (o.mov.temAgenda) {
+    for (let d = 0; d < 7; d++) {
+      const a = o.mov.agenda[d]
+      const b = e.mov.agenda[d]
+      if (a.ativo !== b.ativo || a.ini !== b.ini || a.fim !== b.fim) {
+        m[`MotionDetect[${ch}].EventHandler.TimeSection[${d}][0]`] = `${b.ativo ? 1 : 0} ${b.ini}:00-${b.fim}:00`
+      }
+    }
+  }
+  if (o.mov.temGrade) {
+    for (let r = 0; r < e.mov.grade.length; r++) {
+      if (o.mov.grade[r].some((v, c) => v !== e.mov.grade[r][c])) {
+        let n = 0
+        for (let c = 0; c < COLUNAS; c++) if (e.mov.grade[r][c]) n += 2 ** c
+        m[`${jp}.Region[${r}]`] = String(n)
+      }
+    }
+  }
+  // Imagem
+  if (o.img.tem) {
+    for (const c of IMG_CAMPOS) {
+      if (o.img.valores[c.k] !== e.img.valores[c.k]) m[`VideoColor[${ch}][0].${c.k}`] = String(e.img.valores[c.k])
+    }
+  }
+  // Alertas
+  difAlerta(m, 'LossDetect', ch, o.perda, e.perda)
+  difAlerta(m, 'BlindDetect', ch, o.obstr, e.obstr)
+  return m
+}
+
+// --- componente ---
+
+export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravador: Gravador; canal: number; onFechar: () => void }) {
+  const ch = canal - 1
+  const [orig, setOrig] = useState<Estado | null>(null)
+  const [est, setEst] = useState<Estado | null>(null)
+  const [aba, setAba] = useState<Aba>('movimento')
+  const [carregando, setCarregando] = useState(true)
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [ok, setOk] = useState('')
+
+  useEffect(() => {
+    let vivo = true
+    setCarregando(true)
+    setErro('')
+    api
+      .lerConfig(g.id, ['MotionDetect', 'VideoColor', 'LossDetect', 'BlindDetect'])
+      .then((r) => {
+        if (!vivo) return
+        const e = lerEstado(r.configs, ch)
+        if (!e.mov.tem && !e.img.tem && !e.perda.tem && !e.obstr.tem) {
+          setErro('Este gravador não oferece essas configurações de câmera.')
+          return
+        }
+        setOrig(e)
+        setEst(e)
+      })
+      .catch((x: unknown) => vivo && setErro(x instanceof Error ? x.message : 'falha ao ler'))
+      .finally(() => vivo && setCarregando(false))
+    return () => {
+      vivo = false
+    }
+  }, [g.id, ch])
+
+  const mudar = (f: (e: Estado) => Estado) => {
+    setOk('')
+    setEst((e) => (e ? f(e) : e))
+  }
+  const dif = orig && est ? mudancas(ch, orig, est) : {}
+  const temMudanca = Object.keys(dif).length > 0
+
+  const salvar = async () => {
+    if (!temMudanca) return
+    setSalvando(true)
+    setErro('')
+    setOk('')
+    try {
+      await api.gravarConfig(g.id, dif)
+      setOrig(est)
+      setOk('Gravado no gravador.')
+    } catch (x) {
+      setErro(x instanceof Error ? x.message : 'falhou ao gravar')
+    } finally {
+      setSalvando(false)
+    }
+  }
+
+  const nome = g.canais.find((c) => c.numero === canal)?.nome || `Câmera ${canal}`
+
+  return (
+    <div className="config-camera" role="dialog" aria-label={`Configurar ${nome}`}>
+      <div className="barra-acoes">
+        <h2>Configurar {nome}</h2>
+        <div className="abas" role="tablist">
+          <button type="button" role="tab" aria-selected={aba === 'movimento'} onClick={() => setAba('movimento')}>
+            Movimento
+          </button>
+          <button type="button" role="tab" aria-selected={aba === 'imagem'} onClick={() => setAba('imagem')}>
+            Imagem
+          </button>
+          <button type="button" role="tab" aria-selected={aba === 'alertas'} onClick={() => setAba('alertas')}>
+            Alertas
+          </button>
+        </div>
+        <button type="button" className="secundario" onClick={onFechar}>
+          Fechar
+        </button>
+      </div>
+
+      {carregando && <p className="fraco">Lendo do gravador…</p>}
+      {erro && <p className="erro">{erro}</p>}
+
+      {est && (
+        <div className="config-corpo">
+          {aba === 'movimento' && <AbaMovimento m={est.mov} mudar={mudar} />}
+          {aba === 'imagem' && <AbaImagem img={est.img} mudar={mudar} />}
+          {aba === 'alertas' && <AbaAlertas perda={est.perda} obstr={est.obstr} mudar={mudar} />}
+        </div>
+      )}
+
+      {est && (
+        <div className="config-rodape">
+          {ok && <span className="sobrepor-ok">{ok}</span>}
+          <button type="button" disabled={!temMudanca || salvando} onClick={() => void salvar()}>
+            {salvando ? 'Gravando…' : 'Gravar no gravador'}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Acoes({ a, onAcao }: { a: Alerta | Movimento; onAcao: (k: string, v: boolean) => void }) {
+  return (
+    <div className="config-acoes">
+      <span className="fraco">Ao detectar:</span>
+      {ACOES.filter((ac) => a.temAcao[ac.k]).map((ac) => (
+        <label key={ac.k} className="interruptor">
+          <input type="checkbox" checked={a.acoes[ac.k]} disabled={!a.enable} onChange={(e) => onAcao(ac.k, e.target.checked)} />
+          <span>{ac.r}</span>
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function AbaMovimento({ m, mudar }: { m: Movimento; mudar: (f: (e: Estado) => Estado) => void }) {
+  if (!m.tem) return <p className="fraco">Este gravador não oferece detecção de movimento nesta câmera.</p>
+  const setMov = (f: (mm: Movimento) => Movimento) => mudar((e) => ({ ...e, mov: f(e.mov) }))
+  return (
+    <>
+      <label className="interruptor grande">
+        <input type="checkbox" checked={m.enable} onChange={(e) => setMov((mm) => ({ ...mm, enable: e.target.checked }))} />
+        <span>Detecção de movimento</span>
+      </label>
+
+      <label className="config-linha">
+        <span>Sensibilidade</span>
+        <input type="range" min={0} max={100} value={m.sensibilidade} disabled={!m.enable} aria-label="Sensibilidade"
+          onChange={(e) => setMov((mm) => ({ ...mm, sensibilidade: Number(e.target.value) }))} />
+        <span className="mono">{m.sensibilidade}</span>
+      </label>
+
+      <Acoes a={m} onAcao={(k, v) => setMov((mm) => ({ ...mm, acoes: { ...mm.acoes, [k]: v } }))} />
+
+      {m.temAgenda && (
+        <fieldset className="config-agenda" disabled={!m.enable}>
+          <legend>Agenda (quando detectar)</legend>
+          {m.agenda.map((d, i) => (
+            <div key={i} className="config-dia">
+              <label className="interruptor">
+                <input type="checkbox" checked={d.ativo}
+                  onChange={(e) => setMov((mm) => ({ ...mm, agenda: mm.agenda.map((x, j) => (j === i ? { ...x, ativo: e.target.checked } : x)) }))} />
+                <span>{DIAS[i]}</span>
+              </label>
+              <input type="time" value={d.ini} disabled={!d.ativo}
+                onChange={(e) => setMov((mm) => ({ ...mm, agenda: mm.agenda.map((x, j) => (j === i ? { ...x, ini: e.target.value } : x)) }))} />
+              <span>às</span>
+              <input type="time" value={d.fim} disabled={!d.ativo}
+                onChange={(e) => setMov((mm) => ({ ...mm, agenda: mm.agenda.map((x, j) => (j === i ? { ...x, fim: e.target.value } : x)) }))} />
+            </div>
+          ))}
+        </fieldset>
+      )}
+
+      {m.temGrade && (
+        <div className="config-grade-bloco">
+          <div className="config-linha">
+            <span>Área de detecção</span>
+            <button type="button" className="secundario" disabled={!m.enable}
+              onClick={() => setMov((mm) => ({ ...mm, grade: mm.grade.map((l) => l.map(() => true)) }))}>Tudo</button>
+            <button type="button" className="secundario" disabled={!m.enable}
+              onClick={() => setMov((mm) => ({ ...mm, grade: mm.grade.map((l) => l.map(() => false)) }))}>Nada</button>
+          </div>
+          <div className={`config-grade${m.enable ? '' : ' desligada'}`} role="group" aria-label="Área de detecção de movimento">
+            {m.grade.map((linha, r) => (
+              <div key={r} className="config-grade-linha">
+                {linha.map((cel, c) => (
+                  <button key={c} type="button" className={cel ? 'cel on' : 'cel'} disabled={!m.enable}
+                    aria-label={`linha ${r + 1} coluna ${c + 1}`}
+                    onClick={() => setMov((mm) => ({ ...mm, grade: mm.grade.map((l, rr) => (rr === r ? l.map((v, cc) => (cc === c ? !v : v)) : l)) }))} />
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className="fraco">Clique para marcar onde o movimento é vigiado (claro = vigiado).</p>
+        </div>
+      )}
+    </>
+  )
+}
+
+function AbaImagem({ img, mudar }: { img: Imagem; mudar: (f: (e: Estado) => Estado) => void }) {
+  if (!img.tem) return <p className="fraco">Este gravador não oferece ajuste de imagem nesta câmera.</p>
+  return (
+    <>
+      {IMG_CAMPOS.map((c) => (
+        <label key={c.k} className="config-linha">
+          <span>{c.r}</span>
+          <input type="range" min={0} max={100} value={img.valores[c.k]} aria-label={c.r}
+            onChange={(e) => mudar((st) => ({ ...st, img: { ...st.img, valores: { ...st.img.valores, [c.k]: Number(e.target.value) } } }))} />
+          <span className="mono">{img.valores[c.k]}</span>
+        </label>
+      ))}
+      <p className="fraco">Ajusta o perfil de dia da câmera.</p>
+    </>
+  )
+}
+
+function AbaAlertas({ perda, obstr, mudar }: { perda: Alerta; obstr: Alerta; mudar: (f: (e: Estado) => Estado) => void }) {
+  const bloco = (titulo: string, a: Alerta, campo: 'perda' | 'obstr') =>
+    a.tem && (
+      <fieldset className="config-alerta">
+        <legend>{titulo}</legend>
+        <label className="interruptor">
+          <input type="checkbox" checked={a.enable} onChange={(e) => mudar((st) => ({ ...st, [campo]: { ...st[campo], enable: e.target.checked } }))} />
+          <span>Ativar</span>
+        </label>
+        <Acoes a={a} onAcao={(k, v) => mudar((st) => ({ ...st, [campo]: { ...st[campo], acoes: { ...st[campo].acoes, [k]: v } } }))} />
+      </fieldset>
+    )
+  if (!perda.tem && !obstr.tem) return <p className="fraco">Este gravador não oferece alertas de vídeo nesta câmera.</p>
+  return (
+    <>
+      {bloco('Perda de vídeo', perda, 'perda')}
+      {bloco('Câmera obstruída', obstr, 'obstr')}
+    </>
+  )
+}

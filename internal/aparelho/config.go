@@ -16,7 +16,8 @@ import (
 )
 
 // Grupos de configuração que o Visor lê e grava. Fora desta lista, nada.
-var Grupos = []string{"NTP", "Locales", "Network", "RTSP", "Encode", "ChannelTitle", "VideoWidget", "UPnP", "DDNS", "SSHD", "UserGlobal", "General"}
+var Grupos = []string{"NTP", "Locales", "Network", "RTSP", "Encode", "ChannelTitle", "VideoWidget",
+	"MotionDetect", "LossDetect", "BlindDetect", "VideoColor", "UPnP", "DDNS", "SSHD", "UserGlobal", "General"}
 
 // GrupoPermitido diz se o grupo está na lista.
 func GrupoPermitido(g string) bool {
@@ -37,8 +38,9 @@ func GrupoDe(chave string) string {
 }
 
 // chaveValida: só letras, números, "_", ".", "[" e "]" (vão literais na URL,
-// como o firmware espera).
-var chaveValida = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\[[0-9]{1,4}\])?(\.[A-Za-z0-9_]+(\[[0-9]{1,4}\])?)*$`)
+// como o firmware espera). Cada segmento aceita um ou mais índices seguidos
+// (ex.: VideoColor[0][0], TimeSection[0][0]).
+var chaveValida = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\[[0-9]{1,4}\])*(\.[A-Za-z0-9_]+(\[[0-9]{1,4}\])*)*$`)
 
 // EhSegredo diz se a chave guarda senha (não vai ao navegador nem à cópia).
 func EhSegredo(chave string) bool {

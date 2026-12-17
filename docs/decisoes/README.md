@@ -21,3 +21,4 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0014](0014-janela-de-aplicativo.md) | Abre como aplicativo em janela própria (Chromium instalado em modo app, sem dependência nova); fechar a janela encerra o Visor e vice-versa |
 | [0015](0015-sobreposicao-no-gravador.md) | Sobreposição (OSD) gravada no próprio gravador (grupo `VideoWidget`): nome, data/hora e marca d'água, por cantos; painel flutuante sobre a câmera ao vivo |
 | [0016](0016-informacoes-do-aparelho.md) | Aba "Informações" no cadastro: identificação lida do aparelho (modelo, firmware, série, MAC, codificação por canal), guardada no cofre e relida a cada abertura |
+| [0017](0017-configurar-a-camera.md) | Configurar a câmera pelo gravador: detecção de movimento (sensibilidade, ações, agenda, área 22×18), imagem (`VideoColor`) e alertas (`LossDetect`/`BlindDetect`); só o que mudou, sem senha |

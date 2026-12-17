@@ -1,5 +1,16 @@
 # Mudanças
 
+## Próxima versão
+
+- **Configurar a câmera:** botão "Configurar" no modo tela cheia abre um painel
+  com três abas. **Movimento:** liga/desliga a detecção, sensibilidade, ações
+  ao detectar (gravar, foto, e-mail, bipe), agenda semanal e a área de detecção
+  numa grade pintável sobre o quadro. **Imagem:** brilho, contraste, saturação,
+  matiz e gama. **Alertas:** perda de vídeo e câmera obstruída (liga/desliga e
+  ações). Grava no próprio gravador, só o que mudou; num NVR o ajuste chega à
+  câmera IP. Nada aqui lê ou guarda senha. (Só pela API HTTP; pelo ONVIF o botão
+  não aparece.)
+
 ## 0.8.0 (2026-12-17)
 
 - **Câmeras IP do gravador na aba Informações:** nos NVRs, a aba agora lista

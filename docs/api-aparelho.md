@@ -48,6 +48,10 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 | ↳ UPnP / DDNS | `UPnP`, `DDNS` | [A] 4.8.9 [Config] UPnP, 4.8.5 [Config] DDNS |
 | ↳ Codificação | `Encode` | [A] 4.5.4 [Config] Encode of Media |
 | ↳ Sobreposição (OSD) | `VideoWidget` | [A] 4.5.11 [Config] Video Widget |
+| ↳ Detecção de movimento | `MotionDetect` | [A] 4.5.25 [Config] Motion Detect |
+| ↳ Perda de vídeo | `LossDetect` | [A] [Config] Video Loss Detect |
+| ↳ Câmera obstruída | `BlindDetect` | [A] [Config] Video Blind Detect |
+| ↳ Imagem (cor) | `VideoColor` | [A] [Config] Video Color |
 | ↳ Geral | `General` | [A] 4.6.1 [Config] General |
 | Opções de codificação | `encode.cgi?action=getConfigCaps&channel=N` | [A] 4.5.3 Get Encode Config Capability |
 | Interfaces de rede | `netApp.cgi?action=getInterfaces` | [A] 4.8.1 Get Network Interfaces |
@@ -112,6 +116,37 @@ Fonte: [A] 4.5.11 [Config] Video Widget. Lido/gravado como qualquer grupo
   mapeia os quatro cantos para valores prontos (margem pequena nas bordas).
 - `VideoWidget[ch].Covers[CoReg]` (máscaras de privacidade) existe no mesmo
   grupo, mas é outro assunto (ver 4.5.18 PrivacyMasking); o Visor não mexe.
+
+## Configuração da câmera (movimento, imagem, alertas)
+
+A tela "Configurar" de cada câmera (botão no modo tela cheia) lê e grava
+quatro grupos pelo mesmo `configManager.cgi`. Chaves por canal, com **`ch`
+começando em 0** (= câmera 1). Num NVR o gravador repassa o ajuste à câmera IP.
+
+- **Detecção de movimento — `MotionDetect[ch]`** ([A] 4.5.25):
+  - `MotionDetect[ch].Enable` (bool) liga/desliga.
+  - **Sensibilidade e área:** `MotionDetect[ch].MotionDetectWindow[0]`:
+    `.Sensitive` (0–100, padrão 60), `.Threshold` (padrão 5) e
+    `.Region[r]` para `r` = 0..17 (18 linhas). Cada `Region[r]` é um inteiro
+    **bitmask de 22 colunas** (bit `c` = coluna `c` vigiada); linha toda
+    ligada = `4194303` (2²²−1). A grade na tela é 22×18.
+  - **Ações:** `MotionDetect[ch].EventHandler.*` — `RecordEnable`,
+    `SnapshotEnable`, `MailEnable`, `BeepEnable` (e outras que o Visor não
+    mexe: `AlarmOutEnable`, `PtzLinkEnable`, `Delay`, `Dejitter`…).
+  - **Agenda:** `EventHandler.TimeSection[dia][periodo]`, `dia` 0..6 e
+    `periodo` 0..5, valor `"W HH:MM:SS-HH:MM:SS"` (W = 1 ativo / 0 inativo).
+    O Visor edita um período (`[dia][0]`) por dia e não mexe nos demais.
+- **Imagem — `VideoColor[ch][perfil]`:** `.Brightness`, `.Contrast`,
+  `.Saturation`, `.Hue`, `.Gamma` (0–100); `perfil` 0 = dia, 1 = noite (há
+  `.Name` e `.TimeSection`). O Visor ajusta o perfil de dia (`[ch][0]`).
+  Note o **índice duplo** `VideoColor[ch][perfil]` (a chave aceita índices
+  seguidos: `VideoColor[0][0].Brightness`).
+- **Perda de vídeo — `LossDetect[ch]`** e **câmera obstruída —
+  `BlindDetect[ch]`:** `.Enable` (bool) + `.EventHandler.*` com as mesmas
+  ações/agenda do movimento. O Visor liga/desliga e mexe nas ações.
+
+Nenhum desses grupos é "arriscado" (não corta o acesso ao gravador), então
+gravam sem a confirmação extra. Nada aqui lê ou grava senha.
 
 ## Informações do aparelho (no cadastro)
 

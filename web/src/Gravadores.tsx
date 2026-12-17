@@ -10,6 +10,7 @@ import type { AbaPainel } from './Descoberta'
 import Configuracao from './Configuracao'
 import Informacoes from './Informacoes'
 import { Sobreposicao } from './Sobreposicao'
+import ConfigCamera from './ConfigCamera'
 
 // useAcao roda uma chamada guardando a mensagem de erro e o "ocupado".
 export function useAcao(): [string, boolean, (f: () => Promise<unknown>) => Promise<boolean>, (m: string) => void] {
@@ -533,6 +534,7 @@ const NOMES_PTZ: Record<string, string> = {
 export function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador: Gravador; canal: number; gravando?: Gravacao; voltar: () => void }) {
   const [velocidade, setVelocidade] = useState(4)
   const [sobrepor, setSobrepor] = useState(false)
+  const [config, setConfig] = useState(false)
   const [erro, ocupado, rodar] = useAcao()
   const cam = g.canais.find((c) => c.numero === canal)
   const nome = cam?.nome || `Câmera ${canal}`
@@ -595,6 +597,11 @@ export function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador:
             Sobreposição
           </button>
         )}
+        {!g.semCgi && !onvif && (
+          <button type="button" className={`secundario${config ? ' tem-filtro' : ''}`} aria-pressed={config} onClick={() => setConfig((x) => !x)}>
+            Configurar
+          </button>
+        )}
       </div>
       {erro && <p className="erro">{erro}</p>}
       <div className="foco-corpo">
@@ -617,6 +624,7 @@ export function CameraFoco({ gravador: g, canal, gravando, voltar }: { gravador:
         </aside>}
       </div>
       {sobrepor && <Sobreposicao gravador={g} canal={canal} onFechar={() => setSobrepor(false)} />}
+      {config && <ConfigCamera gravador={g} canal={canal} onFechar={() => setConfig(false)} />}
     </div>
   )
 }
