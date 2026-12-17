@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.7.0 (2026-12-17)
 
 - **Informações do aparelho no cadastro:** nova aba "Informações" no painel do
   gravador, com o endereço (IP e porta), o protocolo e a identificação lida do
