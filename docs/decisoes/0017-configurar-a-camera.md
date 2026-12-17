@@ -17,7 +17,12 @@ limpa (ADR 0001/0007). Campos e fontes em `docs/api-aparelho.md`
 ## Decisão
 
 - Botão **"Configurar"** no modo tela cheia da câmera (ao lado de
-  "Sobreposição"), que abre o painel `web/src/ConfigCamera.tsx` com três abas:
+  "Sobreposição"), que abre o painel `web/src/ConfigCamera.tsx`. A primeira aba,
+  **Câmera**, mostra os dados da câmera IP (nome, IP, modelo, série, MAC,
+  protocolo, ligação) lidos de `getCameraAll` (guardados no cofre; lê do
+  gravador se não houver) e um atalho **"Abrir a câmera no navegador"**
+  (`http://IP`). Para câmera PoE, na rede interna do gravador, avisa que o
+  acesso direto pode não abrir. As outras três abas configuram de fato:
   - **Movimento** (`MotionDetect[ch]`): liga/desliga, sensibilidade (0–100),
     ações ao detectar (gravar, foto, e-mail, bipe), agenda semanal (um período
     por dia) e **área de detecção** — grade 22×18 pintável, cada linha gravada

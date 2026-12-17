@@ -1,5 +1,13 @@
 # Mudanças
 
+## Próxima versão
+
+- **Aba "Câmera" dentro de Configurar:** o painel de configuração agora abre
+  numa aba com os dados da câmera IP (nome, IP, modelo, série, MAC, protocolo e
+  tipo de ligação) e um atalho **"Abrir a câmera no navegador"** para a
+  interface da própria câmera. Para câmeras PoE (na rede interna do gravador),
+  avisa que o acesso direto pode não abrir.
+
 ## 0.9.0 (2026-12-17)
 
 - **Configurar a câmera:** botão "Configurar" no modo tela cheia abre um painel

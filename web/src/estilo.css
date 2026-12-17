@@ -2414,3 +2414,10 @@ div.quadro {
 .config-grade .cel:disabled {
   cursor: default;
 }
+
+.config-cam-acesso {
+  margin-top: 14px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}

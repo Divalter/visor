@@ -5,9 +5,9 @@
 // — ver docs/api-aparelho.md. Lê tudo, edita e grava só o que mudou.
 import { useEffect, useState } from 'react'
 import * as api from './api'
-import type { Gravador } from './api'
+import type { Gravador, CameraRemota, DetalhesAparelho } from './api'
 
-type Aba = 'movimento' | 'imagem' | 'alertas'
+type Aba = 'camera' | 'movimento' | 'imagem' | 'alertas'
 type Cfg = Record<string, string>
 const bool = (v?: string) => v === 'true' || v === '1'
 const sb = (b: boolean) => (b ? 'true' : 'false')
@@ -204,11 +204,30 @@ export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravado
   const ch = canal - 1
   const [orig, setOrig] = useState<Estado | null>(null)
   const [est, setEst] = useState<Estado | null>(null)
-  const [aba, setAba] = useState<Aba>('movimento')
+  const [aba, setAba] = useState<Aba>('camera')
   const [carregando, setCarregando] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
   const [ok, setOk] = useState('')
+  // Dados da câmera IP (de getCameraAll): usa o que está guardado no cofre; se
+  // não houver, lê do gravador. undefined = ainda buscando; null = sem câmera IP.
+  const [cam, setCam] = useState<CameraRemota | null | undefined>(undefined)
+
+  useEffect(() => {
+    let vivo = true
+    const achar = (d?: DetalhesAparelho) => d?.cameras?.find((c) => c.canal === canal) ?? null
+    if (g.detalhes) {
+      setCam(achar(g.detalhes))
+      return
+    }
+    api
+      .detalhesGravador(g.id)
+      .then((r) => vivo && setCam(achar(r.detalhes)))
+      .catch(() => vivo && setCam(null))
+    return () => {
+      vivo = false
+    }
+  }, [g.id, g.detalhes, canal])
 
   useEffect(() => {
     let vivo = true
@@ -263,6 +282,9 @@ export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravado
       <div className="barra-acoes">
         <h2>Configurar {nome}</h2>
         <div className="abas" role="tablist">
+          <button type="button" role="tab" aria-selected={aba === 'camera'} onClick={() => setAba('camera')}>
+            Câmera
+          </button>
           <button type="button" role="tab" aria-selected={aba === 'movimento'} onClick={() => setAba('movimento')}>
             Movimento
           </button>
@@ -278,24 +300,65 @@ export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravado
         </button>
       </div>
 
-      {carregando && <p className="fraco">Lendo do gravador…</p>}
-      {erro && <p className="erro">{erro}</p>}
+      <div className="config-corpo">
+        {aba === 'camera' && <AbaCamera cam={cam} nome={nome} />}
+        {aba !== 'camera' && carregando && <p className="fraco">Lendo do gravador…</p>}
+        {aba !== 'camera' && erro && <p className="erro">{erro}</p>}
+        {est && aba === 'movimento' && <AbaMovimento m={est.mov} mudar={mudar} />}
+        {est && aba === 'imagem' && <AbaImagem img={est.img} mudar={mudar} />}
+        {est && aba === 'alertas' && <AbaAlertas perda={est.perda} obstr={est.obstr} mudar={mudar} />}
+      </div>
 
-      {est && (
-        <div className="config-corpo">
-          {aba === 'movimento' && <AbaMovimento m={est.mov} mudar={mudar} />}
-          {aba === 'imagem' && <AbaImagem img={est.img} mudar={mudar} />}
-          {aba === 'alertas' && <AbaAlertas perda={est.perda} obstr={est.obstr} mudar={mudar} />}
-        </div>
-      )}
-
-      {est && (
+      {est && aba !== 'camera' && (
         <div className="config-rodape">
           {ok && <span className="sobrepor-ok">{ok}</span>}
           <button type="button" disabled={!temMudanca || salvando} onClick={() => void salvar()}>
             {salvando ? 'Gravando…' : 'Gravar no gravador'}
           </button>
         </div>
+      )}
+    </div>
+  )
+}
+
+function LinhaInfo({ rotulo, valor }: { rotulo: string; valor?: string }) {
+  if (!valor) return null
+  return (
+    <div className="info-linha">
+      <dt>{rotulo}</dt>
+      <dd>{valor}</dd>
+    </div>
+  )
+}
+
+function AbaCamera({ cam, nome }: { cam: CameraRemota | null | undefined; nome: string }) {
+  if (cam === undefined) return <p className="fraco">Lendo os dados da câmera…</p>
+  if (cam === null) return <p className="fraco">Sem dados de câmera IP para {nome} (pode ser uma câmera local do gravador).</p>
+  return (
+    <div className="config-cam">
+      <dl className="info-grade">
+        <LinhaInfo rotulo="Nome" valor={cam.nome} />
+        <LinhaInfo rotulo="Endereço (IP)" valor={cam.ip} />
+        <LinhaInfo rotulo="Modelo" valor={cam.modelo} />
+        <LinhaInfo rotulo="Nº de série" valor={cam.serie} />
+        <LinhaInfo rotulo="MAC" valor={cam.mac} />
+        <LinhaInfo rotulo="Protocolo" valor={cam.protocolo} />
+        <LinhaInfo rotulo="Ligação" valor={cam.poe ? 'PoE (rede interna do gravador)' : 'Rede'} />
+        <LinhaInfo rotulo="Situação" valor={cam.habilitada === false ? 'Desabilitada' : 'Habilitada'} />
+      </dl>
+      {cam.ip ? (
+        <div className="config-cam-acesso">
+          <a className="botao secundario" href={`http://${cam.ip}`} target="_blank" rel="noreferrer">
+            Abrir a câmera no navegador
+          </a>
+          <p className="fraco">
+            {cam.poe
+              ? 'Câmera PoE, na rede interna do gravador: o acesso direto pode não abrir deste computador.'
+              : `Abre a interface da própria câmera em http://${cam.ip}.`}
+          </p>
+        </div>
+      ) : (
+        <p className="fraco">Sem IP para acessar a câmera diretamente.</p>
       )}
     </div>
   )
