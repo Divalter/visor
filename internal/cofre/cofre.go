@@ -76,19 +76,34 @@ type EstadoCanal struct {
 	FPS       int    `json:"fps,omitempty"`
 }
 
+// CameraRemota é uma câmera IP ligada a um NVR, lida do gravador. Nunca guarda
+// a senha da câmera (quando o aparelho a devolve, ela é descartada).
+type CameraRemota struct {
+	Canal      int    `json:"canal"` // começa em 1
+	Nome       string `json:"nome,omitempty"`
+	IP         string `json:"ip,omitempty"`
+	Modelo     string `json:"modelo,omitempty"`
+	Serie      string `json:"serie,omitempty"`
+	MAC        string `json:"mac,omitempty"`
+	Protocolo  string `json:"protocolo,omitempty"`
+	PoE        bool   `json:"poe,omitempty"`
+	Habilitada bool   `json:"habilitada,omitempty"`
+}
+
 // DetalhesAparelho são os dados de identificação lidos do próprio gravador,
 // guardados para aparecerem no cadastro mesmo com o aparelho fora do ar. São
 // relidos (e regravados) a cada consulta.
 type DetalhesAparelho struct {
-	Fabricante   string        `json:"fabricante,omitempty"`
-	Modelo       string        `json:"modelo,omitempty"`
-	Hardware     string        `json:"hardware,omitempty"`
-	Firmware     string        `json:"firmware,omitempty"`
-	FirmwareData string        `json:"firmwareData,omitempty"`
-	Serie        string        `json:"serie,omitempty"`
-	MAC          string        `json:"mac,omitempty"`
-	Canais       []EstadoCanal `json:"canais,omitempty"`
-	AtualizadoEm time.Time     `json:"atualizadoEm,omitempty"`
+	Fabricante   string         `json:"fabricante,omitempty"`
+	Modelo       string         `json:"modelo,omitempty"`
+	Hardware     string         `json:"hardware,omitempty"`
+	Firmware     string         `json:"firmware,omitempty"`
+	FirmwareData string         `json:"firmwareData,omitempty"`
+	Serie        string         `json:"serie,omitempty"`
+	MAC          string         `json:"mac,omitempty"`
+	Canais       []EstadoCanal  `json:"canais,omitempty"`
+	Cameras      []CameraRemota `json:"cameras,omitempty"` // câmeras IP de um NVR
+	AtualizadoEm time.Time      `json:"atualizadoEm,omitempty"`
 }
 
 // Protocolos de cadastro (ADR 0011).
@@ -342,6 +357,7 @@ func (c *Cofre) Gravadores() []Gravador {
 		if g.Detalhes != nil {
 			d := *g.Detalhes
 			d.Canais = append([]EstadoCanal(nil), g.Detalhes.Canais...)
+			d.Cameras = append([]CameraRemota(nil), g.Detalhes.Cameras...)
 			g.Detalhes = &d
 		}
 		out[i] = g

@@ -29,6 +29,7 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 | Firmware (versão + build) | `magicBox.cgi?action=getSoftwareVersion` | [A] 4.6.15 Get Software Information |
 | Versão de hardware | `magicBox.cgi?action=getHardwareVersion` | [A] 4.6.9 Get Hardware Version |
 | Número de série | `magicBox.cgi?action=getSerialNo` | [A] 4.6.10 Get Serial Number of Device |
+| Câmeras IP de um NVR | `LogicDeviceManager.cgi?action=getCameraAll` | [A] 4.6.25 Acquiring All Available Resources |
 | Nomes dos canais | `configManager.cgi?action=getConfig&name=ChannelTitle` | [A] 4.5.6 [Config] Channel Title |
 | Nº de entradas locais (reserva) | `devVideoInput.cgi?action=getCollect` | [A] 4.5.7 Get Video Input Channels Device Supported |
 | Nº de entradas IP (reserva) | `magicBox.cgi?action=getProductDefinition&name=MaxRemoteInputChannels` | [A] 4.5.9 Get Max Remote Input Channels |
@@ -133,9 +134,20 @@ cada abertura; se o aparelho estiver fora do ar, mostram-se os guardados.
   demais, se falharem, são só pulados.
 - **Pelo ONVIF:** só o que `GetDeviceInformation` dá — fabricante, modelo,
   firmware, série e `HardwareId`. Sem MAC e sem estado por canal.
-- **Estado online das câmeras:** a API pública do aparelho (versão [A]) não
-  traz um endpoint de "câmera conectada/offline"; por isso o Visor não mostra
-  esse estado, só a codificação configurada de cada canal.
+- **Câmeras IP de um NVR:** `getCameraAll` ([A] 4.6.25) lista cada câmera
+  ligada ao NVR com IP (`DeviceInfo.Address`), modelo (`DeviceType`), série,
+  MAC, nome (`VideoInputs[0].Name`), protocolo e se é PoE. A resposta pode
+  trazer a **senha** da câmera em texto puro (`DeviceInfo.Password`); o Visor
+  **ignora** esse campo (só lê os não sensíveis). Nos ensaios, as câmeras PoE
+  vieram **sem** senha (o NVR guarda o segredo delas) e num IP interno
+  (`10.1.1.x`), alcançável só através do gravador.
+- **Estado online das câmeras:** `getCameraState` ([A] 4.6.29, caminho REST
+  `/cgi-bin/api/LogicDeviceManager/getCameraState`) daria o `connectionState`
+  de cada canal, mas é de uma versão de API mais nova: no firmware ensaiado
+  (NVD 3116 P, V4.000.00IB001.2) **todas as formas respondem 400 "Bad
+  Request!"** (CGI e REST). Por isso o Visor **não** mostra o estado online;
+  `getCameraAll` só diz se a câmera está **habilitada** na configuração, que
+  não é o mesmo que "conectada".
 
 ## Autenticação
 
@@ -364,3 +376,14 @@ teste: um antigo e um novo.
   com outra senha, a API (`type=NVD 3116 P`) e o RTSP na 443 (H.265)
   **aceitaram**, e o ONVIF recusou: o `admin` do ONVIF e o do aparelho têm
   senhas **separadas**. "ONVIF OK" não prova a senha da API, nem o contrário.
+- **2026-12-17, mesmo NVD 3116 P, `visor diagnosticar --cameras --https`:**
+  `getCameraAll` (`LogicDeviceManager.cgi`) respondeu ~19,5 KB com **3 câmeras
+  IP**: `VIP-3220-D`, IPs `10.1.1.139/.130/.136` (PoE, portas 37777/80/443),
+  com série, MAC, nome (`LIQ 01 FUNDO`, `COR 01 LIQ`, `PRAÇA ALIMENTAÇ…`) e
+  protocolo `Private`. **Sem campo de senha** (câmeras PoE; o NVR guarda o
+  segredo). Resposta em **chave=valor** (`camera[0].DeviceInfo.Address=…`), não
+  JSON. Já `getCameraState` — nas 5 formas tentadas (CGI GET/POST e REST POST,
+  com/sem canais) — respondeu **400 `Error / Bad Request!`**: endpoint de uma
+  API mais nova, ausente neste firmware. Levou à aba "Informações" mostrar a
+  lista de câmeras (sem estado online). A sonda oculta qualquer senha
+  (`redigirJSON`).

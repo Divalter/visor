@@ -115,6 +115,32 @@ func TestDiagnosticar(t *testing.T) {
 	}
 }
 
+// TestDiagnosticarCameras: --cameras lista as câmeras do NVR e o estado
+// online, e NUNCA imprime a senha de câmera que vem em texto puro.
+func TestDiagnosticarCameras(t *testing.T) {
+	senha := "s3nh@:secreta"
+	fg := &falso.Gravador{Usuario: "admin", Senha: senha}
+	srv := httptest.NewServer(fg.HTTP())
+	defer srv.Close()
+	_, ph, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+
+	t.Setenv("VISOR_SENHA", senha)
+	var out, errOut bytes.Buffer
+	if c := rodar([]string{"diagnosticar", "--cameras", "--porta-http", ph, "127.0.0.1"}, &out, &errOut); c != 0 {
+		t.Fatalf("código %d: %s", c, errOut.String())
+	}
+	s := out.String()
+	for _, esperado := range []string{"10.1.1.11", "VIP-1230", "Connected", "Password=***"} {
+		if !strings.Contains(s, esperado) {
+			t.Fatalf("faltou %q em:\n%s", esperado, s)
+		}
+	}
+	// A senha da câmera (e a do gravador) não pode vazar.
+	if strings.Contains(s+errOut.String(), "SEGREDO-CAM") || strings.Contains(s+errOut.String(), "secreta") {
+		t.Fatalf("vazou senha:\n%s", s)
+	}
+}
+
 // TestDiagnosticarHTTPS: com --https, o teste de vídeo vai por RTSP sobre TLS.
 func TestDiagnosticarHTTPS(t *testing.T) {
 	qs := falso.Sintetico([][]byte{amostra.Quadro(false, true, 0, 640, 360)}, h26x.H264, 40)

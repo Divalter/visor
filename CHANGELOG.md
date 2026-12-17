@@ -1,5 +1,14 @@
 # Mudanças
 
+## Próxima versão
+
+- **Câmeras IP do gravador na aba Informações:** nos NVRs, a aba agora lista
+  as câmeras IP ligadas ao gravador, com nome, IP, modelo, série e MAC de cada
+  uma (lidos do próprio gravador). A senha das câmeras, quando o gravador a
+  devolve, é ignorada — nunca é guardada nem mostrada.
+- **`visor diagnosticar --cameras`:** sonda que lista as câmeras do NVR e tenta
+  o estado online, para ensaio; oculta qualquer senha na saída.
+
 ## 0.7.0 (2026-12-17)
 
 - **Informações do aparelho no cadastro:** nova aba "Informações" no painel do

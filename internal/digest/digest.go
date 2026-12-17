@@ -7,6 +7,7 @@
 package digest
 
 import (
+	"bytes"
 	"context"
 	"crypto/md5"
 	"crypto/rand"
@@ -202,30 +203,17 @@ func NovoCliente(host string, porta int, usuario, senha string, limite time.Dura
 // Get pede o caminho (com a consulta) e devolve a resposta já autenticada.
 // Só devolve resposta com status 2xx; quem chama fecha o corpo.
 func (c *Cliente) Get(ctx context.Context, caminho string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.Base+caminho, nil)
+	return c.Enviar(ctx, http.MethodGet, caminho, "", nil)
+}
+
+// Enviar faz um pedido (método e corpo opcional, ex.: POST com JSON),
+// autenticado por Digest, e devolve a resposta 2xx; quem chama fecha o corpo.
+// O corpo é remontado na segunda tentativa (depois do desafio 401). Vale a
+// mesma regra do Get: uma tentativa assinada só.
+func (c *Cliente) Enviar(ctx context.Context, metodo, caminho, tipo string, corpo []byte) (*http.Response, error) {
+	res, detalhe, err := c.enviarCru(ctx, metodo, caminho, tipo, corpo)
 	if err != nil {
 		return nil, err
-	}
-	res, err := c.HTTP.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	detalhe := ""
-	if res.StatusCode == http.StatusUnauthorized {
-		io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
-		res.Body.Close()
-		d, err := LerDesafios(res.Header.Values("WWW-Authenticate"))
-		if err != nil {
-			return nil, err
-		}
-		c.SoBasic = d.Esquema == "Basic"
-		detalhe = fmt.Sprintf("%s, algoritmo %q, qop %q", d.Esquema, d.Algoritmo, d.Qop)
-		req, _ = http.NewRequestWithContext(ctx, http.MethodGet, c.Base+caminho, nil)
-		req.Header.Set("Authorization", d.Autorizacao(http.MethodGet, req.URL.RequestURI(), c.Usuario, c.Senha, 1))
-		res, err = c.HTTP.Do(req)
-		if err != nil {
-			return nil, err
-		}
 	}
 	if res.StatusCode/100 == 2 {
 		return res, nil
@@ -241,6 +229,68 @@ func (c *Cliente) Get(ctx context.Context, caminho string) (*http.Response, erro
 		return nil, ErrNaoEncontrado
 	}
 	return nil, fmt.Errorf("o gravador respondeu %s", res.Status)
+}
+
+// EnviarBruto é como Enviar, mas devolve o status e o corpo (até 1 MB) mesmo
+// quando não é 2xx. Serve para diagnóstico: aparelhos Dahua mandam o motivo do
+// erro no corpo. Lê e fecha o corpo.
+func (c *Cliente) EnviarBruto(ctx context.Context, metodo, caminho, tipo string, corpo []byte) (int, []byte, error) {
+	res, _, err := c.enviarCru(ctx, metodo, caminho, tipo, corpo)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	return res.StatusCode, b, nil
+}
+
+// enviarCru faz o pedido autenticado por Digest e devolve a resposta final,
+// seja qual for o status (quem chama lê e fecha o corpo). detalhe traz o
+// esquema do desafio, para a mensagem de erro de quem chama.
+func (c *Cliente) enviarCru(ctx context.Context, metodo, caminho, tipo string, corpo []byte) (*http.Response, string, error) {
+	monta := func() (*http.Request, error) {
+		var r io.Reader
+		if corpo != nil {
+			r = bytes.NewReader(corpo)
+		}
+		req, err := http.NewRequestWithContext(ctx, metodo, c.Base+caminho, r)
+		if err != nil {
+			return nil, err
+		}
+		if tipo != "" {
+			req.Header.Set("Content-Type", tipo)
+		}
+		return req, nil
+	}
+	req, err := monta()
+	if err != nil {
+		return nil, "", err
+	}
+	res, err := c.HTTP.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	detalhe := ""
+	if res.StatusCode == http.StatusUnauthorized {
+		io.Copy(io.Discard, io.LimitReader(res.Body, 64<<10))
+		res.Body.Close()
+		d, err := LerDesafios(res.Header.Values("WWW-Authenticate"))
+		if err != nil {
+			return nil, "", err
+		}
+		c.SoBasic = d.Esquema == "Basic"
+		detalhe = fmt.Sprintf("%s, algoritmo %q, qop %q", d.Esquema, d.Algoritmo, d.Qop)
+		req, err = monta()
+		if err != nil {
+			return nil, "", err
+		}
+		req.Header.Set("Authorization", d.Autorizacao(metodo, req.URL.RequestURI(), c.Usuario, c.Senha, 1))
+		res, err = c.HTTP.Do(req)
+		if err != nil {
+			return nil, "", err
+		}
+	}
+	return res, detalhe, nil
 }
 
 // Texto faz Get e lê o corpo (até 4 MB) como texto.

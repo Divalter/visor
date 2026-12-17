@@ -50,3 +50,22 @@ Duas perguntas:
   ar; a aba relê a cada abertura e tem botão "Atualizar".
 - Se um dia aparecer fonte pública para o estado online das câmeras, dá para
   acrescentar à mesma tabela.
+
+## Adendo (2026-12-17): câmeras IP do NVR
+
+A aba Informações também lista as câmeras IP ligadas a um NVR, lidas por
+`getCameraAll` ([A] 4.6.25): IP, modelo, série, MAC, nome e protocolo de cada
+uma. Fatos e ensaio em `docs/api-aparelho.md`. Decisões ligadas:
+
+- **Senha de câmera não é guardada.** Chegou-se a cogitar colher as senhas das
+  câmeras (de `getCameraAll`) para o cofre, para acessá-las direto. Mas no
+  ensaio as câmeras eram **PoE**, na rede interna do NVR (`10.1.1.x`,
+  inalcançável de fora) e **sem senha** na resposta. Então a ideia foi
+  engavetada; o Visor **ignora** o campo de senha que o `getCameraAll` possa
+  trazer. Se um dia houver câmeras IP alcançáveis direto na rede, retoma-se a
+  discussão (seria decisão nova, ligada à 0006/0013).
+- **Estado online ao vivo não entra:** `getCameraState` ([A] 4.6.29) é de API
+  mais nova e deu 400 em todo formato no firmware ensaiado (ver api-aparelho).
+  Mostra-se só se a câmera está **habilitada** na configuração, não "conectada".
+- A sonda `visor diagnosticar --cameras` serve para ensaiar isso num gravador,
+  ocultando qualquer senha na saída.

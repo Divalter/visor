@@ -135,6 +135,19 @@ export interface EstadoCanal {
   fps?: number
 }
 
+// CameraRemota é uma câmera IP ligada a um NVR (sem senha).
+export interface CameraRemota {
+  canal: number
+  nome?: string
+  ip?: string
+  modelo?: string
+  serie?: string
+  mac?: string
+  protocolo?: string
+  poe?: boolean
+  habilitada?: boolean
+}
+
 // DetalhesAparelho: identificação lida do próprio gravador.
 export interface DetalhesAparelho {
   fabricante?: string
@@ -145,6 +158,7 @@ export interface DetalhesAparelho {
   serie?: string
   mac?: string
   canais?: EstadoCanal[]
+  cameras?: CameraRemota[]
   atualizadoEm?: string
 }
 

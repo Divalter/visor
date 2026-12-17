@@ -221,6 +221,20 @@ func (g *Gravador) HTTP() http.Handler {
 			texto("OK\r\n")
 		case "/cgi-bin/mediaFileFind.cgi":
 			g.busca(w, q)
+		case "/cgi-bin/LogicDeviceManager.cgi":
+			switch q.Get("action") {
+			case "getCameraAll":
+				// Chave=valor, como o firmware real; uma câmera com senha em
+				// texto puro (o diagnóstico tem que mascará-la).
+				texto("camera[0].UniqueChannel=0\r\ncamera[0].Enable=true\r\ncamera[0].Type=Remote\r\n" +
+					"camera[0].DeviceInfo.Address=10.1.1.11\r\ncamera[0].DeviceInfo.Port=37777\r\n" +
+					"camera[0].DeviceInfo.UserName=admin\r\ncamera[0].DeviceInfo.Password=SEGREDO-CAM\r\n" +
+					"camera[0].DeviceInfo.ProtocolType=Private\r\ncamera[0].DeviceInfo.DeviceClass=IPC\r\n" +
+					"camera[0].DeviceInfo.DeviceType=VIP-1230\r\ncamera[0].DeviceInfo.SerialNo=CAM0001\r\n" +
+					"camera[0].DeviceInfo.Mac=aa:bb:cc:dd:ee:ff\r\ncamera[0].DeviceInfo.VideoInputs[0].Name=Entrada\r\n")
+			case "getCameraState":
+				texto("states[0].Channel=0\r\nstates[0].ConnectionState=Connected\r\n")
+			}
 		default:
 			if c, ok := strings.CutPrefix(r.URL.Path, "/cgi-bin/RPC_Loadfile"); ok {
 				for _, t := range g.Trechos {

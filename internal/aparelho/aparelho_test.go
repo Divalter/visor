@@ -267,4 +267,12 @@ func TestDetalhes(t *testing.T) {
 	if d.Canais[1] != (cofre.EstadoCanal{Numero: 2, Resolucao: "1280x720", Codec: "H.264"}) {
 		t.Fatalf("canal 2: %+v", d.Canais[1])
 	}
+	// Câmera remota (getCameraAll): dados sim, senha nunca.
+	if len(d.Cameras) != 1 {
+		t.Fatalf("câmeras remotas: %+v", d.Cameras)
+	}
+	c := d.Cameras[0]
+	if c != (cofre.CameraRemota{Canal: 1, Nome: "Entrada", IP: "10.1.1.11", Modelo: "VIP-1230", Serie: "CAM0001", MAC: "aa:bb:cc:dd:ee:ff", Protocolo: "Private", Habilitada: true}) {
+		t.Fatalf("câmera remota: %+v", c)
+	}
 }

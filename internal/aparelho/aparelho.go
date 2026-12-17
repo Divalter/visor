@@ -193,7 +193,70 @@ func (a *Aparelho) Detalhes(ctx context.Context) (*cofre.DetalhesAparelho, error
 	}
 	d.MAC = a.macPadrao(ctx)
 	d.Canais = a.estadoCanais(ctx)
+	d.Cameras = a.camerasRemotas(ctx)
 	return d, nil
+}
+
+// camerasRemotas lê as câmeras IP ligadas a um NVR (getCameraAll, [A] 4.6.25).
+// Best-effort: aparelho sem câmeras remotas (DVR analógico, câmera avulsa, ou
+// firmware sem esse pedido) devolve nada. A senha que algumas versões trazem
+// em texto puro é IGNORADA — só campos não sensíveis entram.
+func (a *Aparelho) camerasRemotas(ctx context.Context) []cofre.CameraRemota {
+	v, err := a.valores(ctx, "/cgi-bin/LogicDeviceManager.cgi?action=getCameraAll")
+	if err != nil {
+		return nil
+	}
+	por := map[int]*cofre.CameraRemota{}
+	for k, val := range v {
+		// camera[0].DeviceInfo.Address=10.1.1.139
+		if !strings.HasPrefix(k, "camera[") {
+			continue
+		}
+		resto := k[len("camera["):]
+		fim := strings.IndexByte(resto, ']')
+		if fim < 0 {
+			continue
+		}
+		idx, err := strconv.Atoi(resto[:fim])
+		if err != nil || idx < 0 || idx > 1023 {
+			continue
+		}
+		c := por[idx]
+		if c == nil {
+			c = &cofre.CameraRemota{Canal: idx + 1}
+			por[idx] = c
+		}
+		switch strings.TrimPrefix(resto[fim+1:], ".") {
+		case "UniqueChannel":
+			if n, err := strconv.Atoi(val); err == nil {
+				c.Canal = n + 1
+			}
+		case "Enable":
+			c.Habilitada = val == "true" || val == "1"
+		case "DeviceInfo.Address":
+			c.IP = val
+		case "DeviceInfo.DeviceType":
+			c.Modelo = val
+		case "DeviceInfo.SerialNo":
+			c.Serie = val
+		case "DeviceInfo.Mac":
+			c.MAC = val
+		case "DeviceInfo.ProtocolType":
+			c.Protocolo = val
+		case "DeviceInfo.PoE":
+			c.PoE = val == "true" || val == "1"
+		case "DeviceInfo.VideoInputs[0].Name":
+			c.Nome = val
+		}
+	}
+	out := make([]cofre.CameraRemota, 0, len(por))
+	for _, c := range por {
+		if c.IP != "" || c.Modelo != "" || c.Nome != "" {
+			out = append(out, *c)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Canal < out[j].Canal })
+	return out
 }
 
 // versaoFirmware separa "2.212.0000.0.R,build:2013-11-14" (getSoftwareVersion,

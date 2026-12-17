@@ -7,6 +7,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -35,6 +36,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	seguro := fs.Bool("https", false, "falar por TLS com a API e o ONVIF e com o vídeo, todos na porta HTTPS (443 por padrão): aparelho em modo seguro")
 	semLogin := fs.Bool("sem-login", false, "só ver como o aparelho atende (portas, TLS, tipo de login), sem senha e sem gastar tentativa")
 	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
+	cameras := fs.Bool("cameras", false, "listar as câmeras IP ligadas ao NVR (getCameraAll) e o estado online de cada uma (getCameraState); a senha de cada câmera é ocultada")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -61,6 +63,9 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	}
 	if *soONVIF {
 		return diagnosticarONVIF(ctx, host, *portaHTTP, *usuario, senha, *seguro, out, errOut)
+	}
+	if *cameras {
+		return diagnosticarCameras(ctx, host, *portaHTTP, *usuario, senha, *seguro, out, errOut)
 	}
 	tentativas := 3
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
@@ -146,6 +151,120 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	}
 	r.linha("fim. Copie o relatório acima (não tem a senha).")
 	return 0
+}
+
+// diagnosticarCameras lista as câmeras IP ligadas ao NVR (getCameraAll, [A]
+// 4.6.25) e o estado online de cada canal (getCameraState, [A] 4.6.29). A
+// senha que cada câmera traz em texto puro NUNCA é impressa: redigirJSON zera
+// qualquer campo "...assword...".
+func diagnosticarCameras(ctx context.Context, host string, porta int, usuario, senha string, seguro bool, out, errOut io.Writer) int {
+	fmt.Fprintln(errOut, "Atenção: faz login no gravador; se a senha estiver errada, ele pode bloquear o usuário.")
+	fmt.Fprintln(errOut)
+	r := &relatorio{out: out, senha: senha}
+	r.linha("visor %s — câmeras do NVR %s (usuário %q, senha com %d caracteres%s)", versao, host, usuario, len([]rune(senha)), especiais(senha))
+	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
+	cli := digest.NovoCliente(host, porta, usuario, senha, 30*time.Second, seguro)
+
+	// getCameraAll (GET): dados de cada câmera. A senha é ocultada.
+	cA, cancelA := context.WithTimeout(ctx, 30*time.Second)
+	a, err := cli.Texto(cA, "/cgi-bin/LogicDeviceManager.cgi?action=getCameraAll")
+	cancelA()
+	if err != nil {
+		r.linha("getCameraAll: erro: %v", err)
+	} else {
+		r.linha("getCameraAll: %d bytes (senhas ocultadas):", len(a))
+		for _, l := range strings.Split(redigirJSON([]byte(a), 3500), "\n") {
+			r.linha("  %s", l)
+		}
+	}
+
+	// getCameraState: estado online por canal. Tento várias formas e mostro o
+	// corpo do erro (os aparelhos Dahua explicam o 400 no corpo). Para na
+	// primeira que der 2xx.
+	formas := []struct{ nome, metodo, caminho, tipo, corpo string }{
+		{"CGI GET", http.MethodGet, "/cgi-bin/LogicDeviceManager.cgi?action=getCameraState", "", ""},
+		{"CGI GET &channel=-1", http.MethodGet, "/cgi-bin/LogicDeviceManager.cgi?action=getCameraState&channel=-1", "", ""},
+		{"CGI POST json", http.MethodPost, "/cgi-bin/LogicDeviceManager.cgi?action=getCameraState", "application/json", `{"uniqueChannels":[-1]}`},
+		{"REST POST [-1]", http.MethodPost, "/cgi-bin/api/LogicDeviceManager/getCameraState", "application/json", `{"uniqueChannels":[-1]}`},
+		{"REST POST [0,1,2]", http.MethodPost, "/cgi-bin/api/LogicDeviceManager/getCameraState", "application/json", `{"uniqueChannels":[0,1,2]}`},
+	}
+	for _, f := range formas {
+		cS, cancelS := context.WithTimeout(ctx, 20*time.Second)
+		var corpoReq []byte
+		if f.corpo != "" {
+			corpoReq = []byte(f.corpo)
+		}
+		status, corpo, err := cli.EnviarBruto(cS, f.metodo, f.caminho, f.tipo, corpoReq)
+		cancelS()
+		if err != nil {
+			r.linha("getCameraState %s: erro: %v", f.nome, err)
+			continue
+		}
+		r.linha("getCameraState %s: status %d, %d bytes:", f.nome, status, len(corpo))
+		for _, l := range strings.Split(redigirJSON(corpo, 800), "\n") {
+			r.linha("    %s", l)
+		}
+		if status/100 == 2 {
+			break
+		}
+	}
+	r.linha("fim. Copie o relatório acima (sem senhas de gravador nem de câmera).")
+	return 0
+}
+
+// redigirJSON devolve o JSON legível com todo campo cujo nome contém
+// "password" (maiúsc./minúsc.) trocado por "***", truncado em max. Se não for
+// JSON, descarta as linhas que contêm "password" e trunca.
+func redigirJSON(raw []byte, max int) string {
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		// Não é JSON (resposta chave=valor): mascara o valor das chaves com
+		// "password", mantendo a chave para a gente saber que ela existe.
+		var ls []string
+		for _, l := range strings.Split(string(raw), "\n") {
+			if strings.Contains(strings.ToLower(l), "password") {
+				if j := strings.IndexAny(l, "=:"); j >= 0 {
+					l = l[:j+1] + "***"
+				} else {
+					continue
+				}
+			}
+			ls = append(ls, strings.TrimRight(l, "\r"))
+		}
+		return truncar(strings.TrimSpace(strings.Join(ls, "\n")), max)
+	}
+	redigirSenhas(v)
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return "(resposta ilegível)"
+	}
+	return truncar(string(b), max)
+}
+
+// redigirSenhas zera, no lugar, qualquer valor de chave que contenha
+// "password" em qualquer nível do JSON.
+func redigirSenhas(v any) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, val := range x {
+			if strings.Contains(strings.ToLower(k), "password") {
+				x[k] = "***"
+			} else {
+				redigirSenhas(val)
+			}
+		}
+	case []any:
+		for _, e := range x {
+			redigirSenhas(e)
+		}
+	}
+}
+
+func truncar(s string, max int) string {
+	if len(s) > max {
+		return s[:max] + "…"
+	}
+	return s
 }
 
 type relatorio struct {

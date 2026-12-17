@@ -112,6 +112,37 @@ export default function Informacoes({ gravador: g }: { gravador: Gravador }) {
         </>
       )}
 
+      {det?.cameras && det.cameras.length > 0 && (
+        <>
+          <h3 className="info-sub">Câmeras IP ligadas ao gravador</h3>
+          <table className="info-canais">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Nome</th>
+                <th>IP</th>
+                <th>Modelo</th>
+                <th>Série</th>
+                <th>MAC</th>
+              </tr>
+            </thead>
+            <tbody>
+              {det.cameras.map((c) => (
+                <tr key={c.canal}>
+                  <td>{c.canal}</td>
+                  <td>{c.nome || '—'}</td>
+                  <td>{c.ip || '—'}</td>
+                  <td>{c.modelo || '—'}</td>
+                  <td>{c.serie || '—'}</td>
+                  <td>{c.mac || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="fraco">Câmeras IP do gravador (NVR). As ligadas por PoE ficam numa rede interna do gravador, acessíveis só através dele.</p>
+        </>
+      )}
+
       {det?.atualizadoEm && <p className="fraco">Lido do aparelho em {quando(det.atualizadoEm)}.</p>}
     </section>
   )
