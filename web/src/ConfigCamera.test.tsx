@@ -20,7 +20,7 @@ const cfg = () => ({
       'MotionDetect[0].MotionDetectWindow[0].Region[0]': '0',
       'MotionDetect[0].MotionDetectWindow[0].Region[1]': '0',
       'MotionDetect[0].EventHandler.RecordEnable': 'true',
-      'MotionDetect[0].EventHandler.TimeSection[0][0]': '1 00:00:00-23:59:59',
+      'MotionDetect[0].EventHandler.TimeSection[0][0]': '1 00:00:00-24:00:00',
     },
     VideoColor: {
       'VideoColor[0][0].Brightness': '50',
@@ -79,6 +79,22 @@ describe('ConfigCamera', () => {
     await waitFor(() => {
       const [, enviado] = gravarConfig.mock.calls[0] as [string, Record<string, string>]
       expect(enviado['MotionDetect[0].MotionDetectWindow[0].Region[0]']).toBe('5') // 1 + 4
+    })
+  })
+
+  it('mostra o fim de dia 24:00 como 23:59 e grava a agenda mudada', async () => {
+    lerConfig.mockResolvedValue(cfg())
+    gravarConfig.mockResolvedValue({ mudancas: [], conferido: true })
+    render(<ConfigCamera gravador={g} canal={1} onFechar={() => {}} />)
+
+    fireEvent.click(await screen.findByLabelText('Detecção de movimento'))
+    expect((screen.getByLabelText('Dom fim') as HTMLInputElement).value).toBe('23:59') // 24:00 → 23:59
+    fireEvent.change(screen.getByLabelText('Dom início'), { target: { value: '08:00' } })
+    fireEvent.click(screen.getByRole('button', { name: /Gravar no gravador/ }))
+
+    await waitFor(() => {
+      const [, enviado] = gravarConfig.mock.calls[0] as [string, Record<string, string>]
+      expect(enviado['MotionDetect[0].EventHandler.TimeSection[0][0]']).toBe('1 08:00:00-23:59:00')
     })
   })
 

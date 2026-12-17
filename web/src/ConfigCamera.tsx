@@ -64,7 +64,10 @@ const IMG_CAMPOS = [
 // --- leitura ---
 
 function horaCurta(hms: string): string {
-  return hms.slice(0, 5) // "08:00:00" → "08:00"
+  const s = hms.slice(0, 5) // "08:00:00" → "08:00"
+  // O aparelho guarda o fim do dia como "24:00:00"; o <input type=time> só vai
+  // até 23:59. Mostra 23:59 (um dia inteiro continua um dia inteiro).
+  return s === '24:00' ? '23:59' : s
 }
 
 function lerDia(v: string): DiaAgenda {
@@ -341,10 +344,10 @@ function AbaMovimento({ m, mudar }: { m: Movimento; mudar: (f: (e: Estado) => Es
                   onChange={(e) => setMov((mm) => ({ ...mm, agenda: mm.agenda.map((x, j) => (j === i ? { ...x, ativo: e.target.checked } : x)) }))} />
                 <span>{DIAS[i]}</span>
               </label>
-              <input type="time" value={d.ini} disabled={!d.ativo}
+              <input type="time" value={d.ini} disabled={!d.ativo} aria-label={`${DIAS[i]} início`}
                 onChange={(e) => setMov((mm) => ({ ...mm, agenda: mm.agenda.map((x, j) => (j === i ? { ...x, ini: e.target.value } : x)) }))} />
               <span>às</span>
-              <input type="time" value={d.fim} disabled={!d.ativo}
+              <input type="time" value={d.fim} disabled={!d.ativo} aria-label={`${DIAS[i]} fim`}
                 onChange={(e) => setMov((mm) => ({ ...mm, agenda: mm.agenda.map((x, j) => (j === i ? { ...x, fim: e.target.value } : x)) }))} />
             </div>
           ))}

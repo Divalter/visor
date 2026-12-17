@@ -43,3 +43,21 @@ limpa (ADR 0001/0007). Campos e fontes em `docs/api-aparelho.md`
 - A agenda edita um período por dia (`TimeSection[dia][0]`) e não mexe nos
   outros períodos, para não apagar agendas mais finas feitas por fora.
 - Só pela API HTTP (Intelbras). Pelo ONVIF o botão não aparece.
+
+## Ensaio (2026-12-17, NVD 3116 P)
+
+Leitura dos quatro grupos no gravador de teste (só leitura, via
+`visor diagnosticar --config-camera`) confirmou os campos (detalhes em
+`docs/api-aparelho.md`): grade 22×18 na `MotionDetectWindow[0]` (o aparelho
+ainda declara `Col=22`/`Row=18`), `VideoColor` com índice duplo, agenda por
+`TimeSection[dia][período]`. Ajustes a partir do ensaio:
+
+- A agenda tem **8 dias (0–7)**: 0–6 a semana e **7 = feriado**. O Visor edita
+  só os 7 dias da semana (período 0 de cada), sem tocar no feriado.
+- O fim do dia vem como **`24:00:00`**; o campo de hora (00:00–23:59) mostra
+  **23:59**, e um dia inteiro continua um dia inteiro.
+- `VideoColor` tem 3 perfis; o Visor ajusta o perfil 0 (ativo).
+
+**Pendente:** a **gravação** (setConfig) nesses grupos ainda não foi ensaiada
+no aparelho — só a leitura. Fica para um ensaio de escrita antes de confiar de
+olhos fechados.

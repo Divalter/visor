@@ -176,6 +176,34 @@ func TestDiagnosticarConfigCamera(t *testing.T) {
 	}
 }
 
+func TestDiagnosticarEscritaConfig(t *testing.T) {
+	senha := "s3nh@:secreta"
+	fg := &falso.Gravador{Usuario: "admin", Senha: senha, Config: map[string]string{
+		"MotionDetect[0].MotionDetectWindow[0].Sensitive": "60",
+	}}
+	srv := httptest.NewServer(fg.HTTP())
+	defer srv.Close()
+	_, ph, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+
+	t.Setenv("VISOR_SENHA", senha)
+	var out, errOut bytes.Buffer
+	if c := rodar([]string{"diagnosticar", "--config-camera-escrita", "--canal", "1", "--porta-http", ph, "127.0.0.1"}, &out, &errOut); c != 0 {
+		t.Fatalf("código %d: %s", c, errOut.String())
+	}
+	s := out.String()
+	for _, esperado := range []string{"valor antes: 60", "valor depois: 60", "setConfig aceito e conferência bate"} {
+		if !strings.Contains(s, esperado) {
+			t.Fatalf("faltou %q em:\n%s", esperado, s)
+		}
+	}
+	if fg.Config["MotionDetect[0].MotionDetectWindow[0].Sensitive"] != "60" {
+		t.Fatalf("o valor mudou: %q", fg.Config["MotionDetect[0].MotionDetectWindow[0].Sensitive"])
+	}
+	if strings.Contains(s+errOut.String(), "secreta") {
+		t.Fatalf("vazou senha:\n%s", s)
+	}
+}
+
 // TestDiagnosticarHTTPS: com --https, o teste de vídeo vai por RTSP sobre TLS.
 func TestDiagnosticarHTTPS(t *testing.T) {
 	qs := falso.Sintetico([][]byte{amostra.Quadro(false, true, 0, 640, 360)}, h26x.H264, 40)

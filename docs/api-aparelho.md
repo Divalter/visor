@@ -422,3 +422,29 @@ teste: um antigo e um novo.
   API mais nova, ausente neste firmware. Levou à aba "Informações" mostrar a
   lista de câmeras (sem estado online). A sonda oculta qualquer senha
   (`redigirJSON`).
+- **2026-12-17, mesmo NVD 3116 P, `visor diagnosticar --config-camera --https`
+  (só leitura):** confirmou os quatro grupos da tela "Configurar" no canal 1:
+  - **`MotionDetect[0]`:** o aparelho declara a grade — `Col=22`, `Row=18`,
+    `DetectVersion=V3.0`. A área ativa está em `MotionDetectWindow[0]`:
+    `Region[0..17]` (18 linhas), todas `4194303` (= 22 colunas, grade cheia),
+    `Sensitive=60`, `Threshold=5`, `Window[0..3]=0,0,8191,8191`. Há 4 janelas
+    (`MotionDetectWindow[0..3]`); só a 0 estava cheia. Coexiste um
+    `MotionDetect[0].Region[0..31]` de topo (esquema V3.0), todo zero — a janela
+    é a que vale. **Agenda:** `EventHandler.TimeSection[dia][período]` com
+    **dia 0–7** (0–6 a semana, **7 = feriado**) e período 0–5; só o período 0 de
+    cada dia vinha ativo (`1 00:00:00-24:00:00`). Atenção ao fim **`24:00:00`**
+    (fim do dia), que não cabe num campo de hora 00:00–23:59: o Visor mostra
+    como 23:59. Ações presentes: `RecordEnable`, `SnapshotEnable`, `MailEnable`,
+    `BeepEnable` (e `AlarmOutEnable`, `PtzLinkEnable`, `Dejitter`, `Delay`,
+    `Level`… que o Visor não mexe).
+  - **`VideoColor[0][perfil]`:** **3 perfis** (`[0][0..2]`), com
+    `Brightness/Contrast/Saturation/Hue/Gamma=50`, mais `ChromaSuppress` e
+    `Style=Standard`. O perfil 0 é o ativo (`TimeSection=1 …`); o Visor ajusta
+    esse.
+  - **`LossDetect[0]` e `BlindDetect[0]`:** `Enable=false` + `EventHandler.*`
+    com a mesma estrutura de ações e agenda do movimento.
+
+  Conclusão: os campos batem com o que o Visor lê e grava (grade 22×18 na
+  janela 0, índice duplo do `VideoColor`, agenda por `TimeSection[dia][0]`).
+  Falta só confirmar a **gravação** (setConfig) nesses grupos num ensaio à
+  parte; a leitura não escreve nada.

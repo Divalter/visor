@@ -38,6 +38,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
 	cameras := fs.Bool("cameras", false, "listar as câmeras IP ligadas ao NVR (getCameraAll) e o estado online de cada uma (getCameraState); a senha de cada câmera é ocultada")
 	configCam := fs.Bool("config-camera", false, "ler a configuração da câmera do canal (MotionDetect, VideoColor, LossDetect, BlindDetect) para conferir os campos; só leitura, não grava nada")
+	configCamEscrita := fs.Bool("config-camera-escrita", false, "ensaio de ESCRITA idempotente: grava a sensibilidade do movimento com o mesmo valor lido, para provar que o setConfig é aceito sem mudar a configuração")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -70,6 +71,9 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	}
 	if *configCam {
 		return diagnosticarConfigCamera(ctx, host, *portaHTTP, *usuario, senha, *seguro, *canal, out, errOut)
+	}
+	if *configCamEscrita {
+		return diagnosticarEscritaConfig(ctx, host, *portaHTTP, *usuario, senha, *seguro, *canal, out, errOut)
 	}
 	tentativas := 3
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
@@ -213,6 +217,70 @@ func diagnosticarCameras(ctx context.Context, host string, porta int, usuario, s
 		}
 	}
 	r.linha("fim. Copie o relatório acima (sem senhas de gravador nem de câmera).")
+	return 0
+}
+
+// diagnosticarEscritaConfig prova que o setConfig é aceito nesses grupos sem
+// mudar nada: lê a sensibilidade do movimento do canal e grava o MESMO valor
+// de volta, depois relê para conferir. É idempotente — a configuração fica
+// igual. Só para ensaio de escrita, com aviso claro.
+func diagnosticarEscritaConfig(ctx context.Context, host string, porta int, usuario, senha string, seguro bool, canal int, out, errOut io.Writer) int {
+	fmt.Fprintln(errOut, "Atenção: este teste GRAVA no gravador — mas o mesmo valor que leu (idempotente, não muda a configuração). Faz login; se a senha estiver errada, pode bloquear o usuário.")
+	fmt.Fprintln(errOut)
+	ch := canal - 1
+	chave := fmt.Sprintf("MotionDetect[%d].MotionDetectWindow[0].Sensitive", ch)
+	r := &relatorio{out: out, senha: senha}
+	r.linha("visor %s — ensaio de ESCRITA idempotente no canal %d (ch=%d) de %s (usuário %q)", versao, canal, ch, host, usuario)
+	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
+	r.linha("chave de teste: table.%s (grava o mesmo valor lido)", chave)
+	cli := digest.NovoCliente(host, porta, usuario, senha, 30*time.Second, seguro)
+
+	ler := func() (string, bool) {
+		c, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		texto, err := cli.Texto(c, "/cgi-bin/configManager.cgi?action=getConfig&name=MotionDetect")
+		if err != nil {
+			r.linha("getConfig: erro: %v", err)
+			return "", false
+		}
+		for _, l := range strings.Split(texto, "\n") {
+			l = strings.TrimRight(l, "\r")
+			if p := "table." + chave + "="; strings.HasPrefix(l, p) {
+				return strings.TrimSpace(strings.TrimPrefix(l, p)), true
+			}
+		}
+		r.linha("getConfig: a chave %s não veio na resposta", chave)
+		return "", false
+	}
+
+	antes, ok := ler()
+	if !ok {
+		return 1
+	}
+	r.linha("valor antes: %s", antes)
+
+	// Grava o MESMO valor de volta.
+	c2, cancel2 := context.WithTimeout(ctx, 30*time.Second)
+	resp, err := cli.Texto(c2, fmt.Sprintf("/cgi-bin/configManager.cgi?action=setConfig&%s=%s", chave, url.QueryEscape(antes)))
+	cancel2()
+	if err != nil {
+		r.linha("setConfig: erro: %v", err)
+		r.linha("→ a gravação NÃO foi aceita neste firmware; a tela de configurar não funcionaria.")
+		return 1
+	}
+	r.linha("setConfig: resposta %q", resumir(resp))
+
+	depois, ok := ler()
+	if !ok {
+		return 1
+	}
+	r.linha("valor depois: %s", depois)
+	if depois == antes {
+		r.linha("→ OK: setConfig aceito e conferência bate (%s). A gravação funciona nesses grupos.", depois)
+	} else {
+		r.linha("→ ATENÇÃO: o valor mudou de %s para %s — conferir antes de confiar na tela.", antes, depois)
+	}
+	r.linha("fim. Nada mudou de fato (gravou o mesmo valor).")
 	return 0
 }
 
