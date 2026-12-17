@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.13.0 (2026-12-17)
 
 - **Confere o alcance ao cadastrar:** ao digitar o endereço no cadastro, o
   Visor já testa sozinho (sem login) se alcança o aparelho e mostra o que
