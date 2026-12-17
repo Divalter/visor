@@ -37,6 +37,7 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	semLogin := fs.Bool("sem-login", false, "só ver como o aparelho atende (portas, TLS, tipo de login), sem senha e sem gastar tentativa")
 	legado := fs.Bool("legado", false, "testar também o endereço RTSP antigo (usuário e senha no endereço; não gasta login: se o aparelho pedir Digest, para)")
 	cameras := fs.Bool("cameras", false, "listar as câmeras IP ligadas ao NVR (getCameraAll) e o estado online de cada uma (getCameraState); a senha de cada câmera é ocultada")
+	configCam := fs.Bool("config-camera", false, "ler a configuração da câmera do canal (MotionDetect, VideoColor, LossDetect, BlindDetect) para conferir os campos; só leitura, não grava nada")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -66,6 +67,9 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	}
 	if *cameras {
 		return diagnosticarCameras(ctx, host, *portaHTTP, *usuario, senha, *seguro, out, errOut)
+	}
+	if *configCam {
+		return diagnosticarConfigCamera(ctx, host, *portaHTTP, *usuario, senha, *seguro, *canal, out, errOut)
 	}
 	tentativas := 3
 	fmt.Fprintf(errOut, "Atenção: são até %d logins no gravador. Se a senha estiver errada, ele pode bloquear o usuário por um tempo.\n\n", tentativas)
@@ -210,6 +214,82 @@ func diagnosticarCameras(ctx context.Context, host string, porta int, usuario, s
 	}
 	r.linha("fim. Copie o relatório acima (sem senhas de gravador nem de câmera).")
 	return 0
+}
+
+// diagnosticarConfigCamera lê (só leitura) os grupos de configuração da câmera
+// do canal e imprime os campos, para conferir se o firmware de teste os
+// oferece e se batem com o que o Visor espera (grade 22×18, índice duplo do
+// VideoColor, índices do TimeSection). NÃO grava nada. Qualquer senha é
+// ocultada.
+func diagnosticarConfigCamera(ctx context.Context, host string, porta int, usuario, senha string, seguro bool, canal int, out, errOut io.Writer) int {
+	fmt.Fprintln(errOut, "Atenção: faz login no gravador (só leitura, não grava nada); se a senha estiver errada, ele pode bloquear o usuário.")
+	fmt.Fprintln(errOut)
+	ch := canal - 1
+	r := &relatorio{out: out, senha: senha}
+	r.linha("visor %s — configuração da câmera %d (canal %d, ch=%d) do gravador %s (usuário %q, senha com %d caracteres%s)",
+		versao, canal, canal, ch, host, usuario, len([]rune(senha)), especiais(senha))
+	r.linha("data: %s", time.Now().Format("2006-01-02 15:04:05"))
+	r.linha("SÓ LEITURA: este diagnóstico não grava nada no gravador.")
+	cli := digest.NovoCliente(host, porta, usuario, senha, 30*time.Second, seguro)
+
+	for _, grupo := range []string{"MotionDetect", "VideoColor", "LossDetect", "BlindDetect"} {
+		c, cancel := context.WithTimeout(ctx, 30*time.Second)
+		texto, err := cli.Texto(c, "/cgi-bin/configManager.cgi?action=getConfig&name="+grupo)
+		cancel()
+		if err != nil {
+			r.linha("")
+			r.linha("%s: erro: %v", grupo, err)
+			continue
+		}
+		// Só as linhas deste canal, para o relatório não virar as 16 câmeras.
+		prefixo := fmt.Sprintf("table.%s[%d]", grupo, ch)
+		var linhas []string
+		maxRegiao, nRegiao := 0, 0
+		for _, l := range strings.Split(texto, "\n") {
+			l = strings.TrimRight(l, "\r")
+			if !strings.HasPrefix(l, prefixo) {
+				continue
+			}
+			if strings.Contains(strings.ToLower(l), "password") {
+				if j := strings.IndexByte(l, '='); j >= 0 {
+					l = l[:j+1] + "***"
+				}
+			}
+			linhas = append(linhas, l)
+			if strings.Contains(l, ".Region[") {
+				if j := strings.IndexByte(l, '='); j >= 0 {
+					if n, e := strconv.Atoi(strings.TrimSpace(l[j+1:])); e == nil {
+						nRegiao++
+						if bits := bitLen(n); bits > maxRegiao {
+							maxRegiao = bits
+						}
+					}
+				}
+			}
+		}
+		r.linha("")
+		r.linha("%s[%d]: %d campos deste canal", grupo, ch, len(linhas))
+		if grupo == "MotionDetect" && nRegiao > 0 {
+			r.linha("  resumo da grade: %d linhas Region, até %d colunas (bit mais alto visto)", nRegiao, maxRegiao)
+		}
+		for _, l := range linhas {
+			r.linha("  %s", l)
+		}
+	}
+	r.linha("")
+	r.linha("fim. Copie o relatório acima (sem senhas). Nada foi gravado.")
+	return 0
+}
+
+// bitLen diz quantos bits tem o número (para deduzir quantas colunas a grade
+// de movimento usa).
+func bitLen(n int) int {
+	b := 0
+	for n > 0 {
+		b++
+		n >>= 1
+	}
+	return b
 }
 
 // redigirJSON devolve o JSON legível com todo campo cujo nome contém

@@ -141,6 +141,41 @@ func TestDiagnosticarCameras(t *testing.T) {
 	}
 }
 
+func TestDiagnosticarConfigCamera(t *testing.T) {
+	senha := "s3nh@:secreta"
+	fg := &falso.Gravador{Usuario: "admin", Senha: senha, Config: map[string]string{
+		"MotionDetect[0].Enable":                          "false",
+		"MotionDetect[0].MotionDetectWindow[0].Sensitive": "60",
+		"MotionDetect[0].MotionDetectWindow[0].Region[0]": "4194303",
+		"MotionDetect[0].MotionDetectWindow[0].Region[1]": "4194303",
+		"MotionDetect[1].Enable":                          "true", // outro canal: não deve aparecer
+		"VideoColor[0][0].Brightness":                     "50",
+		"LossDetect[0].Enable":                            "false",
+		"BlindDetect[0].Enable":                           "false",
+	}}
+	srv := httptest.NewServer(fg.HTTP())
+	defer srv.Close()
+	_, ph, _ := net.SplitHostPort(strings.TrimPrefix(srv.URL, "http://"))
+
+	t.Setenv("VISOR_SENHA", senha)
+	var out, errOut bytes.Buffer
+	if c := rodar([]string{"diagnosticar", "--config-camera", "--canal", "1", "--porta-http", ph, "127.0.0.1"}, &out, &errOut); c != 0 {
+		t.Fatalf("código %d: %s", c, errOut.String())
+	}
+	s := out.String()
+	for _, esperado := range []string{"SÓ LEITURA", "MotionDetect[0]", "2 linhas Region, até 22 colunas", "VideoColor[0][0].Brightness", "LossDetect[0]", "BlindDetect[0]"} {
+		if !strings.Contains(s, esperado) {
+			t.Fatalf("faltou %q em:\n%s", esperado, s)
+		}
+	}
+	if strings.Contains(s, "MotionDetect[1]") {
+		t.Fatalf("vazou outro canal:\n%s", s)
+	}
+	if strings.Contains(s+errOut.String(), "secreta") {
+		t.Fatalf("vazou senha:\n%s", s)
+	}
+}
+
 // TestDiagnosticarHTTPS: com --https, o teste de vídeo vai por RTSP sobre TLS.
 func TestDiagnosticarHTTPS(t *testing.T) {
 	qs := falso.Sintetico([][]byte{amostra.Quadro(false, true, 0, 640, 360)}, h26x.H264, 40)
