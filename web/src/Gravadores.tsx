@@ -175,6 +175,31 @@ export function FormGravador({
       .catch((e: Error) => setErroTeste(e.message))
       .finally(() => setTestando(false))
   }
+  // Ping automático: ao digitar o endereço, confere sozinho se alcança o
+  // aparelho (sem login), depois de uma pausa. Mostra o mesmo resultado.
+  const portaVideo = c.seguro ? c.portaHttp : c.portaRtsp
+  useEffect(() => {
+    const end = c.endereco.trim()
+    if (!end) {
+      setTeste(null)
+      setErroTeste('')
+      return
+    }
+    let vivo = true
+    const t = setTimeout(() => {
+      setTestando(true)
+      setErroTeste('')
+      api
+        .testarEndereco(end, c.portaHttp, portaVideo)
+        .then((r) => vivo && setTeste(r))
+        .catch((e: Error) => vivo && setErroTeste(e.message))
+        .finally(() => vivo && setTestando(false))
+    }, 700)
+    return () => {
+      vivo = false
+      clearTimeout(t)
+    }
+  }, [c.endereco, c.portaHttp, portaVideo])
   const campo = (k: keyof Cadastro, rotulo: string, tipo = 'text', extra: Partial<InputHTMLAttributes<HTMLInputElement>> = {}) => (
     <label className="campo">
       <span>{rotulo}</span>
@@ -279,6 +304,7 @@ export function FormGravador({
         O Visor confere o usuário e a senha no gravador (uma tentativa só, para não bloquear o usuário) e lê o modelo e as
         câmeras.
       </p>
+      {testando && !teste && !erroTeste && <p className="fraco">Vendo se alcança o gravador…</p>}
       {erroTeste && <p className="erro">{erroTeste}</p>}
       {teste && <ResultadoTeste teste={teste} portaHttp={c.portaHttp} portaRtsp={c.seguro ? c.portaHttp : c.portaRtsp} />}
       {erro && <p className="erro">{erro}</p>}

@@ -1,5 +1,14 @@
 # Mudanças
 
+## Próxima versão
+
+- **Confere o alcance ao cadastrar:** ao digitar o endereço no cadastro, o
+  Visor já testa sozinho (sem login) se alcança o aparelho e mostra o que
+  respondeu, sem precisar clicar em “Testar conexão”.
+- **Não cadastra o mesmo gravador duas vezes:** se o endereço e a porta já
+  estiverem cadastrados, o Visor avisa e aponta o gravador existente em vez de
+  criar outro (sem nem bater no aparelho).
+
 ## 0.12.0 (2026-12-17)
 
 - **Dados da câmera na própria tela de codificação:** na aba Câmeras do

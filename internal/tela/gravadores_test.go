@@ -151,6 +151,17 @@ func TestGravadores(t *testing.T) {
 		t.Fatalf("a senha apareceu no estado: %s", b)
 	}
 
+	// Mesmo endereço e porta não cadastra duas vezes (e nem bate no aparelho).
+	dup := map[string]any{"nome": "Loja 1 de novo", "endereco": "127.0.0.1", "portaHttp": portaHTTP, "portaRtsp": portaRTSP,
+		"usuario": "admin", "senha": "certa"}
+	recusasAntes := fg.Recusas()
+	if res, b := c.postar("/api/gravadores", dup); res.StatusCode != http.StatusConflict || !strings.Contains(string(b), "Loja 1") {
+		t.Fatalf("duplicado: %d %s", res.StatusCode, b)
+	}
+	if fg.Recusas() != recusasAntes {
+		t.Fatalf("duplicado bateu no aparelho: %d→%d", recusasAntes, fg.Recusas())
+	}
+
 	// Alterar sem mandar a senha mantém a atual.
 	cad["nome"], cad["senha"] = "Loja Um", ""
 	if res, b := c.pedir("PUT", "/api/gravadores/"+g.ID, must(json.Marshal(cad)), mudar); res.StatusCode != http.StatusOK {

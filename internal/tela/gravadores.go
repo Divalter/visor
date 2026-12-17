@@ -276,6 +276,12 @@ func (s *servidor) handleCofreTrocar(w http.ResponseWriter, r *http.Request) {
 }
 
 // mensagemAparelho traduz o erro de um pedido HTTP ao gravador.
+// mesmoAparelho diz se dois cadastros apontam para o mesmo aparelho: mesmo
+// endereço (ignorando maiúsc./minúsc. e espaços) e mesma porta HTTP.
+func mesmoAparelho(a, b cofre.Gravador) bool {
+	return strings.EqualFold(strings.TrimSpace(a.Endereco), strings.TrimSpace(b.Endereco)) && a.PortaHTTP == b.PortaHTTP
+}
+
 func mensagemAparelho(err error, g cofre.Gravador) string {
 	var ne net.Error
 	switch {
@@ -341,6 +347,14 @@ func (s *servidor) handleCadastrar(w http.ResponseWriter, r *http.Request) {
 	if err := cofre.Validar(&g); err != nil {
 		erroJSON(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	// Não cadastrar o mesmo aparelho duas vezes (mesmo endereço e porta).
+	for _, outro := range c.Gravadores() {
+		if outro.ID != g.ID && mesmoAparelho(outro, g) {
+			erroJSON(w, http.StatusConflict, fmt.Sprintf("Este endereço (%s, porta %d) já está cadastrado como %q. Edite o gravador existente em vez de cadastrar de novo.",
+				g.Endereco, g.PortaHTTP, outro.Nome))
+			return
+		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 	defer cancel()
