@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.14.0 (2026-12-17)
 
 - **Pintar a área de detecção arrastando:** na grade de movimento, dá para
   apertar e arrastar o mouse para marcar (ou desmarcar) vários quadros de uma
