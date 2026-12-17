@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.10.0 (2026-12-17)
 
 - **Aba "Câmera" dentro de Configurar:** o painel de configuração agora abre
   numa aba com os dados da câmera IP (nome, IP, modelo, série, MAC, protocolo e
