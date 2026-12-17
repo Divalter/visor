@@ -25,6 +25,10 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 |---|---|---|
 | Tipo do aparelho | `magicBox.cgi?action=getDeviceType` | [A] 4.6.8 Get Device Type |
 | Série e versão | `magicBox.cgi?action=getSystemInfo` | [A] 4.6.12 Get System Information |
+| Fabricante | `magicBox.cgi?action=getVendor` | [A] 4.6.14 Get Vendor Information |
+| Firmware (versão + build) | `magicBox.cgi?action=getSoftwareVersion` | [A] 4.6.15 Get Software Information |
+| Versão de hardware | `magicBox.cgi?action=getHardwareVersion` | [A] 4.6.9 Get Hardware Version |
+| Número de série | `magicBox.cgi?action=getSerialNo` | [A] 4.6.10 Get Serial Number of Device |
 | Nomes dos canais | `configManager.cgi?action=getConfig&name=ChannelTitle` | [A] 4.5.6 [Config] Channel Title |
 | Nº de entradas locais (reserva) | `devVideoInput.cgi?action=getCollect` | [A] 4.5.7 Get Video Input Channels Device Supported |
 | Nº de entradas IP (reserva) | `magicBox.cgi?action=getProductDefinition&name=MaxRemoteInputChannels` | [A] 4.5.9 Get Max Remote Input Channels |
@@ -107,6 +111,31 @@ Fonte: [A] 4.5.11 [Config] Video Widget. Lido/gravado como qualquer grupo
   mapeia os quatro cantos para valores prontos (margem pequena nas bordas).
 - `VideoWidget[ch].Covers[CoReg]` (máscaras de privacidade) existe no mesmo
   grupo, mas é outro assunto (ver 4.5.18 PrivacyMasking); o Visor não mexe.
+
+## Informações do aparelho (no cadastro)
+
+O cadastro mostra, na aba "Informações", o endereço (IP e porta) e o
+protocolo que estão no próprio cadastro, mais a identificação lida ao vivo do
+aparelho. Os dados lidos são guardados no cofre (campo `detalhes`) e relidos a
+cada abertura; se o aparelho estiver fora do ar, mostram-se os guardados.
+
+- **Pela API HTTP (Intelbras):** fabricante (`getVendor`), modelo
+  (`getDeviceType`), versão de hardware (`getHardwareVersion`), firmware
+  (`getSoftwareVersion`, no formato `versão,build:AAAA-MM-DD`, que o Visor
+  separa), número de série (`getSerialNo`, com `getSystemInfo.serialNumber`
+  de reserva) e **MAC** (do grupo `Network`, chave
+  `table.Network.<interface>.PhysicalAddress` da interface padrão — [A] 4.8.3;
+  só o MAC é extraído, o resto da configuração de rede é descartado). O
+  **estado de codificação** de cada câmera (resolução, codec e FPS do stream
+  principal) vem do grupo `Encode` ([A] 4.5.4, chaves
+  `Encode[ch].MainFormat[0].Video.resolution|Compression|FPS`).
+  É best-effort: o primeiro pedido prova o login (se falhar, para), e os
+  demais, se falharem, são só pulados.
+- **Pelo ONVIF:** só o que `GetDeviceInformation` dá — fabricante, modelo,
+  firmware, série e `HardwareId`. Sem MAC e sem estado por canal.
+- **Estado online das câmeras:** a API pública do aparelho (versão [A]) não
+  traz um endpoint de "câmera conectada/offline"; por isso o Visor não mostra
+  esse estado, só a codificação configurada de cada canal.
 
 ## Autenticação
 

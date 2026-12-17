@@ -222,3 +222,49 @@ func TestIdentificarAutoHTTPS(t *testing.T) {
 		t.Fatalf("gravador já seguro por HTTPS: %v", err)
 	}
 }
+
+func TestVersaoFirmware(t *testing.T) {
+	v, d := versaoFirmware("2.212.0000.0.R,build:2013-11-14")
+	if v != "2.212.0000.0.R" || d != "2013-11-14" {
+		t.Fatalf("versão/data: %q %q", v, d)
+	}
+	if v, d := versaoFirmware("1.0.0"); v != "1.0.0" || d != "" {
+		t.Fatalf("sem build: %q %q", v, d)
+	}
+}
+
+func TestDetalhes(t *testing.T) {
+	g := novoFalso()
+	g.Fabricante = "FabFicticia"
+	g.Firmware = "2.800.0000.0.R,build:2022-01-10"
+	g.Hardware = "1.00"
+	g.Config = map[string]string{
+		"Network.DefaultInterface":                  "eth0",
+		"Network.eth0.PhysicalAddress":              "00:11:22:33:44:55",
+		"Network.eth0.IPAddress":                    "10.0.0.9",
+		"Encode[0].MainFormat[0].Video.resolution":  "1920x1080",
+		"Encode[0].MainFormat[0].Video.Compression": "H.265",
+		"Encode[0].MainFormat[0].Video.FPS":         "20",
+		"Encode[1].MainFormat[0].Video.resolution":  "1280x720",
+		"Encode[1].MainFormat[0].Video.Compression": "H.264",
+	}
+	d, err := Novo(subir(t, g)).Detalhes(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Modelo != "DVR-FICTICIO" || d.Fabricante != "FabFicticia" {
+		t.Fatalf("modelo/fabricante: %+v", d)
+	}
+	if d.Firmware != "2.800.0000.0.R" || d.FirmwareData != "2022-01-10" {
+		t.Fatalf("firmware: %+v", d)
+	}
+	if d.Hardware != "1.00" || d.Serie != "FALSO0001" || d.MAC != "00:11:22:33:44:55" {
+		t.Fatalf("hardware/série/mac: %+v", d)
+	}
+	if len(d.Canais) != 2 || d.Canais[0] != (cofre.EstadoCanal{Numero: 1, Resolucao: "1920x1080", Codec: "H.265", FPS: 20}) {
+		t.Fatalf("canais: %+v", d.Canais)
+	}
+	if d.Canais[1] != (cofre.EstadoCanal{Numero: 2, Resolucao: "1280x720", Codec: "H.264"}) {
+		t.Fatalf("canal 2: %+v", d.Canais[1])
+	}
+}

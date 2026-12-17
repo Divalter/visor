@@ -67,6 +67,30 @@ type Canal struct {
 	Fonte string `json:"fonte,omitempty"`
 }
 
+// EstadoCanal é o estado de codificação de uma câmera (stream principal),
+// lido do aparelho: resolução, codec e quadros por segundo.
+type EstadoCanal struct {
+	Numero    int    `json:"numero"` // começa em 1
+	Resolucao string `json:"resolucao,omitempty"`
+	Codec     string `json:"codec,omitempty"`
+	FPS       int    `json:"fps,omitempty"`
+}
+
+// DetalhesAparelho são os dados de identificação lidos do próprio gravador,
+// guardados para aparecerem no cadastro mesmo com o aparelho fora do ar. São
+// relidos (e regravados) a cada consulta.
+type DetalhesAparelho struct {
+	Fabricante   string        `json:"fabricante,omitempty"`
+	Modelo       string        `json:"modelo,omitempty"`
+	Hardware     string        `json:"hardware,omitempty"`
+	Firmware     string        `json:"firmware,omitempty"`
+	FirmwareData string        `json:"firmwareData,omitempty"`
+	Serie        string        `json:"serie,omitempty"`
+	MAC          string        `json:"mac,omitempty"`
+	Canais       []EstadoCanal `json:"canais,omitempty"`
+	AtualizadoEm time.Time     `json:"atualizadoEm,omitempty"`
+}
+
 // Protocolos de cadastro (ADR 0011).
 const (
 	ProtocoloAPI   = ""      // API HTTP dos gravadores Intelbras
@@ -110,6 +134,9 @@ type Gravador struct {
 	// do ONVIF).
 	Protocolo string         `json:"protocolo,omitempty"`
 	ONVIF     *ServicosONVIF `json:"onvif,omitempty"`
+	// Detalhes: identificação lida do aparelho (modelo, firmware, série,
+	// MAC, estado dos canais), atualizada a cada consulta.
+	Detalhes *DetalhesAparelho `json:"detalhes,omitempty"`
 }
 
 // PortaVideo é a porta onde o vídeo é pedido. No modo seguro o aparelho
@@ -312,6 +339,11 @@ func (c *Cofre) Gravadores() []Gravador {
 	out := make([]Gravador, len(c.dados.Gravadores))
 	for i, g := range c.dados.Gravadores {
 		g.Canais = append([]Canal(nil), g.Canais...)
+		if g.Detalhes != nil {
+			d := *g.Detalhes
+			d.Canais = append([]EstadoCanal(nil), g.Detalhes.Canais...)
+			g.Detalhes = &d
+		}
 		out[i] = g
 	}
 	return out

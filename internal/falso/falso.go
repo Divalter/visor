@@ -48,11 +48,15 @@ type Gravador struct {
 	Senha   string
 	SoBasic bool
 	Modelo  string
-	Canais  []string // nomes; canal 1 = Canais[0]
-	Relogio func() time.Time
-	Codec   h26x.Codec
-	Quadros []Quadro // o vídeo de todos os canais
-	Trechos []Trecho
+	// Identificação opcional (getVendor, getSoftwareVersion, getHardwareVersion).
+	Fabricante string
+	Firmware   string // como vem do aparelho: "2.800.0,build:2022-01-10"
+	Hardware   string
+	Canais     []string // nomes; canal 1 = Canais[0]
+	Relogio    func() time.Time
+	Codec      h26x.Codec
+	Quadros    []Quadro // o vídeo de todos os canais
+	Trechos    []Trecho
 	// Ritmo multiplica a velocidade do vídeo (1 = tempo real).
 	Ritmo float64
 	// SemAutoridade lista pedidos ("magicBox.cgi?action=getDeviceType") que
@@ -182,6 +186,14 @@ func (g *Gravador) HTTP() http.Handler {
 				texto("OK\r\n")
 			case "getProductDefinition":
 				texto("table.MaxRemoteInputChannels=0\r\n")
+			case "getVendor":
+				texto("vendor=" + g.Fabricante + "\r\n")
+			case "getSoftwareVersion":
+				texto("version=" + g.Firmware + "\r\n")
+			case "getHardwareVersion":
+				texto("version=" + g.Hardware + "\r\n")
+			case "getSerialNo":
+				texto("sn=FALSO0001\r\n")
 			}
 		case "/cgi-bin/configManager.cgi":
 			g.config(w, r)

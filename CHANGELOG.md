@@ -1,5 +1,15 @@
 # Mudanças
 
+## Próxima versão
+
+- **Informações do aparelho no cadastro:** nova aba "Informações" no painel do
+  gravador, com o endereço (IP e porta), o protocolo e a identificação lida do
+  próprio aparelho — fabricante, modelo, versão de hardware, firmware (com a
+  data de build), número de série e endereço MAC — mais uma tabela das câmeras
+  com a resolução, o codec e os FPS do stream principal. Os dados são guardados
+  e aparecem mesmo com o aparelho fora do ar; a aba relê a cada abertura e tem
+  botão "Atualizar". (Pelo ONVIF vêm fabricante, modelo, firmware e série.)
+
 ## 0.6.0 (2026-12-17)
 
 - **Sobreposição (OSD) na imagem da câmera:** na câmera em tela cheia, o botão

@@ -124,6 +124,28 @@ export interface Gravador {
   semCgi?: boolean // o aparelho só libera o vídeo (RTSP)
   seguro?: boolean // o aparelho fala a API/ONVIF só por HTTPS (porta 443) e o vídeo por RTSP sobre TLS na mesma porta
   protocolo?: Protocolo
+  detalhes?: DetalhesAparelho // última identificação lida do aparelho (guardada no cofre)
+}
+
+// EstadoCanal é o estado de codificação do stream principal de uma câmera.
+export interface EstadoCanal {
+  numero: number
+  resolucao?: string
+  codec?: string
+  fps?: number
+}
+
+// DetalhesAparelho: identificação lida do próprio gravador.
+export interface DetalhesAparelho {
+  fabricante?: string
+  modelo?: string
+  hardware?: string
+  firmware?: string
+  firmwareData?: string
+  serie?: string
+  mac?: string
+  canais?: EstadoCanal[]
+  atualizadoEm?: string
 }
 
 export interface Gravacao {
@@ -365,6 +387,8 @@ export const capsCodificacao = (id: string, canal: number) =>
   pedirJSON<Record<string, string>>('GET', `/api/gravadores/${id}/caps/${canal}`)
 export const relogio = (id: string) =>
   pedirJSON<{ relogio: string; deslocamentoMs: number }>('GET', `/api/gravadores/${id}/relogio`)
+export const detalhesGravador = (id: string) =>
+  pedirJSON<{ detalhes: DetalhesAparelho; atualizado: boolean; aviso?: string }>('GET', `/api/gravadores/${id}/detalhes`)
 export const acertarHora = (id: string) =>
   pedirJSON<{ relogio?: string; deslocamentoMs?: number; aviso?: string }>('POST', `/api/gravadores/${id}/hora`, {})
 export const reiniciar = (id: string) => pedir('POST', `/api/gravadores/${id}/reiniciar`, { confirmado: true })

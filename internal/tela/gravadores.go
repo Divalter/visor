@@ -41,6 +41,9 @@ type gravadorPublico struct {
 	SemCGI    bool          `json:"semCgi,omitempty"`
 	Seguro    bool          `json:"seguro,omitempty"`
 	Protocolo string        `json:"protocolo,omitempty"`
+	// Detalhes: última identificação lida do aparelho (guardada no cofre),
+	// para a tela já mostrar algo antes de reler.
+	Detalhes *cofre.DetalhesAparelho `json:"detalhes,omitempty"`
 }
 
 func publico(g cofre.Gravador) gravadorPublico {
@@ -51,7 +54,7 @@ func publico(g cofre.Gravador) gravadorPublico {
 	}
 	return gravadorPublico{ID: g.ID, Nome: g.Nome, Endereco: g.Endereco, PortaHTTP: g.PortaHTTP,
 		PortaRTSP: g.PortaRTSP, Usuario: g.Usuario, Canais: canais, Modelo: g.Modelo, SemCGI: g.SemCGI,
-		Seguro: g.Seguro, Protocolo: g.Protocolo}
+		Seguro: g.Seguro, Protocolo: g.Protocolo, Detalhes: g.Detalhes}
 }
 
 type estadoCofre struct {
@@ -144,6 +147,7 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 	m.HandleFunc("DELETE /api/gravadores/{id}", s.handleDescadastrar)
 	m.HandleFunc("GET /api/gravadores/{id}/foto/{canal}", s.handleFoto)
 	m.HandleFunc("GET /api/gravadores/{id}/relogio", s.handleRelogio)
+	m.HandleFunc("GET /api/gravadores/{id}/detalhes", s.handleDetalhes)
 	m.HandleFunc("POST /api/gravadores/{id}/ptz", s.handlePTZ)
 	m.HandleFunc("GET /api/gravadores/{id}/busca", s.handleBusca)
 	m.HandleFunc("POST /api/gravadores/{id}/baixar", s.handleBaixarTrecho)
@@ -519,6 +523,47 @@ func (s *servidor) handleRelogio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	escreverJSON(w, http.StatusOK, map[string]any{"relogio": rel, "deslocamentoMs": desl.Milliseconds()})
+}
+
+// handleDetalhes relê a identificação do aparelho ao vivo, guarda no cofre e
+// devolve. Se o aparelho não responder, devolve o que está guardado (quando
+// há) com "atualizado":false, para a tela ainda mostrar algo.
+func (s *servidor) handleDetalhes(w http.ResponseWriter, r *http.Request) {
+	g, ok := s.pegarGravador(w, r)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	d, err := s.detalhesAparelho(ctx, g)
+	if err != nil {
+		if g.Detalhes != nil {
+			escreverJSON(w, http.StatusOK, map[string]any{"detalhes": g.Detalhes, "atualizado": false,
+				"aviso": "Mostrando os dados guardados: " + mensagemAparelho(err, g)})
+			return
+		}
+		erroJSON(w, http.StatusBadGateway, mensagemAparelho(err, g))
+		return
+	}
+	d.AtualizadoEm = time.Now()
+	// Guarda no cofre. Se a gravação falhar, a resposta ainda vai (com o que
+	// foi lido); o cofre só não memoriza desta vez.
+	if c := s.grav.aberto(); c != nil {
+		if err := c.Alterar(func(dd *cofre.Dados) error {
+			for i := range dd.Gravadores {
+				if dd.Gravadores[i].ID == g.ID {
+					dd.Gravadores[i].Detalhes = d
+					return nil
+				}
+			}
+			return nil
+		}); err != nil {
+			s.log.Printf("detalhes %s: não guardou no cofre: %v", g.Endereco, err)
+		} else {
+			s.avisar()
+		}
+	}
+	escreverJSON(w, http.StatusOK, map[string]any{"detalhes": d, "atualizado": true})
 }
 
 func (s *servidor) handlePTZ(w http.ResponseWriter, r *http.Request) {

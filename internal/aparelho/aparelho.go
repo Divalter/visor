@@ -157,6 +157,125 @@ func (a *Aparelho) Identificar(ctx context.Context) (*Info, error) {
 	return info, nil
 }
 
+// Detalhes lê a identificação do aparelho: fabricante, modelo, versão de
+// hardware e de firmware (com a data de build), número de série, MAC e o
+// estado de codificação de cada câmera. O primeiro pedido prova o login — se
+// falhar (senha, "Invalid Authority"), para na hora para não gastar logins;
+// os demais, se falharem, são só pulados. Fonte: [A] 4.6.8, 4.6.9, 4.6.10,
+// 4.6.12, 4.6.14, 4.6.15, 4.8.3 e 4.5.4.
+func (a *Aparelho) Detalhes(ctx context.Context) (*cofre.DetalhesAparelho, error) {
+	d := &cofre.DetalhesAparelho{}
+	v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getDeviceType")
+	switch {
+	case err == nil:
+		d.Modelo = v["type"]
+	case errors.Is(err, digest.ErrNaoEncontrado):
+		// Aparelho sem esse pedido: o 404 veio depois do login, segue.
+	default:
+		return nil, fmt.Errorf("conferindo o login: %w", err)
+	}
+	if v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getVendor"); err == nil {
+		d.Fabricante = v["vendor"]
+	}
+	if v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getSoftwareVersion"); err == nil {
+		d.Firmware, d.FirmwareData = versaoFirmware(v["version"])
+	}
+	if v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getHardwareVersion"); err == nil {
+		d.Hardware = v["version"]
+	}
+	if v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getSerialNo"); err == nil {
+		d.Serie = v["sn"]
+	}
+	if d.Serie == "" {
+		if v, err := a.valores(ctx, "/cgi-bin/magicBox.cgi?action=getSystemInfo"); err == nil {
+			d.Serie = v["serialNumber"]
+		}
+	}
+	d.MAC = a.macPadrao(ctx)
+	d.Canais = a.estadoCanais(ctx)
+	return d, nil
+}
+
+// versaoFirmware separa "2.212.0000.0.R,build:2013-11-14" (getSoftwareVersion,
+// [A] 4.6.15) em versão e data de build.
+func versaoFirmware(s string) (versao, data string) {
+	versao, resto, achou := strings.Cut(s, ",build:")
+	versao = strings.TrimSpace(versao)
+	if achou {
+		data = strings.TrimSpace(resto)
+	}
+	return versao, data
+}
+
+// macPadrao lê o endereço físico (MAC) da interface de rede padrão do grupo
+// Network ([A] 4.8.3). Só o MAC é extraído; o resto da configuração de rede é
+// descartado.
+func (a *Aparelho) macPadrao(ctx context.Context) string {
+	v, err := a.valores(ctx, "/cgi-bin/configManager.cgi?action=getConfig&name=Network")
+	if err != nil {
+		return ""
+	}
+	if iface := v["table.Network.DefaultInterface"]; iface != "" {
+		if m := v["table.Network."+iface+".PhysicalAddress"]; m != "" {
+			return m
+		}
+	}
+	for k, val := range v {
+		if strings.HasSuffix(k, ".PhysicalAddress") && val != "" {
+			return val
+		}
+	}
+	return ""
+}
+
+// estadoCanais lê a resolução, o codec e os FPS do stream principal de cada
+// câmera (grupo Encode, [A] 4.5.4). Best-effort: aparelho sem esse grupo
+// devolve nada.
+func (a *Aparelho) estadoCanais(ctx context.Context) []cofre.EstadoCanal {
+	v, err := a.valores(ctx, "/cgi-bin/configManager.cgi?action=getConfig&name=Encode")
+	if err != nil {
+		return nil
+	}
+	por := map[int]*cofre.EstadoCanal{}
+	for k, val := range v {
+		// table.Encode[0].MainFormat[0].Video.resolution=1920x1080
+		ini := strings.Index(k, "Encode[")
+		if ini < 0 || !strings.Contains(k, "].MainFormat[0].Video.") {
+			continue
+		}
+		resto := k[ini+len("Encode["):]
+		fim := strings.IndexByte(resto, ']')
+		if fim < 0 {
+			continue
+		}
+		ch, err := strconv.Atoi(resto[:fim])
+		if err != nil || ch < 0 || ch > 1023 {
+			continue
+		}
+		e := por[ch]
+		if e == nil {
+			e = &cofre.EstadoCanal{Numero: ch + 1}
+			por[ch] = e
+		}
+		switch {
+		case strings.HasSuffix(k, ".Video.resolution"):
+			e.Resolucao = val
+		case strings.HasSuffix(k, ".Video.Compression"):
+			e.Codec = val
+		case strings.HasSuffix(k, ".Video.FPS"):
+			if n, err := strconv.Atoi(val); err == nil {
+				e.FPS = n
+			}
+		}
+	}
+	out := make([]cofre.EstadoCanal, 0, len(por))
+	for _, e := range por {
+		out = append(out, *e)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Numero < out[j].Numero })
+	return out
+}
+
 // PortaHTTPS é a porta TLS padrão dos gravadores em modo seguro.
 const PortaHTTPS = 443
 

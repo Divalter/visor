@@ -639,6 +639,54 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+/* Informações do aparelho. */
+.info-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 6px 24px;
+  margin: 8px 0 4px;
+}
+
+.info-linha {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--borda);
+}
+
+.info-linha dt {
+  color: var(--fraco);
+}
+
+.info-linha dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.info-sub {
+  margin: 18px 0 8px;
+}
+
+.info-canais {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.info-canais th,
+.info-canais td {
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--borda);
+}
+
+.info-canais th {
+  color: var(--fraco);
+  font-weight: 600;
+}
+
 .camera-msg {
   position: absolute;
   inset: 0;

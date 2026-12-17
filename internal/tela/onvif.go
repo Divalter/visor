@@ -256,6 +256,33 @@ func (s *servidor) fotoCamera(ctx context.Context, g cofre.Gravador, canal int) 
 	return b, nil
 }
 
+// detalhesAparelho lê a identificação do gravador, pela API HTTP ou pelo
+// ONVIF. Pelo ONVIF vem só o que o GetDeviceInformation dá (sem MAC nem
+// estado por canal).
+func (s *servidor) detalhesAparelho(ctx context.Context, g cofre.Gravador) (*cofre.DetalhesAparelho, error) {
+	if g.SemCGI {
+		return nil, ErrSoAPI
+	}
+	if !g.EhONVIF() {
+		return aparelho.Novo(g).Detalhes(ctx)
+	}
+	disp, err := s.grav.relogios.cliente(ctx, g).Informacoes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	modelo := strings.TrimSpace(disp.Modelo)
+	if m, err := url.PathUnescape(modelo); err == nil {
+		modelo = m // há aparelho que manda "K4%2F16P"
+	}
+	return &cofre.DetalhesAparelho{
+		Fabricante: strings.TrimSpace(disp.Fabricante),
+		Modelo:     modelo,
+		Hardware:   strings.TrimSpace(disp.Hardware),
+		Firmware:   strings.TrimSpace(disp.Firmware),
+		Serie:      strings.TrimSpace(disp.Serie),
+	}, nil
+}
+
 // relogio lê a hora do gravador e quanto ela difere da deste computador.
 func (s *servidor) relogio(ctx context.Context, g cofre.Gravador) (time.Time, time.Duration, error) {
 	if !g.EhONVIF() {

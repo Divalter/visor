@@ -9,7 +9,7 @@ import { duracao } from './formato'
 import { IconeAjuste, IconeBusca, IconeCadeado, IconeExportar, IconeGravador, IconeHistorico, IconeImportar, IconeMais, IconeNovo, IconePlay, IconeRadar } from './icones'
 import { useSituacao } from './situacao'
 
-export type AbaPainel = 'aovivo' | 'gravacoes' | 'config'
+export type AbaPainel = 'aovivo' | 'gravacoes' | 'config' | 'info'
 
 type Filtro = 'todos' | 'no-ar' | 'novos' | 'fora'
 type Escolhido = { tipo: 'gravador'; id: string } | { tipo: 'novo'; ip: string }

@@ -177,6 +177,7 @@ type Dispositivo struct {
 	Modelo     string `xml:"Body>GetDeviceInformationResponse>Model"`
 	Firmware   string `xml:"Body>GetDeviceInformationResponse>FirmwareVersion"`
 	Serie      string `xml:"Body>GetDeviceInformationResponse>SerialNumber"`
+	Hardware   string `xml:"Body>GetDeviceInformationResponse>HardwareId"`
 }
 
 // Informacoes pede GetDeviceInformation (exige login).

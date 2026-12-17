@@ -8,6 +8,7 @@ import { duracao, horaGravador, tamanho } from './formato'
 import Descoberta from './Descoberta'
 import type { AbaPainel } from './Descoberta'
 import Configuracao from './Configuracao'
+import Informacoes from './Informacoes'
 import { Sobreposicao } from './Sobreposicao'
 
 // useAcao roda uma chamada guardando a mensagem de erro e o "ocupado".
@@ -405,10 +406,15 @@ function Painel({
               Configurar
             </button>
           )}
+          <button type="button" role="tab" aria-selected={aba === 'info'} onClick={() => setAba('info')}>
+            Informações
+          </button>
         </div>
       </div>
 
-      {aba === 'config' ? (
+      {aba === 'info' ? (
+        <Informacoes gravador={g} />
+      ) : aba === 'config' ? (
         <Configuracao gravador={g} />
       ) : aba === 'gravacoes' ? (
         g.semCgi ? <ReproduzirPeriodo gravador={g} /> : <BuscaGravacoes gravador={g} />
