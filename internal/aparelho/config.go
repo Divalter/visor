@@ -16,7 +16,7 @@ import (
 )
 
 // Grupos de configuração que o Visor lê e grava. Fora desta lista, nada.
-var Grupos = []string{"NTP", "Locales", "Network", "RTSP", "Encode", "ChannelTitle", "UPnP", "DDNS", "SSHD", "UserGlobal", "General"}
+var Grupos = []string{"NTP", "Locales", "Network", "RTSP", "Encode", "ChannelTitle", "VideoWidget", "UPnP", "DDNS", "SSHD", "UserGlobal", "General"}
 
 // GrupoPermitido diz se o grupo está na lista.
 func GrupoPermitido(g string) bool {

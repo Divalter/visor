@@ -42,6 +42,7 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 | ↳ SSH | `SSHD` | [A] 4.8.15 [Config] SSHD Config |
 | ↳ UPnP / DDNS | `UPnP`, `DDNS` | [A] 4.8.9 [Config] UPnP, 4.8.5 [Config] DDNS |
 | ↳ Codificação | `Encode` | [A] 4.5.4 [Config] Encode of Media |
+| ↳ Sobreposição (OSD) | `VideoWidget` | [A] 4.5.11 [Config] Video Widget |
 | ↳ Geral | `General` | [A] 4.6.1 [Config] General |
 | Opções de codificação | `encode.cgi?action=getConfigCaps&channel=N` | [A] 4.5.3 Get Encode Config Capability |
 | Interfaces de rede | `netApp.cgi?action=getInterfaces` | [A] 4.8.1 Get Network Interfaces |
@@ -77,6 +78,35 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
   Só isso é lido. Na 37777 só se testa se a porta abre.
 - **Hora na busca:** `AAAA-MM-DD hh:mm:ss`, com o espaço como `%20`
   ([A] 4.10.5, exemplo).
+
+## Sobreposição (OSD): o grupo `VideoWidget`
+
+Fonte: [A] 4.5.11 [Config] Video Widget. Lido/gravado como qualquer grupo
+(`configManager.cgi` getConfig/setConfig). Chaves por canal
+`VideoWidget[ch].…`, com **`ch` começando em 0** (= câmera 1, igual ao
+`ChannelTitle`). Elementos que o Visor usa:
+
+- **Nome da câmera:** `VideoWidget[ch].ChannelTitle`
+  - `.EncodeBlend` (bool) — liga/desliga a sobreposição (`false` = não
+    aparece).
+  - `.Rect[0..3]` (int, **0–8191**) — posição. No título só valem
+    `Rect[0]` (left) e `Rect[1]` (top); o doc manda `Rect[2]=Rect[0]` e
+    `Rect[3]=Rect[1]`.
+  - `.FrontColor[0..3]` / `.BackColor[0..3]` (int 0–255, RGBA).
+  - O **texto** do nome não é daqui: fica em `ChannelTitle[n].Name`.
+- **Data/hora:** `VideoWidget[ch].TimeTitle`
+  - `.EncodeBlend` (bool), `.Rect[0..3]` (0–8191), cores como acima.
+  - `.ShowWeek` (bool) — mostra o dia da semana junto.
+- **Marca d'água (texto livre):** `VideoWidget[ch].UserDefinedTitle[0]`
+  (só o índice 0 vale; os outros são reservados)
+  - `.Text` (string) — o texto; `|` quebra linha (até 2 linhas).
+  - `.EncodeBlend` (bool), `.TextAlign` (int), `.Rect[0..3]` (0–8191),
+    cores como acima.
+  - O aparelho só sobrepõe **texto**, não imagem/logo.
+- **`Rect`** é `[left, top, right, bottom]` no espaço **0–8191**. O Visor
+  mapeia os quatro cantos para valores prontos (margem pequena nas bordas).
+- `VideoWidget[ch].Covers[CoReg]` (máscaras de privacidade) existe no mesmo
+  grupo, mas é outro assunto (ver 4.5.18 PrivacyMasking); o Visor não mexe.
 
 ## Autenticação
 

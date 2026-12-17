@@ -1,5 +1,14 @@
 # Mudanças
 
+## 0.6.0 (2026-12-17)
+
+- **Sobreposição (OSD) na imagem da câmera:** na câmera em tela cheia, o botão
+  "Sobreposição" abre um painel flutuante (dá para arrastar para o lado e
+  conferir a imagem ao vivo) que liga ou desliga o **nome da câmera**, a
+  **data e hora** (com dia da semana) e uma **marca d'água** de texto livre,
+  cada um em um canto à escolha. É gravado no próprio gravador, então aparece
+  também na exportação e em outros clientes. Só para gravadores pela API HTTP.
+
 ## 0.5.0 (2026-12-16)
 
 - **Abre como aplicativo, em janela própria:** o `visor abrir` agora procura

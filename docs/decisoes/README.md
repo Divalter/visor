@@ -19,3 +19,4 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0012](0012-executavel-windows.md) | Executável para Windows (mesmo código, sem instalador nem assinatura) e ícone próprio gerado sem ferramenta de fora |
 | [0013](0013-uso-interno-e-importar-simplay.md) | Visor de uso interno da equipe; exceção à sala limpa só para ler a lista exportada pelo SIM Play |
 | [0014](0014-janela-de-aplicativo.md) | Abre como aplicativo em janela própria (Chromium instalado em modo app, sem dependência nova); fechar a janela encerra o Visor e vice-versa |
+| [0015](0015-sobreposicao-no-gravador.md) | Sobreposição (OSD) gravada no próprio gravador (grupo `VideoWidget`): nome, data/hora e marca d'água, por cantos; painel flutuante sobre a câmera ao vivo |

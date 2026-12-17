@@ -544,6 +544,101 @@ button:disabled {
   text-align: right;
 }
 
+/* Sobreposição (OSD): painel flutuante e arrastável sobre a câmera ao vivo. */
+.sobrepor {
+  position: fixed;
+  top: 12vh;
+  right: 24px;
+  z-index: 40;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--vidro-forte);
+  border: 1px solid var(--borda);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+
+.sobrepor-cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+  font-weight: 600;
+  background: rgba(127, 127, 127, 0.12);
+  border-bottom: 1px solid var(--borda);
+}
+
+.sobrepor-x {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 2px 7px;
+  border-radius: 8px;
+}
+
+.sobrepor-x:hover {
+  background: rgba(127, 127, 127, 0.2);
+}
+
+.sobrepor-corpo {
+  padding: 12px;
+  display: grid;
+  gap: 14px;
+}
+
+.sobrepor-item {
+  display: grid;
+  gap: 8px;
+}
+
+.sobrepor-canto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sobrepor-canto select {
+  flex: 1;
+  max-width: 190px;
+}
+
+.sobrepor-extra {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.sobrepor-texto {
+  width: 100%;
+}
+
+.sobrepor-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--borda);
+}
+
+.sobrepor-ok {
+  color: var(--primaria);
+  font-size: 0.9rem;
+}
+
 .camera-msg {
   position: absolute;
   inset: 0;
