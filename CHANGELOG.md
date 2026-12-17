@@ -141,7 +141,7 @@
   **cifrado com uma senha** que você escolhe (PBKDF2-SHA256 + AES-256-GCM,
   a mesma cifra do cofre); importar esse arquivo pede a mesma senha. As
   senhas dos gravadores não ficam mais em texto no arquivo. A lista em
-  texto do Argos continua importável.
+  texto (gerado do seu inventário) continua importável.
 
 ## 0.3.0 (2026-12-14)
 
@@ -150,8 +150,7 @@
   (`nome · IP · usuário · senha`), conferindo cada gravador no aparelho
   (uma tentativa) e cadastrando em lote, com relatório por situação; e
   "Exportar os atuais" baixa o cofre, para levar a outra instalação. A
-  lista pode sair do Argos; formato e consulta em `docs/importar.md`. O
-  Visor passa a ser de uso interno da equipe.
+  lista pode ser gerada do seu inventário; formato em `docs/importar.md`.
 - **Tela:** névoa de cor em movimento por trás do vidro e o botão de tema
   numa pílula flutuante no canto.
 
@@ -186,7 +185,7 @@ Cliente Linux para gravadores Intelbras (ADR 0007).
   - busca de gravações no aparelho, assistir direto ou baixar o `.dav`
     para a aba Arquivos;
   - **Buscar na rede**, com o endereço já preenchido no cadastro: varre as
-    redes digitadas (CIDR, faixa, curinga `10.*.50.0/24`, inclusive redes
+    redes digitadas (CIDR, faixa, curinga `10.*.0.0/24`, inclusive redes
     roteadas; até 65.536 endereços), testando portas 80/554/37777, ONVIF
     direto ao endereço e o realm da API sem login (ADR 0009); ou só a
     rede local pelo ONVIF em multicast.

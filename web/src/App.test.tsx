@@ -266,12 +266,12 @@ describe('Varredura de redes', () => {
         '/api/rede/varredura': { rodando: false, redes: '', total: 0, feitos: 0, achados: [], parada: false, duracaoMs: 0 },
         '/api/rede/varrer': {
           rodando: false,
-          redes: '10.*.50.2',
+          redes: '10.*.0.2',
           total: 256,
           feitos: 256,
           parada: false,
           duracaoMs: 4000,
-          achados: [{ ip: '10.37.50.2', realm: 'Login to ABC123', portas: [80, 554, 37777] }],
+          achados: [{ ip: '192.168.1.10', realm: 'Login to ABC123', portas: [80, 554, 37777] }],
         },
       },
     )
@@ -279,21 +279,21 @@ describe('Varredura de redes', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Buscar na rede' }))
     const campo = await screen.findByLabelText('Redes para varrer')
     await waitFor(() => expect(campo).toHaveValue('10.0.5.0/24'))
-    fireEvent.change(campo, { target: { value: '10.*.50.2' } })
+    fireEvent.change(campo, { target: { value: '10.*.0.2' } })
     fireEvent.click(screen.getByRole('button', { name: 'Varrer' }))
     const novo = await screen.findByRole('article', { name: 'Login to ABC123' })
     expect(novo).toHaveTextContent('Portas 80, 554, 37777')
-    expect(novo).toHaveTextContent('10.37.50.2')
+    expect(novo).toHaveTextContent('192.168.1.10')
     expect(screen.getByText(/256 de 256 endereços/)).toBeInTheDocument()
     const init = chamadas.find((c) => c.url === '/api/rede/varrer')?.init ?? {}
-    expect(init.body).toBe(JSON.stringify({ redes: '10.*.50.2' }))
-    expect(localStorage.getItem('visor.redes')).toBe('10.*.50.2')
+    expect(init.body).toBe(JSON.stringify({ redes: '10.*.0.2' }))
+    expect(localStorage.getItem('visor.redes')).toBe('10.*.0.2')
     // Clicar no cartão mostra o que se sabe dele, sem login.
     fireEvent.click(novo)
     expect(screen.getByRole('complementary', { name: 'Detalhes do gravador' })).toHaveTextContent('Login to ABC123')
     fireEvent.click(screen.getByRole('button', { name: 'Cadastrar este gravador' }))
     expect(screen.getByRole('dialog', { name: 'Cadastrar gravador' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('10.37.50.2')
+    expect(screen.getByLabelText('Endereço (IP ou nome)')).toHaveValue('192.168.1.10')
     // Esc fecha o modal.
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -321,7 +321,7 @@ describe('Cadastro sem CGI', () => {
     )
     render(<App />)
     fireEvent.click(await screen.findByRole('button', { name: 'Cadastrar por IP' }))
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Tiradentes' } })
+    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Loja Centro' } })
     fireEvent.change(screen.getByLabelText('Endereço (IP ou nome)'), { target: { value: '10.0.0.9' } })
     fireEvent.change(screen.getByLabelText('Senha'), { target: { value: 'x' } })
     fireEvent.click(screen.getByRole('button', { name: 'Salvar' }))

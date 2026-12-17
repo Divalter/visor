@@ -208,7 +208,7 @@ func (a *Aparelho) camerasRemotas(ctx context.Context) []cofre.CameraRemota {
 	}
 	por := map[int]*cofre.CameraRemota{}
 	for k, val := range v {
-		// camera[0].DeviceInfo.Address=10.1.1.139
+		// camera[0].DeviceInfo.Address=10.0.0.50
 		if !strings.HasPrefix(k, "camera[") {
 			continue
 		}
@@ -487,7 +487,7 @@ type Trecho struct {
 }
 
 // horaCGI escreve a hora para a consulta: só o espaço vira %20; o ":" fica
-// literal, como o firmware espera (o mesmo cuidado do Argos).
+// literal, como o firmware espera (o mesmo cuidado de antes).
 func horaCGI(t time.Time) string {
 	return strings.ReplaceAll(t.Format(FormatoHora), " ", "%20")
 }

@@ -67,10 +67,10 @@ func (s Sonda) comPadroes() Sonda {
 
 // Alvos lê a lista de redes digitada: separadas por vírgula, espaço,
 // ponto e vírgula ou linha. Cada uma pode ser:
-//   - um IP: 10.37.50.2
-//   - uma rede: 10.37.50.0/24 (bits de host são ignorados: 192.168.0.1/16 = 192.168.0.0/16)
-//   - uma faixa completa: 10.37.50.1-10.37.51.20
-//   - octetos com faixa ou curinga: 10.37.50.1-50, 10.*.50.2, 10.*.50.0/24
+//   - um IP: 192.168.1.2
+//   - uma rede: 192.168.1.0/24 (bits de host são ignorados: 192.168.0.1/16 = 192.168.0.0/16)
+//   - uma faixa completa: 192.168.1.1-192.168.2.20
+//   - octetos com faixa ou curinga: 192.168.1.1-50, 10.*.0.2, 10.*.0.0/24
 //
 // Redes até /30 não incluem o endereço da rede nem o de broadcast.
 // Devolve os endereços sem repetição, na ordem dada.
@@ -93,7 +93,7 @@ func Alvos(texto string, limite int) ([]netip.Addr, error) {
 			return nil, err
 		}
 		if n > limite {
-			return nil, fmt.Errorf("%s tem %s endereços; o limite por varredura é %s. Use um pedaço (ex.: um /16) ou um padrão como 10.*.50.0/24",
+			return nil, fmt.Errorf("%s tem %s endereços; o limite por varredura é %s. Use um pedaço (ex.: um /16) ou um padrão como 10.*.0.0/24",
 				p, milhar(n), milhar(limite))
 		}
 		total += n
@@ -125,7 +125,7 @@ func milhar(n int) string {
 
 // expandir devolve um gerador e a quantidade de endereços de uma entrada.
 func expandir(p string) (func(func(netip.Addr)), int, error) {
-	invalido := fmt.Errorf("%q não é uma rede válida (exemplos: 192.168.0.0/24, 10.37.50.1-50, 10.*.50.0/24)", p)
+	invalido := fmt.Errorf("%q não é uma rede válida (exemplos: 192.168.0.0/24, 192.168.1.1-50, 10.*.0.0/24)", p)
 	// Faixa completa a.b.c.d-e.f.g.h.
 	if de, ate, ok := strings.Cut(p, "-"); ok && strings.Count(ate, ".") == 3 {
 		a, err1 := netip.ParseAddr(de)

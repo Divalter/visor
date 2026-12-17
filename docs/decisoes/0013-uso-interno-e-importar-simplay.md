@@ -1,6 +1,12 @@
 # 0013 — Uso interno e importação da lista do SIM Play
 
-**Status:** Decidido (2026-12-14)
+**Status:** Decidido (2026-12-14) · revisto pela [0018](0018-abrir-o-codigo.md) (2026-12-17)
+
+> **Revisto pela [ADR 0018](0018-abrir-o-codigo.md):** o Visor volta a ser
+> software livre público. A importação acabou sendo por **JSON genérico**
+> (ver [`docs/importar.md`](../importar.md)); o arquivo do SIM Play não
+> chegou a ser estudado, então não houve exceção à sala limpa em uso e não
+> há nada a remover do código. O texto abaixo fica como registro histórico.
 
 ## Contexto
 

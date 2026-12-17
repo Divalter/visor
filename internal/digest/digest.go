@@ -1,5 +1,5 @@
 // Package digest faz a autenticação HTTP Digest (RFC 7616/2617) usada pelos
-// gravadores, no HTTP e no RTSP. Regras (as mesmas aprendidas no Argos):
+// gravadores, no HTTP e no RTSP. Regras (aprendidas em ensaio):
 //   - uma tentativa assinada só por pedido: um 401 depois de assinar é senha
 //     recusada, sem repetir (há aparelho que bloqueia o usuário);
 //   - Basic só quando é o único método oferecido (firmware antigo);

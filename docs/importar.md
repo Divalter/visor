@@ -10,7 +10,7 @@ Por que não o arquivo do SIM Play: a exportação dele é um ZIP cifrado cuja
 senha é a que você digita **mais um segredo embutido no programa** (ver
 [ADR 0013](decisoes/0013-uso-interno-e-importar-simplay.md)), então não dá
 para abrir por fora sem desmontar o programa — o que a sala limpa proíbe.
-A lista limpa sai do **Argos**, que já tem os gravadores.
+A lista sai do seu próprio sistema de cadastro/inventário de gravadores.
 
 ## Exportar (levar para outro Visor)
 
@@ -21,7 +21,7 @@ Visor, ele pede a mesma senha. As senhas dos gravadores nunca ficam em
 texto no arquivo; mesmo assim, guarde a senha da exportação, pois sem ela o
 arquivo não abre.
 
-O arquivo gerado a partir do Argos (acima) é texto puro e também é
+O arquivo gerado pelo script é texto puro e também é
 importável direto — mas por ter as senhas em claro, apague-o depois de
 usar.
 
@@ -32,8 +32,8 @@ usar.
   "versao": 1,
   "gravadores": [
     {
-      "nome": "Loja 37",
-      "endereco": "10.37.50.2",
+      "nome": "Loja Centro",
+      "endereco": "192.168.1.10",
       "portaHttp": 80,
       "portaRtsp": 554,
       "usuario": "admin",
@@ -62,50 +62,37 @@ usar.
 > apague depois de importar. O Visor não registra senha em log nem no
 > relatório.
 
-## Gerar a lista a partir do Argos
+## Gerar a lista (exemplo)
 
-A consulta abaixo monta o JSON direto do banco do Argos (tabelas `dvrs`,
-`dvr_cameras` e `dvr_credenciais`). Rode no servidor do Argos, trocando a
-conexão pela sua. Ela **não passa pela tela do Visor nem por terceiros**.
+O JSON é fácil de montar a partir de qualquer inventário (banco de dados,
+planilha, script). Abaixo um exemplo com PostgreSQL; **troque os nomes de
+tabela e coluna pelos do seu sistema**. Rode no seu servidor, sem passar
+pela tela do Visor nem por terceiros:
 
 ```sh
-psql "$ARGOS_DSN" -X -t -A -o gravadores.json -f gerar-lista.sql
+psql "$DSN" -X -t -A -o gravadores.json -f gerar-lista.sql
 ```
 
 `gerar-lista.sql`:
 
 ```sql
--- Uma credencial por DVR (a visível ao operador, senão a mais recente).
-WITH cred AS (
-  SELECT DISTINCT ON (dvr_id) dvr_id, usuario, senha
-  FROM argos.dvr_credenciais
-  ORDER BY dvr_id, visivel_operador DESC, updated_at DESC
-),
--- Quantos DVRs a filial tem, para só repetir o número quando precisa.
-qtd AS (
-  SELECT filial_numero, count(*) AS n FROM argos.dvrs WHERE ativa GROUP BY filial_numero
-)
+-- Um gravador por linha, com uma credencial cada. Ajuste ao seu esquema.
 SELECT json_build_object(
   'versao', 1,
   'gravadores', coalesce(json_agg(json_build_object(
-    'nome', f.nome || CASE WHEN q.n > 1 THEN ' · ' || d.numero ELSE '' END,
+    'nome', d.nome,
     'endereco', d.ip,
-    'usuario', c.usuario,
-    'senha', c.senha,
+    'usuario', d.usuario,
+    'senha', d.senha,
     'modelo', coalesce(d.modelo, ''),
-    'protocolo', CASE WHEN lower(coalesce(d.marca, '')) LIKE 'intelbras%' OR d.marca IS NULL THEN '' ELSE 'onvif' END
-  ) ORDER BY d.filial_numero, d.numero), '[]'::json)
+    'protocolo', CASE WHEN lower(coalesce(d.marca, '')) LIKE 'intelbras%'
+                      OR d.marca IS NULL THEN '' ELSE 'onvif' END
+  )), '[]'::json)
 )
-FROM argos.dvrs d
-JOIN argos.filiais f ON f.numero = d.filial_numero
-JOIN qtd q ON q.filial_numero = d.filial_numero
-JOIN cred c ON c.dvr_id = d.id
-WHERE d.ativa;
+FROM gravadores d
+WHERE d.ativo;
 ```
 
-- Só gravadores `ativa`. Para incluir todos, tire o `WHERE d.ativa` (e o
-  filtro na CTE `qtd`).
-- Marcas que não começam com "Intelbras" saem como `protocolo: "onvif"`.
-  Confira: a varredura e o cadastro normal ajudam a acertar casos soltos.
-- DVRs sem credencial no Argos ficam de fora (o `JOIN cred` os remove);
-  cadastre-os à parte.
+- Marcas que não começam com "Intelbras" saem como `protocolo: "onvif"`;
+  a varredura e o cadastro normal ajudam a acertar casos soltos.
+- Gravadores sem usuário ou senha ficam de fora; cadastre-os à parte.

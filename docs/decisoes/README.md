@@ -17,8 +17,9 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0010](0010-nome-visor.md) | O projeto passa a se chamar Visor; pastas antigas migram sozinhas, marca do cofre mantida |
 | [0011](0011-outras-marcas-pelo-onvif.md) | Outras marcas pelo ONVIF (ao vivo, foto, PTZ, relógio, busca e reprodução de gravações); Intelbras continua pela API HTTP |
 | [0012](0012-executavel-windows.md) | Executável para Windows (mesmo código, sem instalador nem assinatura) e ícone próprio gerado sem ferramenta de fora |
-| [0013](0013-uso-interno-e-importar-simplay.md) | Visor de uso interno da equipe; exceção à sala limpa só para ler a lista exportada pelo SIM Play |
+| [0013](0013-uso-interno-e-importar-simplay.md) | Importar a lista de gravadores por JSON (revista pela 0018: o Visor volta a ser software livre público) |
 | [0014](0014-janela-de-aplicativo.md) | Abre como aplicativo em janela própria (Chromium instalado em modo app, sem dependência nova); fechar a janela encerra o Visor e vice-versa |
 | [0015](0015-sobreposicao-no-gravador.md) | Sobreposição (OSD) gravada no próprio gravador (grupo `VideoWidget`): nome, data/hora e marca d'água, por cantos; painel flutuante sobre a câmera ao vivo |
 | [0016](0016-informacoes-do-aparelho.md) | Aba "Informações" no cadastro: identificação lida do aparelho (modelo, firmware, série, MAC, codificação por canal), guardada no cofre e relida a cada abertura |
 | [0017](0017-configurar-a-camera.md) | Configurar a câmera pelo gravador: detecção de movimento (sensibilidade, ações, agenda, área 22×18), imagem (`VideoColor`) e alertas (`LossDetect`/`BlindDetect`); só o que mudou, sem senha |
+| [0018](0018-abrir-o-codigo.md) | Abrir o código no GitHub público sob GPL-3.0: revê o uso interno da 0013; importador por JSON genérico, nada de sala limpa a remover |

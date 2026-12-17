@@ -403,7 +403,7 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
         <>
           <p>
             Escolha um arquivo <strong>JSON</strong> com a lista de gravadores. Cada um é conferido no aparelho (uma tentativa só) e
-            vai para o cofre. Um arquivo cifrado (exportado pelo Visor) pede a senha. O modelo do arquivo e a consulta do Argos estão
+            vai para o cofre. Um arquivo cifrado (exportado pelo Visor) pede a senha. O modelo do arquivo e um exemplo de consulta estão
             em <code>docs/importar.md</code>.
           </p>
           <p className="fraco">
@@ -717,11 +717,11 @@ function PainelBusca({ aoAchar }: { aoAchar: (a: api.AchadoVarredura[]) => void 
           rows={2}
           value={redes}
           disabled={rodando}
-          placeholder="10.37.50.0/24, 192.168.0.0/16, 10.*.50.1-20"
+          placeholder="192.168.1.0/24, 192.168.0.0/16, 10.*.0.1-20"
           onChange={(e) => setRedes(e.target.value)}
         />
         <small className="fraco">
-          Rede (10.37.50.0/24), faixa (10.37.50.1-50), curinga por octeto (10.*.50.2 = o .2 de toda loja) e redes roteadas. Até
+          Rede (192.168.1.0/24), faixa (192.168.1.1-50), curinga por octeto (10.*.0.2 = o .2 de toda sub-rede) e redes roteadas. Até
           65.536 endereços. Nenhuma senha é enviada; varra só redes que você administra.
         </small>
       </label>

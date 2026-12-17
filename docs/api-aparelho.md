@@ -79,7 +79,7 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
   `ChannelTitle[n]` começam em 0. Booleanos podem vir como `true`/`false` ou
   `1`/`0`; o Visor grava no mesmo formato que leu.
 - **Fuso:** `NTP.TimeZone` é um índice da tabela do aparelho; **22 =
-  Brasília** (conferido em campo pelo Argos, ADR 0185 de lá). Ligar o NTP com
+  Brasília** (conferido em campo). Ligar o NTP com
   `Locales.DSTEnable=true` adianta uma hora: desligar antes.
 - **Varredura (ADR 0009):** sem credencial, `getDeviceType` responde 401
   com `WWW-Authenticate: Digest realm="..."`; o realm costuma trazer o
@@ -301,12 +301,12 @@ A reprodução **não** leva `subtype` ([A] 4.1.2 não tem esse parâmetro).
 Anotar modelo, firmware, data e o que foi confirmado. Há dois gravadores de
 teste: um antigo e um novo.
 
-- **2026-12-14, gravador "Tiradentes" (modelo e firmware a anotar):** o
+- **2026-12-14, gravador de teste antigo (modelo e firmware a anotar):** o
   cadastro parou no primeiro pedido (`getDeviceType`) com
   `ErrorID=0, Detail=Invalid Authority!`; a senha foi aceita. Levou ao
   cadastro tolerante acima. Falta confirmar com que usuário/grupo foi e se o
   resto funciona.
-- **Mesmo dia, mesmo gravador (`10.37.50.2`):** todos os pedidos da API
+- **Mesmo dia, mesmo gravador:** todos os pedidos da API
   HTTP, inclusive os de reserva, voltam `Invalid Authority`. A página web
   dele só abre no Internet Explorer (plugin ActiveX): firmware antigo. Sem
   login, HTTP e RTSP pedem Digest (`realm="Login to <número de série>"`,
@@ -325,23 +325,23 @@ teste: um antigo e um novo.
 - **Mesmo dia, usuário novo `visor` (grupo admin) no mesmo gravador:**
   o mesmo resultado; e o `curl --digest` (cliente independente) também
   recebe `Invalid Authority`.
-- **Desfecho (10:45):** a senha do usuário `Central` tinha sido trocada sem
+- **Desfecho (10:45):** a senha do usuário de operação tinha sido trocada sem
   aviso. Com a senha certa, o gravador é um **MHDX 1016** e API HTTP e RTSP
   (H.264) funcionam. **As hipóteses acima (permissão, senha só do plugin,
   configuração do aparelho) estavam erradas:** neste firmware,
   `Invalid Authority` é senha errada.
-- **2026-12-14, DVR novo `iNVD 7032` (10.147.50.2):** API HTTP
+- **2026-12-14, DVR novo `iNVD 7032`:** API HTTP
   (`getDeviceType` → `type=iNVD 7032`) e RTSP `/cam/realmonitor` OK com
   Digest (realm `Login to <hash>`), vídeo **H.265** no stream principal.
   O endereço legado `user=…&password=…&stream=0.sdp` não existe: pede
   Digest. Primeiro aparelho real em que o Visor entra.
-- **Tiradentes, sem login:** responde ONVIF (`GetSystemDateAndTime` OK).
-- **2026-12-14, `MHDX 1016` (10.37.50.4), usuário `Central`:** API HTTP
+- **Gravador de teste antigo, sem login:** responde ONVIF (`GetSystemDateAndTime` OK).
+- **2026-12-14, `MHDX 1016`, usuário de operação:** API HTTP
   (`type=MHDX 1016`) e RTSP `/cam/realmonitor` OK, vídeo **H.264**. ONVIF
   recusa o mesmo usuário e senha (senha do ONVIF separada, como [A] avisa).
-- **10.28.50.150 (realm `Login to VC9G…`):** todos os usuários recusados
+- **Outro gravador (realm `Login to <série>…`):** todos os usuários recusados
   já na API (401). Senhas a conferir ou usuário bloqueado por tentativas.
-- **2026-12-14, gravador Hikvision DS-7732NI-K4/16P (172.18.3.10):** segundo quem usa,
+- **2026-12-14, gravador Hikvision DS-7732NI-K4/16P:** segundo quem usa,
   aceita autenticação **Digest** comum no HTTP. Ainda não cadastrado pelo
   ONVIF; o `diagnosticar` não foi rodado nele (usa caminhos da API
   Intelbras com login, e o aparelho bloqueia depois de poucas falhas).
@@ -381,7 +381,7 @@ teste: um antigo e um novo.
     nas últimas 2 h em 1,8 s (gravação por evento: trechos de 1 a 10 min);
     alguns colados no mesmo segundo, que o Visor junta;
   - `GetReplayUri`: `rtsp://…:554/ONVIF/Streaming/tracks/101`.
-- **2026-12-15, NVD 3116 P (10.91.50.3), firmware `V4.000.00IB001.2`
+- **2026-12-15, NVD 3116 P, firmware `V4.000.00IB001.2`
   (10/08/2022), "Versão de Segurança V2.0":** aparelho em **modo seguro**.
   `visor diagnosticar`: portas 80, 554 e 37777 abertas; **API HTTP dá 404**
   até no `getDeviceType`; RTSP `/cam/realmonitor` conecta na 554 mas dá
@@ -389,7 +389,7 @@ teste: um antigo e um novo.
   configuration settings"). Sondagem sem senha: `http://.../ (porta 80)`
   responde 200 mas os CGI dão 404; na **443**,
   `https://.../cgi-bin/magicBox.cgi` responde **401 Digest**
-  (`realm="Login to NJPG4700074EU"`, = o nº de série). Ou seja: a API está
+  (`realm="Login to <nº de série>"`). Ou seja: a API está
   viva, só por **HTTPS**. Levou ao cadastro com auto-detecção de HTTPS (ver
   "Modo seguro" acima). Falta confirmar o vídeo: no modo seguro o RTSP puro
   (554) pode estar desligado — provável RTSP-sobre-TLS.
@@ -413,9 +413,8 @@ teste: um antigo e um novo.
   senhas **separadas**. "ONVIF OK" não prova a senha da API, nem o contrário.
 - **2026-12-17, mesmo NVD 3116 P, `visor diagnosticar --cameras --https`:**
   `getCameraAll` (`LogicDeviceManager.cgi`) respondeu ~19,5 KB com **3 câmeras
-  IP**: `VIP-3220-D`, IPs `10.1.1.139/.130/.136` (PoE, portas 37777/80/443),
-  com série, MAC, nome (`LIQ 01 FUNDO`, `COR 01 LIQ`, `PRAÇA ALIMENTAÇ…`) e
-  protocolo `Private`. **Sem campo de senha** (câmeras PoE; o NVR guarda o
+  IP** `VIP-3220-D` (PoE, portas 37777/80/443), cada uma com série, MAC,
+  nome e protocolo `Private`. **Sem campo de senha** (câmeras PoE; o NVR guarda o
   segredo). Resposta em **chave=valor** (`camera[0].DeviceInfo.Address=…`), não
   JSON. Já `getCameraState` — nas 5 formas tentadas (CGI GET/POST e REST POST,
   com/sem canais) — respondeu **400 `Error / Bad Request!`**: endpoint de uma

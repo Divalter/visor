@@ -22,7 +22,7 @@
 
 ## Consequências
 
-- O `dist` da tela fica versionado, como no Argos, para `go build` funcionar
+- O `dist` da tela fica versionado para `go build` funcionar
   sem Node.
 - Para tocar H.265 no navegador, depende do suporte do navegador; quando
   não houver, a tela manda baixar e abrir no VLC ou no mpv.

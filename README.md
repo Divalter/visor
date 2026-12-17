@@ -75,8 +75,8 @@ Na aba **Gravadores** da tela:
    seguro, tudo vai pela HTTPS, 443), usuário e
    senha. O Visor confere a senha no aparelho com **uma tentativa só**
    (para não bloquear o usuário) e lê o modelo e as câmeras. **Buscar na
-   rede** varre as redes que você digitar (`10.37.50.0/24`, `10.37.50.1-50`,
-   `10.*.50.0/24`, redes roteadas inclusive; até 65.536 endereços por vez)
+   rede** varre as redes que você digitar (`192.168.1.0/24`, `192.168.1.1-50`,
+   `10.*.0.0/24`, redes roteadas inclusive; até 65.536 endereços por vez)
    sem enviar senha nenhuma, lista o que parece gravador ou câmera e
    preenche o endereço; usuário e senha continuam por sua conta
    ([ADR 0009](docs/decisoes/0009-varredura-de-redes.md)).

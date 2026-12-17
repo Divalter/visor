@@ -30,7 +30,7 @@ const detalhes = {
   serie: 'ABC123',
   mac: '00:11:22:33:44:55',
   canais: [{ numero: 1, resolucao: '1920x1080', codec: 'H.265', fps: 20 }],
-  cameras: [{ canal: 1, nome: 'LIQ 01 FUNDO', ip: '10.1.1.139', modelo: 'VIP-3220-D', serie: 'IM2H200160606', mac: '18:0d:2c:b7:dc:1a', poe: true, habilitada: true }],
+  cameras: [{ canal: 1, nome: 'Entrada', ip: '10.0.0.50', modelo: 'VIP-3220-D', serie: 'CAM0001', mac: '18:0d:2c:00:00:01', poe: true, habilitada: true }],
   atualizadoEm: '2026-12-17T09:00:00Z',
 }
 
@@ -50,8 +50,8 @@ describe('Informacoes', () => {
     expect(screen.getByText('1920x1080')).toBeInTheDocument()
     expect(screen.getByText('Portão')).toBeInTheDocument()
     // Câmera IP do NVR (getCameraAll).
-    expect(screen.getByText('10.1.1.139')).toBeInTheDocument()
-    expect(screen.getByText('LIQ 01 FUNDO')).toBeInTheDocument()
+    expect(screen.getByText('10.0.0.50')).toBeInTheDocument()
+    expect(screen.getByText('Entrada')).toBeInTheDocument()
     expect(screen.getByText('VIP-3220-D')).toBeInTheDocument()
   })
 

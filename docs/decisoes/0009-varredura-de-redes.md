@@ -6,16 +6,16 @@
 
 "Buscar na rede" usava só o WS-Discovery em multicast (TTL 1): acha apenas
 aparelhos com ONVIF ligado **na mesma rede** deste computador. Na prática os
-gravadores ficam em redes roteadas (ex.: uma `10.X.50.0/24` por loja dentro
-de um `10.0.0.0/8`, com `192.168.0.0/16` atrás de roteamento), e muitos
+gravadores ficam em redes roteadas (ex.: uma sub-rede por local, atrás de
+roteamento), e muitos
 estão com o ONVIF desligado.
 
 ## Decisão
 
 - A pessoa **digita as redes** a varrer: IP, rede CIDR (bits de host
   ignorados: `192.168.0.1/16` = `192.168.0.0/16`), faixa
-  (`10.37.50.1-50`, `10.37.50.1-10.37.51.20`) e curinga por octeto
-  (`10.*.50.2`, `10.*.50.0/24`). A tela sugere as redes das interfaces
+  (`192.168.1.1-50`, `192.168.1.1-192.168.2.20`) e curinga por octeto
+  (`10.*.0.2`, `10.*.0.0/24`). A tela sugere as redes das interfaces
   deste computador e lembra a última lista (no navegador).
 - **Limite de 65.536 endereços por varredura** (um /16) e máscara mínima /8.
   Um `/8` inteiro (16 milhões) é recusado com a sugestão de usar um pedaço

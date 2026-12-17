@@ -12,8 +12,8 @@ DDNS). A API pública ([A], ver `docs/api-aparelho.md`) faz isso por
 porém, pode tirar o gravador da rede, cortar o vídeo de outros sistemas ou
 expor o aparelho na internet, e o conserto aí só é possível no local.
 
-O acerto de hora **em lote** (vários gravadores de uma vez) já é feito no
-Argos (ADR 0185 de lá) e continua lá.
+O acerto de hora **em lote** (vários gravadores de uma vez) fica fora do
+escopo: o Visor configura um gravador por vez.
 
 ## Decisão
 

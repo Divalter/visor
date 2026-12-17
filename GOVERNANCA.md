@@ -1,7 +1,6 @@
 # Governança do Visor
 
-Princípios gerais em `../brain/governanca/`. Aqui fica só o que é
-específico deste projeto.
+Aqui fica o que é específico deste projeto.
 
 ## Dados
 
@@ -16,7 +15,7 @@ específico deste projeto.
   gravação real (o `.gitignore` bloqueia as extensões). Os testes usam só
   arquivos fictícios gerados pelo código (`internal/amostra`).
 - **Amostras reais para ensaio:** só de gravador de teste, nunca de loja.
-  Ficam fora do repositório (`~/argos-amostras`).
+  Ficam fora do repositório.
 
 ## Rede
 
@@ -46,8 +45,7 @@ Ver ADR 0004:
   nome ou marca de fabricante.
 - **O formato:** vem de fonte pública citada em `docs/formato-dav.md`.
 - **Licença:** GPL-3.0.
-- **Publicação:** publicar fora da empresa é decisão do responsável pelo
-  projeto, depois de aprovação interna.
+- **Publicação:** código aberto sob GPL-3.0 (ADR 0018).
 
 ## Build e distribuição
 
