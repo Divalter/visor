@@ -2421,3 +2421,59 @@ div.quadro {
   gap: 6px;
   justify-items: start;
 }
+
+/* Painel Configurar: cabeçalho arrastável, preview e grade sobre o vídeo */
+.config-cabeca {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.config-cabeca h2 {
+  cursor: move;
+}
+
+.config-cam {
+  display: grid;
+  gap: 12px;
+}
+.config-cam > .camera {
+  max-width: 440px;
+}
+
+.config-grade-bloco > .camera {
+  max-width: 440px;
+}
+
+/* A grade de detecção por cima da imagem ao vivo */
+.config-grade.sobre-video {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+.config-grade.sobre-video .config-grade-linha {
+  flex: 1;
+  gap: 0;
+}
+.config-grade.sobre-video .cel {
+  flex: 1;
+  width: auto;
+  height: auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0;
+  background: transparent;
+}
+.config-grade.sobre-video .cel.on {
+  background: rgba(147, 0, 11, 0.4);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.config-grade.sobre-video.desligada {
+  opacity: 0.5;
+}

@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import type { ReactNode } from 'react'
 import ConfigCamera from './ConfigCamera'
 import type { Gravador } from './api'
 
@@ -10,6 +11,10 @@ vi.mock('./api', () => ({
   lerConfig: (...a: unknown[]) => lerConfig(...a),
   gravarConfig: (...a: unknown[]) => gravarConfig(...a),
   detalhesGravador: (...a: unknown[]) => detalhesGravador(...a),
+}))
+// Stub do vídeo ao vivo: não abre stream nos testes; mantém os filhos (a grade).
+vi.mock('./Gravadores', () => ({
+  Camera: ({ children }: { children?: ReactNode }) => <div data-testid="camera">{children}</div>,
 }))
 
 const g = { id: 'g1', nome: 'Gravador', canais: [{ numero: 1, nome: 'Entrada' }] } as unknown as Gravador

@@ -8,6 +8,7 @@ import * as api from './api'
 import type { Gravador, Mudanca, ResultadoConfig } from './api'
 import { duracao, horaGravador } from './formato'
 import { IconeDica } from './icones'
+import ConfigCamera from './ConfigCamera'
 
 type Valores = Record<string, string>
 
@@ -507,7 +508,7 @@ function Stream({ s, n, stream, rotulo, caps }: { s: Secao; n: number; stream: '
   )
 }
 
-function CameraConfig({ g, s, numero }: { g: Gravador; s: Secao; numero: number }) {
+function CameraConfig({ g, s, numero, onConfigurar }: { g: Gravador; s: Secao; numero: number; onConfigurar: () => void }) {
   const n = numero - 1
   const [caps, setCaps] = useState<Record<string, string> | undefined>()
   const [aberta, setAberta] = useState(false)
@@ -534,6 +535,9 @@ function CameraConfig({ g, s, numero }: { g: Gravador; s: Secao; numero: number 
       <div className="campos">
         <Campo s={s} k={`ChannelTitle[${n}].Name`} rotulo="Nome da câmera" dica='"|" quebra a linha na imagem.' />
       </div>
+      <button type="button" className="secundario" onClick={onConfigurar}>
+        Detecção, imagem e alertas…
+      </button>
       {aberta && (
         <>
           <Stream s={s} n={n} stream="MainFormat" rotulo="Stream principal (gravação e tela cheia)" caps={caps} />
@@ -546,12 +550,17 @@ function CameraConfig({ g, s, numero }: { g: Gravador; s: Secao; numero: number 
 
 function Cameras({ g }: { g: Gravador }) {
   const s = useSecao(g.id, ['ChannelTitle', 'Encode'])
+  const [configCanal, setConfigCanal] = useState<number | null>(null)
   return (
     <section>
       <Estado s={s} />
-      <p className="fraco">Abra uma câmera para ver e mudar a codificação. As mudanças de todas as câmeras são gravadas juntas.</p>
-      {s.valores && g.canais.map((c) => <CameraConfig key={c.numero} g={g} s={s} numero={c.numero} />)}
+      <p className="fraco">
+        Abra uma câmera para ver e mudar a codificação (gravadas juntas), ou use “Detecção, imagem e alertas” para configurar
+        cada câmera, vê-la ao vivo e acessá-la.
+      </p>
+      {s.valores && g.canais.map((c) => <CameraConfig key={c.numero} g={g} s={s} numero={c.numero} onConfigurar={() => setConfigCanal(c.numero)} />)}
       <Aplicar id={g.id} s={s} />
+      {configCanal !== null && <ConfigCamera gravador={g} canal={configCanal} onFechar={() => setConfigCanal(null)} />}
     </section>
   )
 }

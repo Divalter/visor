@@ -1,5 +1,20 @@
 # Mudanças
 
+## Próxima versão
+
+- **Configurar a câmera também pelo Configurar do DVR:** na aba Câmeras da
+  configuração do gravador, cada câmera ganhou o botão “Detecção, imagem e
+  alertas…”, que abre o mesmo painel de configuração da câmera. Não é mais
+  preciso entrar na câmera ao vivo.
+- **Ver a câmera ao vivo dentro do painel:** a aba Câmera agora mostra a
+  imagem ao vivo junto dos dados, e a **área de detecção** de movimento é
+  desenhada **por cima da imagem ao vivo** — dá para marcar a região olhando a
+  cena de verdade.
+- **Painel de configuração arrastável:** o painel Configurar pode ser movido
+  pela barra do título, como a Sobreposição.
+- **Correção:** o “✕” que fecha a Sobreposição voltou a funcionar (o arrastar
+  do cabeçalho engolia o clique do botão).
+
 ## 0.10.0 (2026-12-17)
 
 - **Aba "Câmera" dentro de Configurar:** o painel de configuração agora abre

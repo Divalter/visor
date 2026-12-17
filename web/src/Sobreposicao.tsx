@@ -127,6 +127,9 @@ export function Sobreposicao({ gravador: g, canal, onFechar }: { gravador: Grava
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
   const arrasto = useRef<{ dx: number; dy: number } | null>(null)
   const aoDescer = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Não começa a arrastar se o clique foi num botão (ex.: o ✕): senão o
+    // setPointerCapture rouba o clique e o botão não funciona.
+    if ((e.target as HTMLElement).closest('button')) return
     const r = painel.current?.getBoundingClientRect()
     if (!r) return
     arrasto.current = { dx: e.clientX - r.left, dy: e.clientY - r.top }

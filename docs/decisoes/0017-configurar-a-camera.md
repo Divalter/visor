@@ -48,6 +48,14 @@ limpa (ADR 0001/0007). Campos e fontes em `docs/api-aparelho.md`
 - A agenda edita um período por dia (`TimeSection[dia][0]`) e não mexe nos
   outros períodos, para não apagar agendas mais finas feitas por fora.
 - Só pela API HTTP (Intelbras). Pelo ONVIF o botão não aparece.
+- **Dois caminhos para o painel:** o botão na câmera em tela cheia e, no
+  Configurar do gravador, a aba Câmeras — cada câmera tem “Detecção, imagem e
+  alertas…”. O painel é o mesmo `ConfigCamera` (modal arrastável pela barra do
+  título).
+- **Vídeo ao vivo no painel:** a aba Câmera mostra a imagem ao vivo junto dos
+  dados; a área de detecção é a grade desenhada **por cima do vídeo ao vivo**
+  (reaproveita o componente `Camera` como moldura, com a grade por `position:
+  absolute`), para marcar a região olhando a cena.
 
 ## Ensaio (2026-12-17, NVD 3116 P)
 

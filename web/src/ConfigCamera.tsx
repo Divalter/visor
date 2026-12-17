@@ -3,9 +3,10 @@
 // imagem (brilho/contraste/saturação/matiz/gama) e alertas (perda de vídeo e
 // câmera obstruída). Grupos MotionDetect, VideoColor, LossDetect, BlindDetect
 // — ver docs/api-aparelho.md. Lê tudo, edita e grava só o que mudou.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import * as api from './api'
 import type { Gravador, CameraRemota, DetalhesAparelho } from './api'
+import { Camera } from './Gravadores'
 
 type Aba = 'camera' | 'movimento' | 'imagem' | 'alertas'
 type Cfg = Record<string, string>
@@ -252,6 +253,26 @@ export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravado
     }
   }, [g.id, ch])
 
+  // Arrastar o painel pelo cabeçalho (como a Sobreposição).
+  const painel = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  const arrasto = useRef<{ dx: number; dy: number } | null>(null)
+  const aoDescer = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Não arrasta se o clique foi num botão (abas, Fechar): deixa o clique passar.
+    if ((e.target as HTMLElement).closest('button')) return
+    const r = painel.current?.getBoundingClientRect()
+    if (!r) return
+    arrasto.current = { dx: e.clientX - r.left, dy: e.clientY - r.top }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const aoMover = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!arrasto.current) return
+    setPos({ x: Math.max(0, e.clientX - arrasto.current.dx), y: Math.max(0, e.clientY - arrasto.current.dy) })
+  }
+  const aoSoltar = () => {
+    arrasto.current = null
+  }
+
   const mudar = (f: (e: Estado) => Estado) => {
     setOk('')
     setEst((e) => (e ? f(e) : e))
@@ -277,10 +298,12 @@ export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravado
 
   const nome = g.canais.find((c) => c.numero === canal)?.nome || `Câmera ${canal}`
 
+  const estilo = pos ? { left: pos.x, top: pos.y, right: 'auto' as const, bottom: 'auto' as const, margin: 0 } : undefined
+
   return (
-    <div className="config-camera" role="dialog" aria-label={`Configurar ${nome}`}>
-      <div className="barra-acoes">
-        <h2>Configurar {nome}</h2>
+    <div className="config-camera" ref={painel} style={estilo} role="dialog" aria-label={`Configurar ${nome}`}>
+      <div className="barra-acoes config-cabeca" onPointerDown={aoDescer} onPointerMove={aoMover} onPointerUp={aoSoltar}>
+        <h2>⠿ Configurar {nome}</h2>
         <div className="abas" role="tablist">
           <button type="button" role="tab" aria-selected={aba === 'camera'} onClick={() => setAba('camera')}>
             Câmera
@@ -301,10 +324,10 @@ export default function ConfigCamera({ gravador: g, canal, onFechar }: { gravado
       </div>
 
       <div className="config-corpo">
-        {aba === 'camera' && <AbaCamera cam={cam} nome={nome} />}
+        {aba === 'camera' && <AbaCamera cam={cam} nome={nome} g={g} canal={canal} />}
         {aba !== 'camera' && carregando && <p className="fraco">Lendo do gravador…</p>}
         {aba !== 'camera' && erro && <p className="erro">{erro}</p>}
-        {est && aba === 'movimento' && <AbaMovimento m={est.mov} mudar={mudar} />}
+        {est && aba === 'movimento' && <AbaMovimento m={est.mov} mudar={mudar} g={g} canal={canal} />}
         {est && aba === 'imagem' && <AbaImagem img={est.img} mudar={mudar} />}
         {est && aba === 'alertas' && <AbaAlertas perda={est.perda} obstr={est.obstr} mudar={mudar} />}
       </div>
@@ -331,11 +354,20 @@ function LinhaInfo({ rotulo, valor }: { rotulo: string; valor?: string }) {
   )
 }
 
-function AbaCamera({ cam, nome }: { cam: CameraRemota | null | undefined; nome: string }) {
-  if (cam === undefined) return <p className="fraco">Lendo os dados da câmera…</p>
-  if (cam === null) return <p className="fraco">Sem dados de câmera IP para {nome} (pode ser uma câmera local do gravador).</p>
+function AbaCamera({ cam, nome, g, canal }: { cam: CameraRemota | null | undefined; nome: string; g: Gravador; canal: number }) {
   return (
     <div className="config-cam">
+      <Camera pedido={{ gravador: g.id, canal }} />
+      {cam === undefined && <p className="fraco">Lendo os dados da câmera…</p>}
+      {cam === null && <p className="fraco">Sem dados de câmera IP para {nome} (pode ser uma câmera local do gravador).</p>}
+      {cam && <AbaCameraDados cam={cam} />}
+    </div>
+  )
+}
+
+function AbaCameraDados({ cam }: { cam: CameraRemota }) {
+  return (
+    <>
       <dl className="info-grade">
         <LinhaInfo rotulo="Nome" valor={cam.nome} />
         <LinhaInfo rotulo="Endereço (IP)" valor={cam.ip} />
@@ -360,7 +392,7 @@ function AbaCamera({ cam, nome }: { cam: CameraRemota | null | undefined; nome: 
       ) : (
         <p className="fraco">Sem IP para acessar a câmera diretamente.</p>
       )}
-    </div>
+    </>
   )
 }
 
@@ -378,7 +410,7 @@ function Acoes({ a, onAcao }: { a: Alerta | Movimento; onAcao: (k: string, v: bo
   )
 }
 
-function AbaMovimento({ m, mudar }: { m: Movimento; mudar: (f: (e: Estado) => Estado) => void }) {
+function AbaMovimento({ m, mudar, g, canal }: { m: Movimento; mudar: (f: (e: Estado) => Estado) => void; g: Gravador; canal: number }) {
   if (!m.tem) return <p className="fraco">Este gravador não oferece detecção de movimento nesta câmera.</p>
   const setMov = (f: (mm: Movimento) => Movimento) => mudar((e) => ({ ...e, mov: f(e.mov) }))
   return (
@@ -426,18 +458,20 @@ function AbaMovimento({ m, mudar }: { m: Movimento; mudar: (f: (e: Estado) => Es
             <button type="button" className="secundario" disabled={!m.enable}
               onClick={() => setMov((mm) => ({ ...mm, grade: mm.grade.map((l) => l.map(() => false)) }))}>Nada</button>
           </div>
-          <div className={`config-grade${m.enable ? '' : ' desligada'}`} role="group" aria-label="Área de detecção de movimento">
-            {m.grade.map((linha, r) => (
-              <div key={r} className="config-grade-linha">
-                {linha.map((cel, c) => (
-                  <button key={c} type="button" className={cel ? 'cel on' : 'cel'} disabled={!m.enable}
-                    aria-label={`linha ${r + 1} coluna ${c + 1}`}
-                    onClick={() => setMov((mm) => ({ ...mm, grade: mm.grade.map((l, rr) => (rr === r ? l.map((v, cc) => (cc === c ? !v : v)) : l)) }))} />
-                ))}
-              </div>
-            ))}
-          </div>
-          <p className="fraco">Clique para marcar onde o movimento é vigiado (claro = vigiado).</p>
+          <Camera pedido={{ gravador: g.id, canal }}>
+            <div className={`config-grade sobre-video${m.enable ? '' : ' desligada'}`} role="group" aria-label="Área de detecção de movimento">
+              {m.grade.map((linha, r) => (
+                <div key={r} className="config-grade-linha">
+                  {linha.map((cel, c) => (
+                    <button key={c} type="button" className={cel ? 'cel on' : 'cel'} disabled={!m.enable}
+                      aria-label={`linha ${r + 1} coluna ${c + 1}`}
+                      onClick={() => setMov((mm) => ({ ...mm, grade: mm.grade.map((l, rr) => (rr === r ? l.map((v, cc) => (cc === c ? !v : v)) : l)) }))} />
+                  ))}
+                </div>
+              ))}
+            </div>
+          </Camera>
+          <p className="fraco">Clique sobre a imagem para marcar onde o movimento é vigiado (marcado = vigiado).</p>
         </div>
       )}
     </>
