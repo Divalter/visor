@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.8.0 (2026-12-17)
 
 - **Câmeras IP do gravador na aba Informações:** nos NVRs, a aba agora lista
   as câmeras IP ligadas ao gravador, com nome, IP, modelo, série e MAC de cada
