@@ -8,6 +8,7 @@ import type { Escolha } from './Arvore'
 import { Camera, CameraFoco, useAcao } from './Gravadores'
 import { useFiltroImagem } from './FiltroImagem'
 import { useSituacao } from './situacao'
+import { Tecnologias } from './Tecnologias'
 
 
 type Layout = '1' | '4' | '9' | '16' | 'destaque'
@@ -144,6 +145,10 @@ export default function AoVivo({ estado }: { estado: EstadoTela }) {
                 <Camera pedido={{ gravador: e.gravador, canal: e.canal, extra: !(layout === '1' || (layout === 'destaque' && i === 0)) }} />
                 <span className="rotulo">
                   {nomeCamera(e)} · <span className="fraco-escuro">{g(e.gravador)?.nome}</span>
+                  {(() => {
+                    const gr = g(e.gravador)
+                    return gr ? <Tecnologias cap={api.capacidadesCanal(gr, e.canal)} /> : null
+                  })()}
                 </span>
               </button>
             ))}

@@ -4,9 +4,9 @@ import Informacoes from './Informacoes'
 import type { Gravador } from './api'
 
 const detalhesGravador = vi.fn()
-vi.mock('./api', () => ({
+vi.mock('./api', async (orig) => ({
+  ...(await orig<typeof import('./api')>()),
   detalhesGravador: (...a: unknown[]) => detalhesGravador(...a),
-  ehONVIF: (g?: { protocolo?: string }) => g?.protocolo === 'onvif',
 }))
 
 const g = {

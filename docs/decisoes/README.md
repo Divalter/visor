@@ -25,3 +25,4 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0018](0018-abrir-o-codigo.md) | Abrir o código no GitHub público sob GPL-3.0: revê o uso interno da 0013; importador por JSON genérico, nada de sala limpa a remover |
 | [0019](0019-alertas-gravados.md) | Aba "Alertas": gravações disparadas por alarme (movimento, obstrução, perda…) pelo mesmo mediaFileFind com Flags=Event; só Intelbras |
 | [0020](0020-licenca-tambem-para-uso-fechado.md) | O autor licencia o código também para um sistema fechado onde trabalha; o Visor continua GPL-3.0; só código do autor, contribuição de fora não é levada sem autorização |
+| [0021](0021-tecnologias-da-camera.md) | Ícones de tecnologias por câmera (PTZ, áudio, movimento, PoE, codec, resolução) onde a câmera aparece, do que a identificação já lê; infravermelho e PTZ por CGI ficam para ensaio |

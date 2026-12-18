@@ -73,6 +73,17 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
   "Invalid Authority" (nada de pedidos a mais, que seriam mais logins
   errados). Só com o login já provado, se os nomes das câmeras forem
   negados, o Visor conta as entradas (locais + IP) e usa nomes genéricos.
+- **Tecnologias da câmera (ícones na tela):** derivadas do que a
+  identificação já lê, sem endpoint novo. **Codec** e **resolução** do
+  stream principal vêm do grupo `Encode`
+  (`Encode[n].MainFormat[0].Video.Compression`/`.Video.resolution`);
+  **áudio** do mesmo grupo (`.MainFormat[0].AudioEnable` ou
+  `.MainFormat[0].Audio.Compression` preenchido); **movimento** do grupo
+  `MotionDetect` (`MotionDetect[n].Enable`, leitura à parte, best-effort);
+  **PoE** de `getCameraAll` (`camera[n].DeviceInfo.PoE`); **PTZ** só quando
+  o gravador fala ONVIF (`GetProfiles` com nó PTZ). Detectar PTZ e
+  infravermelho nos gravadores por CGI ainda não tem fonte pública
+  confiável — fica para ensaio (ADR 0021).
 - **Configuração:** a resposta de `getConfig` vem como `table.G.chave=valor`
   (o Visor tira o `table.`); a de `setConfig` é `OK` ou `Error` + detalhe.
   Em `setConfig` a chave vai como está (`Encode[0].MainFormat[0].Video.BitRate`)

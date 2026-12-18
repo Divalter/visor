@@ -74,6 +74,8 @@ type EstadoCanal struct {
 	Resolucao string `json:"resolucao,omitempty"`
 	Codec     string `json:"codec,omitempty"`
 	FPS       int    `json:"fps,omitempty"`
+	Audio     bool   `json:"audio,omitempty"`     // a câmera transmite áudio
+	Movimento bool   `json:"movimento,omitempty"` // detecção de movimento ligada
 }
 
 // CameraRemota é uma câmera IP ligada a um NVR, lida do gravador. Nunca guarda

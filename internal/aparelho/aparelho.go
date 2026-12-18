@@ -232,7 +232,7 @@ func (a *Aparelho) camerasRemotas(ctx context.Context) []cofre.CameraRemota {
 				c.Canal = n + 1
 			}
 		case "Enable":
-			c.Habilitada = val == "true" || val == "1"
+			c.Habilitada = ehVerdade(val)
 		case "DeviceInfo.Address":
 			c.IP = val
 		case "DeviceInfo.DeviceType":
@@ -244,7 +244,7 @@ func (a *Aparelho) camerasRemotas(ctx context.Context) []cofre.CameraRemota {
 		case "DeviceInfo.ProtocolType":
 			c.Protocolo = val
 		case "DeviceInfo.PoE":
-			c.PoE = val == "true" || val == "1"
+			c.PoE = ehVerdade(val)
 		case "DeviceInfo.VideoInputs[0].Name":
 			c.Nome = val
 		}
@@ -291,35 +291,31 @@ func (a *Aparelho) macPadrao(ctx context.Context) string {
 	return ""
 }
 
-// estadoCanais lê a resolução, o codec e os FPS do stream principal de cada
-// câmera (grupo Encode, [A] 4.5.4). Best-effort: aparelho sem esse grupo
-// devolve nada.
+// estadoCanais lê a resolução, o codec, os FPS e o áudio do stream principal
+// de cada câmera (grupo Encode, [A] 4.5.4) e se a detecção de movimento está
+// ligada (grupo MotionDetect, [A] 4.5.9). Best-effort: aparelho sem esses
+// grupos devolve o que conseguir.
 func (a *Aparelho) estadoCanais(ctx context.Context) []cofre.EstadoCanal {
 	v, err := a.valores(ctx, "/cgi-bin/configManager.cgi?action=getConfig&name=Encode")
 	if err != nil {
 		return nil
 	}
 	por := map[int]*cofre.EstadoCanal{}
-	for k, val := range v {
-		// table.Encode[0].MainFormat[0].Video.resolution=1920x1080
-		ini := strings.Index(k, "Encode[")
-		if ini < 0 || !strings.Contains(k, "].MainFormat[0].Video.") {
-			continue
-		}
-		resto := k[ini+len("Encode["):]
-		fim := strings.IndexByte(resto, ']')
-		if fim < 0 {
-			continue
-		}
-		ch, err := strconv.Atoi(resto[:fim])
-		if err != nil || ch < 0 || ch > 1023 {
-			continue
-		}
+	canal := func(ch int) *cofre.EstadoCanal {
 		e := por[ch]
 		if e == nil {
 			e = &cofre.EstadoCanal{Numero: ch + 1}
 			por[ch] = e
 		}
+		return e
+	}
+	for k, val := range v {
+		// table.Encode[0].MainFormat[0].Video.resolution=1920x1080
+		ch, ok := indiceGrupo(k, "Encode[")
+		if !ok || !strings.Contains(k, "].MainFormat[0].") {
+			continue
+		}
+		e := canal(ch)
 		switch {
 		case strings.HasSuffix(k, ".Video.resolution"):
 			e.Resolucao = val
@@ -328,6 +324,19 @@ func (a *Aparelho) estadoCanais(ctx context.Context) []cofre.EstadoCanal {
 		case strings.HasSuffix(k, ".Video.FPS"):
 			if n, err := strconv.Atoi(val); err == nil {
 				e.FPS = n
+			}
+		case strings.HasSuffix(k, ".AudioEnable"):
+			e.Audio = e.Audio || ehVerdade(val)
+		case strings.HasSuffix(k, ".Audio.Compression"):
+			e.Audio = e.Audio || val != ""
+		}
+	}
+	// Movimento: chamada à parte, best-effort (aparelho sem o grupo é ignorado).
+	if mv, err := a.valores(ctx, "/cgi-bin/configManager.cgi?action=getConfig&name=MotionDetect"); err == nil {
+		for k, val := range mv {
+			// table.MotionDetect[0].Enable=true
+			if ch, ok := indiceGrupo(k, "MotionDetect["); ok && strings.HasSuffix(k, "].Enable") {
+				canal(ch).Movimento = ehVerdade(val)
 			}
 		}
 	}
@@ -338,6 +347,27 @@ func (a *Aparelho) estadoCanais(ctx context.Context) []cofre.EstadoCanal {
 	sort.Slice(out, func(i, j int) bool { return out[i].Numero < out[j].Numero })
 	return out
 }
+
+// indiceGrupo tira o índice de uma chave "Grupo[N]..." (prefixo = "Grupo[").
+func indiceGrupo(chave, prefixo string) (int, bool) {
+	ini := strings.Index(chave, prefixo)
+	if ini < 0 {
+		return 0, false
+	}
+	resto := chave[ini+len(prefixo):]
+	fim := strings.IndexByte(resto, ']')
+	if fim < 0 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(resto[:fim])
+	if err != nil || n < 0 || n > 1023 {
+		return 0, false
+	}
+	return n, true
+}
+
+// ehVerdade aceita as duas formas que os aparelhos devolvem para "ligado".
+func ehVerdade(v string) bool { return v == "true" || v == "1" }
 
 // PortaHTTPS é a porta TLS padrão dos gravadores em modo seguro.
 const PortaHTTPS = 443

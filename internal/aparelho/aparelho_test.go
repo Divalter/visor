@@ -284,8 +284,11 @@ func TestDetalhes(t *testing.T) {
 		"Encode[0].MainFormat[0].Video.resolution":  "1920x1080",
 		"Encode[0].MainFormat[0].Video.Compression": "H.265",
 		"Encode[0].MainFormat[0].Video.FPS":         "20",
+		"Encode[0].MainFormat[0].AudioEnable":       "true",
 		"Encode[1].MainFormat[0].Video.resolution":  "1280x720",
 		"Encode[1].MainFormat[0].Video.Compression": "H.264",
+		"MotionDetect[0].Enable":                    "true",
+		"MotionDetect[1].Enable":                    "false",
 	}
 	d, err := Novo(subir(t, g)).Detalhes(context.Background())
 	if err != nil {
@@ -300,7 +303,7 @@ func TestDetalhes(t *testing.T) {
 	if d.Hardware != "1.00" || d.Serie != "FALSO0001" || d.MAC != "00:11:22:33:44:55" {
 		t.Fatalf("hardware/série/mac: %+v", d)
 	}
-	if len(d.Canais) != 2 || d.Canais[0] != (cofre.EstadoCanal{Numero: 1, Resolucao: "1920x1080", Codec: "H.265", FPS: 20}) {
+	if len(d.Canais) != 2 || d.Canais[0] != (cofre.EstadoCanal{Numero: 1, Resolucao: "1920x1080", Codec: "H.265", FPS: 20, Audio: true, Movimento: true}) {
 		t.Fatalf("canais: %+v", d.Canais)
 	}
 	if d.Canais[1] != (cofre.EstadoCanal{Numero: 2, Resolucao: "1280x720", Codec: "H.264"}) {

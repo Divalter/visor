@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import * as api from './api'
 import type { Gravador, DetalhesAparelho } from './api'
+import { Tecnologias } from './Tecnologias'
 
 function quando(iso?: string): string {
   if (!iso) return ''
@@ -94,18 +95,25 @@ export default function Informacoes({ gravador: g }: { gravador: Gravador }) {
                 <th>Resolução</th>
                 <th>Codec</th>
                 <th>FPS</th>
+                <th>Tecnologias</th>
               </tr>
             </thead>
             <tbody>
-              {det.canais.map((c) => (
-                <tr key={c.numero}>
-                  <td>{c.numero}</td>
-                  <td>{nomeCanal(c.numero) || '—'}</td>
-                  <td>{c.resolucao || '—'}</td>
-                  <td>{c.codec || '—'}</td>
-                  <td>{c.fps || '—'}</td>
-                </tr>
-              ))}
+              {det.canais.map((c) => {
+                const cap = api.capacidadesCanal({ ...g, detalhes: det }, c.numero)
+                return (
+                  <tr key={c.numero}>
+                    <td>{c.numero}</td>
+                    <td>{nomeCanal(c.numero) || '—'}</td>
+                    <td>{c.resolucao || '—'}</td>
+                    <td>{c.codec || '—'}</td>
+                    <td>{c.fps || '—'}</td>
+                    <td>
+                      <Tecnologias cap={{ ...cap, codec: undefined, resolucao: undefined }} />
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
           <p className="fraco">O estado online de cada câmera não é informado pela API pública do aparelho.</p>

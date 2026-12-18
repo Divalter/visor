@@ -149,3 +149,39 @@ export const IconeDica = (p: P) => (
     <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z" />
   </Icone>
 )
+
+// PTZ: setas nos quatro sentidos (pan/tilt) em volta de um centro.
+export const IconePTZ = (p: P) => (
+  <Icone {...p}>
+    <circle cx="12" cy="12" r="2.5" />
+    <path d="M12 7.5V3m0 0-1.8 1.8M12 3l1.8 1.8" />
+    <path d="M12 16.5V21m0 0-1.8-1.8M12 21l1.8-1.8" />
+    <path d="M7.5 12H3m0 0 1.8-1.8M3 12l1.8 1.8" />
+    <path d="M16.5 12H21m0 0-1.8-1.8M21 12l-1.8 1.8" />
+  </Icone>
+)
+
+// Áudio: alto-falante com ondas de som.
+export const IconeAudio = (p: P) => (
+  <Icone {...p}>
+    <path d="M4 9v6h3l4.5 4V5L7 9H4Z" />
+    <path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18 7a7 7 0 0 1 0 10" />
+  </Icone>
+)
+
+// Movimento: sensor com ondas e um vulto (detecção de movimento).
+export const IconeMovimento = (p: P) => (
+  <Icone {...p}>
+    <circle cx="9" cy="6" r="2" />
+    <path d="M9 10v5m0-3 3 2m-3-2-3 1m3 4 2.5 3M9 15l-2.5 3" />
+    <path d="M16.5 7a6 6 0 0 1 0 10M19 4.5a9.5 9.5 0 0 1 0 15" />
+  </Icone>
+)
+
+// PoE: raio dentro de um conector de rede (alimentação pelo cabo).
+export const IconePoE = (p: P) => (
+  <Icone {...p}>
+    <rect x="4" y="5" width="16" height="14" rx="2" />
+    <path d="M13 8l-3 4.5h2.2L11 16l4-5h-2.3L13 8Z" fill="currentColor" stroke="none" />
+  </Icone>
+)

@@ -133,6 +133,35 @@ export interface EstadoCanal {
   resolucao?: string
   codec?: string
   fps?: number
+  audio?: boolean // a câmera transmite áudio
+  movimento?: boolean // detecção de movimento ligada
+}
+
+// Capacidades reúne, de todas as fontes, o que uma câmera suporta, para
+// mostrar como ícones onde ela aparecer.
+export interface Capacidades {
+  ptz?: boolean
+  audio?: boolean
+  movimento?: boolean
+  poe?: boolean
+  codec?: string
+  resolucao?: string
+}
+
+// capacidadesCanal junta o que se sabe de um canal: PTZ (do ONVIF), codec,
+// resolução, áudio e movimento (da identificação) e PoE (câmera de NVR).
+export function capacidadesCanal(g: Gravador, numero: number): Capacidades {
+  const canal = g.canais.find((c) => c.numero === numero)
+  const est = g.detalhes?.canais?.find((e) => e.numero === numero)
+  const cam = g.detalhes?.cameras?.find((c) => c.canal === numero)
+  return {
+    ptz: canal?.ptz || undefined,
+    audio: est?.audio || undefined,
+    movimento: est?.movimento || undefined,
+    poe: cam?.poe || undefined,
+    codec: est?.codec,
+    resolucao: est?.resolucao,
+  }
 }
 
 // CameraRemota é uma câmera IP ligada a um NVR (sem senha).

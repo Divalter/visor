@@ -2,7 +2,8 @@
 // em Gravações.
 import { useState } from 'react'
 import type * as api from './api'
-import type { Gravador } from './api'
+import { capacidadesCanal, type Gravador } from './api'
+import { Tecnologias } from './Tecnologias'
 
 export interface Escolha {
   gravador: string
@@ -108,7 +109,10 @@ export function Arvore({
                   return (
                     <li key={c.numero}>
                       <button type="button" className={`canal${no ? ' escolhido' : ''}`} aria-pressed={no} onClick={() => alternar(e)}>
-                        {String(c.numero).padStart(2, '0')} · {nomeCanal(c)}
+                        <span className="canal-nome">
+                          {String(c.numero).padStart(2, '0')} · {nomeCanal(c)}
+                        </span>
+                        <Tecnologias cap={capacidadesCanal(gr, c.numero)} />
                       </button>
                     </li>
                   )

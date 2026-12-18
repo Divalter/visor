@@ -11,6 +11,11 @@
   gravadores, agora dá para marcar quais, com um **"Selecionar todos"**. Ao
   importar um arquivo cifrado, o Visor mostra a lista (nome e endereço) para
   escolher — **sem nunca expor a senha**, que não sai do servidor.
+- **Tecnologias da câmera:** ícones (com dica ao passar o mouse) onde a
+  câmera aparece — **PTZ**, **áudio**, **detecção de movimento**, **PoE** — e
+  chips de **codec** e **resolução**. Saem do que a identificação já lê, sem
+  consulta nova ao aparelho (só uma leitura a mais de `MotionDetect`).
+  Infravermelho e PTZ nos gravadores Intelbras ficam para depois. ADR 0021.
 
 ## 0.14.0 (2026-12-17)
 
