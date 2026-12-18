@@ -429,6 +429,11 @@ function Painel({
             {g.semCgi ? 'Reproduzir período' : 'Gravações no aparelho'}
           </button>
           {!g.semCgi && !onvif && (
+            <button type="button" role="tab" aria-selected={aba === 'alertas'} onClick={() => setAba('alertas')}>
+              Alertas
+            </button>
+          )}
+          {!g.semCgi && !onvif && (
             <button type="button" role="tab" aria-selected={aba === 'config'} onClick={() => setAba('config')}>
               Configurar
             </button>
@@ -445,6 +450,8 @@ function Painel({
         <Configuracao gravador={g} />
       ) : aba === 'gravacoes' ? (
         g.semCgi ? <ReproduzirPeriodo gravador={g} /> : <BuscaGravacoes gravador={g} />
+      ) : aba === 'alertas' ? (
+        <Alertas gravador={g} />
       ) : foco !== null ? (
         <CameraFoco gravador={g} canal={foco} gravando={gravacoes.find((x) => !x.terminada && x.gravador === g.id && x.canal === foco)} voltar={() => setFoco(null)} />
       ) : (
@@ -766,6 +773,153 @@ function BuscaGravacoes({ gravador: g }: { gravador: Gravador }) {
                   >
                     {baixados.includes(t.caminho) ? 'Na aba Arquivos' : 'Baixar'}
                   </button>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
+// EVENTOS traduz os códigos de alarme do gravador para rótulos em português.
+// O que não estiver aqui aparece com o código cru ("qualquer outro").
+const EVENTOS: Record<string, string> = {
+  VideoMotion: 'Movimento',
+  SmartMotionHuman: 'Movimento (pessoa)',
+  SmartMotionVehicle: 'Movimento (veículo)',
+  VideoBlind: 'Obstrução (câmera cega)',
+  VideoLoss: 'Perda de vídeo',
+  CrossLineDetection: 'Linha cruzada',
+  CrossRegionDetection: 'Intrusão em área',
+  AlarmLocal: 'Alarme (entrada)',
+}
+function rotuloEvento(e?: string): string {
+  return e ? (EVENTOS[e] ?? e) : 'Alerta'
+}
+
+// Alertas lista as gravações que um alarme disparou (movimento, obstrução,
+// perda de vídeo…), com filtro por tipo. É a mesma busca/reprodução das
+// gravações, só que o gravador marca o evento em cada trecho (Flags=Event).
+export function Alertas({ gravador: g }: { gravador: Gravador }) {
+  const agora = new Date()
+  const ontem = new Date(agora.getTime() - 24 * 60 * 60 * 1000)
+  const [canal, setCanal] = useState(g.canais[0]?.numero ?? 1)
+  const [de, setDe] = useState(paraCampo(ontem))
+  const [ate, setAte] = useState(paraCampo(agora))
+  const [trechos, setTrechos] = useState<Trecho[] | null>(null)
+  const [tipo, setTipo] = useState('todos')
+  const [tocando, setTocando] = useState<Trecho | null>(null)
+  const [baixados, setBaixados] = useState<string[]>([])
+  const [erro, ocupado, rodar] = useAcao()
+
+  const tipos = trechos ? [...new Set(trechos.map((t) => t.evento ?? ''))] : []
+  const mostrados = trechos?.filter((t) => tipo === 'todos' || (t.evento ?? '') === tipo) ?? null
+
+  return (
+    <section>
+      <form
+        className="cartao busca"
+        onSubmit={(e) => {
+          e.preventDefault()
+          setTocando(null)
+          setTipo('todos')
+          void rodar(async () => setTrechos(await api.buscarAlertas(g.id, canal, de, ate)))
+        }}
+      >
+        <label className="campo">
+          <span>Câmera</span>
+          <select value={canal} onChange={(e) => setCanal(Number(e.target.value))}>
+            {g.canais.map((c) => (
+              <option key={c.numero} value={c.numero}>
+                {c.numero}. {c.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="campo">
+          <span>De (hora do gravador)</span>
+          <input type="datetime-local" value={de} onChange={(e) => setDe(e.target.value)} required />
+        </label>
+        <label className="campo">
+          <span>Até</span>
+          <input type="datetime-local" value={ate} onChange={(e) => setAte(e.target.value)} required />
+        </label>
+        <button type="submit" disabled={ocupado}>
+          {ocupado ? 'Buscando…' : 'Buscar alertas'}
+        </button>
+      </form>
+      {erro && <p className="erro">{erro}</p>}
+
+      {trechos && trechos.length > 0 && tipos.length > 1 && (
+        <div className="barra-acoes">
+          <span className="fraco">Tipo:</span>
+          <button type="button" className={tipo === 'todos' ? '' : 'secundario'} onClick={() => setTipo('todos')}>
+            Todos
+          </button>
+          {tipos.map((t) => (
+            <button key={t || 'outro'} type="button" className={tipo === t ? '' : 'secundario'} onClick={() => setTipo(t)}>
+              {rotuloEvento(t)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {tocando && (
+        <div className="cartao">
+          <div className="barra-acoes">
+            <strong>
+              {rotuloEvento(tocando.evento)} · {horaGravador(tocando.inicio)} – {horaGravador(tocando.fim)}
+            </strong>
+            <button type="button" className="secundario" onClick={() => setTocando(null)}>
+              Fechar
+            </button>
+          </div>
+          <Camera pedido={{ gravador: g.id, canal: tocando.canal, de: semFuso(tocando.inicio), ate: semFuso(tocando.fim) }} />
+        </div>
+      )}
+
+      {trechos && trechos.length === 0 && (
+        <p className="vazio">Nenhum alerta gravado nesse período. Os alertas aparecem aqui quando a câmera grava por detecção (ligue em Configurar).</p>
+      )}
+      {mostrados && mostrados.length > 0 && (
+        <table className="info">
+          <thead>
+            <tr>
+              <th>Alerta</th>
+              <th>Início (hora do gravador)</th>
+              <th>Duração</th>
+              <th>Tamanho</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {mostrados.map((t) => (
+              <tr key={`${t.caminho}-${t.inicio}`}>
+                <td>
+                  <span className="rotulo-alerta">{rotuloEvento(t.evento)}</span>
+                </td>
+                <td>{horaGravador(t.inicio)}</td>
+                <td>{duracao(Date.parse(t.fim) - Date.parse(t.inicio))}</td>
+                <td>{t.tamanho > 0 ? tamanho(t.tamanho) : '—'}</td>
+                <td className="acoes-linha">
+                  <button type="button" className="secundario" onClick={() => setTocando(t)}>
+                    Assistir
+                  </button>
+                  <button
+                    type="button"
+                    className="secundario"
+                    disabled={baixados.includes(t.caminho)}
+                    onClick={() =>
+                      void rodar(async () => {
+                        await api.baixarTrecho(g.id, t)
+                        setBaixados((b) => [...b, t.caminho])
+                      })
+                    }
+                  >
+                    {baixados.includes(t.caminho) ? 'Na aba Arquivos' : 'Baixar'}
+                  </button>
                 </td>
               </tr>
             ))}

@@ -44,6 +44,13 @@ func novoFalso() *falso.Gravador {
 			Caminho: fmt.Sprintf("/mnt/dvr/2026-12-11/001/dav/%03d.dav", i), Dados: append([]byte("DHAV"), byte(i)),
 		})
 	}
+	// Canal 1: dois trechos de alarme (com evento) e um comum, para os alertas.
+	al := dia.Add(8 * time.Hour)
+	g.Trechos = append(g.Trechos,
+		falso.Trecho{Canal: 1, Inicio: al, Fim: al.Add(time.Minute), Caminho: "/mnt/dvr/2026-12-11/000/dav/mov.dav", Dados: []byte("DHAV"), Evento: "VideoMotion"},
+		falso.Trecho{Canal: 1, Inicio: al.Add(time.Hour), Fim: al.Add(time.Hour + time.Minute), Caminho: "/mnt/dvr/2026-12-11/000/dav/obstr.dav", Dados: []byte("DHAV"), Evento: "VideoBlind"},
+		falso.Trecho{Canal: 1, Inicio: al.Add(2 * time.Hour), Fim: al.Add(2*time.Hour + time.Minute), Caminho: "/mnt/dvr/2026-12-11/000/dav/comum.dav", Dados: []byte("DHAV")},
+	)
 	return g
 }
 
@@ -107,6 +114,38 @@ func TestSoBasic(t *testing.T) {
 	info, err := a.Identificar(context.Background())
 	if err != nil || !info.SoBasic {
 		t.Fatalf("%+v %v", info, err)
+	}
+}
+
+func TestBuscarAlertas(t *testing.T) {
+	g := novoFalso()
+	a := Novo(subir(t, g))
+	ctx := context.Background()
+	de := time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)
+	ate := de.Add(24 * time.Hour)
+	// Sem filtro: os 3 trechos do canal 1 (dois de alarme + um comum).
+	todos, err := a.Buscar(ctx, 1, de, ate)
+	if err != nil || len(todos) != 3 {
+		t.Fatalf("buscar canal 1: %d %v", len(todos), err)
+	}
+	// Só alertas: os 2 com evento, com o código preenchido.
+	al, err := a.BuscarAlertas(ctx, 1, de, ate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(al) != 2 || al[0].Evento != "VideoMotion" || al[1].Evento != "VideoBlind" {
+		t.Fatalf("alertas: %+v", al)
+	}
+	// Mandou o filtro Flags=Event ao aparelho.
+	pedidos, _ := g.Registro()
+	achou := false
+	for _, p := range pedidos {
+		if strings.Contains(p, "Flags") && strings.Contains(p, "=Event") {
+			achou = true
+		}
+	}
+	if !achou {
+		t.Fatalf("sem Flags=Event nos pedidos: %v", pedidos)
 	}
 }
 

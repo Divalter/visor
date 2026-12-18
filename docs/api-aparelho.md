@@ -36,6 +36,7 @@ nosso gravador de teste. Nunca do programa ou do SDK do fabricante.
 | Relógio | `global.cgi?action=getCurrentTime` | [A] 4.6.2 Get Current Time |
 | Foto | `snapshot.cgi?channel=N` | [A] 4.4.2 Get a Snapshot |
 | Busca de gravações | `mediaFileFind.cgi` (`factory.create`, `findFile`, `findNextFile`, `close`, `destroy`) | [A] 4.10.5 Find Media Files |
+| Alertas gravados (por evento) | o mesmo `mediaFileFind.cgi` com `condition.Flags[0]=Event`; o evento de cada item vem em `items[i].Events[0]` (ex.: `VideoMotion`, `VideoBlind`, `VideoLoss`) | [A] 4.10.5 Find Media Files (campos `Flags`/`Events` da condição) |
 | Download | `RPC_Loadfile/<caminho>` | [A] 4.10.13 Download Media File with the File Name |
 | PTZ | `ptz.cgi?action=start\|stop&channel=N&code=...&arg1&arg2&arg3` | [A] 8.1.5 PTZ Control |
 | Ler/gravar configuração | `configManager.cgi?action=getConfig&name=G` / `action=setConfig&G.chave=valor&...` | [A] seções `[Config]` de cada grupo, abaixo |

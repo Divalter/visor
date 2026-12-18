@@ -329,11 +329,20 @@ export interface Trecho {
   caminho: string
   tamanho: number
   tipo?: string
+  evento?: string // código do alarme que gravou o trecho (só nos alertas)
 }
 
 export async function buscar(id: string, canal: number, de: string, ate: string): Promise<Trecho[]> {
   const q = new URLSearchParams({ canal: String(canal), de, ate })
   const r = await pedirJSON<{ trechos: Trecho[] }>('GET', `/api/gravadores/${id}/busca?${q.toString()}`)
+  return r.trechos
+}
+
+// buscarAlertas: só as gravações que um alarme disparou, cada uma com o
+// código do evento em t.evento. Só nos gravadores Intelbras (API HTTP).
+export async function buscarAlertas(id: string, canal: number, de: string, ate: string): Promise<Trecho[]> {
+  const q = new URLSearchParams({ canal: String(canal), de, ate })
+  const r = await pedirJSON<{ trechos: Trecho[] }>('GET', `/api/gravadores/${id}/alertas?${q.toString()}`)
   return r.trechos
 }
 export const baixarTrecho = (id: string, t: Trecho) => pedirJSON<{ id: string }>('POST', `/api/gravadores/${id}/baixar`, t)

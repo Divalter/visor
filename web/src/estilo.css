@@ -754,6 +754,17 @@ button:disabled {
   justify-content: flex-end;
 }
 
+.rotulo-alerta {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+  background: color-mix(in srgb, var(--cor-perigo, #c0392b) 16%, transparent);
+  color: var(--cor-perigo, #c0392b);
+}
+
 /* Configuração do gravador */
 .abas.sub {
   border-bottom: 1px solid var(--borda);

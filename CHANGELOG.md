@@ -1,5 +1,13 @@
 # Mudanças
 
+## Próxima versão
+
+- **Alertas gravados:** aba **Alertas** no gravador (Intelbras) que lista as
+  gravações disparadas por alarme — movimento, obstrução (câmera cega), perda
+  de vídeo e qualquer outro —, com filtro por tipo e por período. Dá para
+  assistir ou baixar cada alerta, como na busca de gravações. Os alertas
+  aparecem quando a câmera grava por detecção (aba Configurar). ADR 0019.
+
 ## 0.14.0 (2026-12-17)
 
 - **Pintar a área de detecção arrastando:** na grade de movimento, dá para

@@ -40,6 +40,7 @@ type Trecho struct {
 	Fim     time.Time
 	Caminho string
 	Dados   []byte
+	Evento  string // código do alarme que gravou o trecho (vazio = gravação comum)
 }
 
 // Gravador fictício.
@@ -293,8 +294,9 @@ func (g *Gravador) busca(w http.ResponseWriter, q map[string][]string) {
 		canal, _ := strconv.Atoi(get("condition.Channel"))
 		de, _ := time.Parse("2006-01-02 15:04:05", get("condition.StartTime"))
 		ate, _ := time.Parse("2006-01-02 15:04:05", get("condition.EndTime"))
+		soEventos := get("condition.Flags[0]") == "Event"
 		for _, t := range g.Trechos {
-			if t.Canal == canal && t.Fim.After(de) && t.Inicio.Before(ate) {
+			if t.Canal == canal && t.Fim.After(de) && t.Inicio.Before(ate) && (!soEventos || t.Evento != "") {
 				b.achados = append(b.achados, t)
 			}
 		}
@@ -312,6 +314,9 @@ func (g *Gravador) busca(w http.ResponseWriter, q map[string][]string) {
 		for i, t := range b.achados[b.pos:fim] {
 			fmt.Fprintf(w, "items[%d].Channel=%d\r\nitems[%d].StartTime=%s\r\nitems[%d].EndTime=%s\r\nitems[%d].FilePath=%s\r\nitems[%d].Length=%d\r\nitems[%d].Type=dav\r\n",
 				i, t.Canal-1, i, t.Inicio.Format("2006-01-02 15:04:05"), i, t.Fim.Format("2006-01-02 15:04:05"), i, t.Caminho, i, len(t.Dados), i)
+			if t.Evento != "" {
+				fmt.Fprintf(w, "items[%d].Events[0]=%s\r\n", i, t.Evento)
+			}
 		}
 		b.pos = fim
 	case "close", "destroy":

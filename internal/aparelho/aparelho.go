@@ -484,6 +484,7 @@ type Trecho struct {
 	Caminho string    `json:"caminho"`
 	Tamanho int64     `json:"tamanho"`
 	Tipo    string    `json:"tipo,omitempty"`
+	Evento  string    `json:"evento,omitempty"` // código do alarme que gravou (só nos alertas)
 }
 
 // horaCGI escreve a hora para a consulta: só o espaço vira %20; o ":" fica
@@ -494,6 +495,17 @@ func horaCGI(t time.Time) string {
 
 // Buscar lista as gravações do canal entre de e ate (hora do gravador).
 func (a *Aparelho) Buscar(ctx context.Context, canal int, de, ate time.Time) ([]Trecho, error) {
+	return a.buscar(ctx, canal, de, ate, false)
+}
+
+// BuscarAlertas lista só as gravações que um evento disparou (movimento,
+// obstrução, perda de vídeo etc.), cada uma com o código do evento em
+// Trecho.Evento. É o mesmo mediaFileFind, com o filtro Flags=Event.
+func (a *Aparelho) BuscarAlertas(ctx context.Context, canal int, de, ate time.Time) ([]Trecho, error) {
+	return a.buscar(ctx, canal, de, ate, true)
+}
+
+func (a *Aparelho) buscar(ctx context.Context, canal int, de, ate time.Time, soEventos bool) ([]Trecho, error) {
 	v, err := a.valores(ctx, "/cgi-bin/mediaFileFind.cgi?action=factory.create")
 	if err != nil {
 		return nil, err
@@ -511,6 +523,11 @@ func (a *Aparelho) Buscar(ctx context.Context, canal int, de, ate time.Time) ([]
 	}()
 	q := fmt.Sprintf("/cgi-bin/mediaFileFind.cgi?action=findFile&object=%s&condition.Channel=%d&condition.StartTime=%s&condition.EndTime=%s&condition.Types[0]=dav",
 		obj, canal, horaCGI(de), horaCGI(ate))
+	if soEventos {
+		// Flags=Event: só o que um alarme gravou (não o contínuo nem o
+		// agendado). O evento vem em items[i].Events[0].
+		q += "&condition.Flags[0]=Event"
+	}
 	if err := a.ok(ctx, q); err != nil {
 		return nil, err
 	}
@@ -523,7 +540,7 @@ func (a *Aparelho) Buscar(ctx context.Context, canal int, de, ate time.Time) ([]
 		n, _ := strconv.Atoi(v["found"])
 		for i := range n {
 			p := fmt.Sprintf("items[%d].", i)
-			t := Trecho{Canal: canal, Caminho: v[p+"FilePath"], Tipo: v[p+"Type"]}
+			t := Trecho{Canal: canal, Caminho: v[p+"FilePath"], Tipo: v[p+"Type"], Evento: v[p+"Events[0]"]}
 			t.Inicio, _ = time.Parse(FormatoHora, v[p+"StartTime"])
 			t.Fim, _ = time.Parse(FormatoHora, v[p+"EndTime"])
 			t.Tamanho, _ = strconv.ParseInt(v[p+"Length"], 10, 64)

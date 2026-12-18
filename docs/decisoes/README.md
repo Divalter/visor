@@ -23,3 +23,5 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0016](0016-informacoes-do-aparelho.md) | Aba "Informações" no cadastro: identificação lida do aparelho (modelo, firmware, série, MAC, codificação por canal), guardada no cofre e relida a cada abertura |
 | [0017](0017-configurar-a-camera.md) | Configurar a câmera pelo gravador: detecção de movimento (sensibilidade, ações, agenda, área 22×18), imagem (`VideoColor`) e alertas (`LossDetect`/`BlindDetect`); só o que mudou, sem senha |
 | [0018](0018-abrir-o-codigo.md) | Abrir o código no GitHub público sob GPL-3.0: revê o uso interno da 0013; importador por JSON genérico, nada de sala limpa a remover |
+| [0019](0019-alertas-gravados.md) | Aba "Alertas": gravações disparadas por alarme (movimento, obstrução, perda…) pelo mesmo mediaFileFind com Flags=Event; só Intelbras |
+| [0020](0020-licenca-tambem-para-uso-fechado.md) | O autor licencia o código também para um sistema fechado onde trabalha; o Visor continua GPL-3.0; só código do autor, contribuição de fora não é levada sem autorização |

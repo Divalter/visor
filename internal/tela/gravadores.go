@@ -150,6 +150,7 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 	m.HandleFunc("GET /api/gravadores/{id}/detalhes", s.handleDetalhes)
 	m.HandleFunc("POST /api/gravadores/{id}/ptz", s.handlePTZ)
 	m.HandleFunc("GET /api/gravadores/{id}/busca", s.handleBusca)
+	m.HandleFunc("GET /api/gravadores/{id}/alertas", s.handleAlertas)
 	m.HandleFunc("POST /api/gravadores/{id}/baixar", s.handleBaixarTrecho)
 	m.HandleFunc("GET /api/aovivo/{fluxo}", s.handleFluxo)
 	m.HandleFunc("POST /api/aovivo/{fluxo}/assistir", s.handleAssistir)
@@ -619,8 +620,22 @@ func horaTela(v string) (time.Time, error) {
 }
 
 func (s *servidor) handleBusca(w http.ResponseWriter, r *http.Request) {
+	s.responderBusca(w, r, false)
+}
+
+// handleAlertas busca só as gravações que um alarme disparou (movimento,
+// obstrução, perda etc.). Só nos gravadores Intelbras (API HTTP).
+func (s *servidor) handleAlertas(w http.ResponseWriter, r *http.Request) {
+	s.responderBusca(w, r, true)
+}
+
+func (s *servidor) responderBusca(w http.ResponseWriter, r *http.Request, soEventos bool) {
 	g, ok := s.pegarGravador(w, r)
 	if !ok {
+		return
+	}
+	if soEventos && (g.EhONVIF() || g.SemCGI) {
+		erroJSON(w, http.StatusBadRequest, "alertas gravados só nos gravadores Intelbras (API HTTP)")
 		return
 	}
 	q := r.URL.Query()
@@ -646,9 +661,12 @@ func (s *servidor) handleBusca(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), limite)
 	defer cancel()
 	var trechos []aparelho.Trecho
-	if g.EhONVIF() {
+	switch {
+	case soEventos:
+		trechos, err = aparelho.Novo(g).BuscarAlertas(ctx, canal, de, ate)
+	case g.EhONVIF():
 		trechos, err = s.buscarONVIF(ctx, g, canal, de, ate)
-	} else {
+	default:
 		trechos, err = aparelho.Novo(g).Buscar(ctx, canal, de, ate)
 	}
 	if err != nil {
