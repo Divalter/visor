@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.15.0 (2026-12-18)
 
 - **Alertas gravados:** aba **Alertas** no gravador (Intelbras) que lista as
   gravações disparadas por alarme — movimento, obstrução (câmera cega), perda
