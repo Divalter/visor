@@ -302,14 +302,28 @@ export interface ListaCifrada {
   cifra: string
 }
 
-export const exportarGravadores = (senha: string) =>
-  pedirJSON<ListaCifrada>('POST', '/api/gravadores/exportar', { senha })
+// Só o que identifica cada gravador de um arquivo cifrado (sem a senha),
+// para escolher quais importar.
+export interface GravadorPrevia {
+  nome: string
+  endereco: string
+  usuario: string
+}
+
+// exportarGravadores: `ids` vazio/omitido exporta todos; senão, só esses.
+export const exportarGravadores = (senha: string, ids?: string[]) =>
+  pedirJSON<ListaCifrada>('POST', '/api/gravadores/exportar', { senha, ids })
 
 export const importar = (gravadores: GravadorImport[]) =>
   pedirJSON<Importacao>('POST', '/api/gravadores/importar', { versao: 1, gravadores })
 
-export const importarCifrado = (env: ListaCifrada, senha: string) =>
-  pedirJSON<Importacao>('POST', '/api/gravadores/importar', { ...env, senha })
+// previaImportacao decifra o arquivo e lista quem há (sem senha), para escolher.
+export const previaImportacao = (env: ListaCifrada, senha: string) =>
+  pedirJSON<{ gravadores: GravadorPrevia[] }>('POST', '/api/gravadores/importar/previa', { ...env, senha })
+
+// importarCifrado: `indices` vazio/omitido importa todos; senão, só essas posições.
+export const importarCifrado = (env: ListaCifrada, senha: string, indices?: number[]) =>
+  pedirJSON<Importacao>('POST', '/api/gravadores/importar', { ...env, senha, indices })
 export const importacao = () => pedirJSON<Importacao>('GET', '/api/gravadores/importar')
 export const pararImportacao = () => pedirJSON<Importacao>('POST', '/api/gravadores/importar/parar')
 

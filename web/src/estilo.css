@@ -2247,6 +2247,38 @@ div.quadro {
   height: 10px;
   margin: 4px 0 12px;
 }
+
+.lista-selecao {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--borda, #d0d0d0);
+  border-radius: 8px;
+  margin: 8px 0 12px;
+}
+.lista-selecao ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.item-selecao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+.item-selecao.cabeca {
+  position: sticky;
+  top: 0;
+  background: var(--fundo-cartao, #fff);
+  border-bottom: 1px solid var(--borda, #d0d0d0);
+}
+.lista-selecao li + li .item-selecao {
+  border-top: 1px solid color-mix(in srgb, var(--borda, #d0d0d0) 55%, transparent);
+}
+.item-selecao input {
+  flex: none;
+}
 .resumo-importar {
   list-style: none;
   padding: 0;

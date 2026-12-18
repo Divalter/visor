@@ -1,10 +1,18 @@
 # Importar a lista de gravadores
 
 O Visor importa muitos gravadores de uma vez a partir de um arquivo
-**JSON** (botão **Importar lista** na aba Gravadores). Cada gravador é
-conferido no aparelho como no cadastro normal — uma tentativa só de login,
-para não bloquear o usuário — e, se passar, vai para o cofre cifrado. Os
-que falharem aparecem no relatório, separados por motivo.
+**JSON** (botão **Importar lista** na aba Gravadores). Depois de ler o
+arquivo, o Visor mostra a lista para você **marcar quais importar** (com um
+"Selecionar todos"). Cada escolhido é conferido no aparelho como no
+cadastro normal — uma tentativa só de login, para não bloquear o usuário —
+e, se passar, vai para o cofre cifrado. Os que falharem aparecem no
+relatório, separados por motivo.
+
+Com um arquivo **cifrado** (exportado pelo Visor), a tela pede a senha e
+mostra só **nome e endereço** de cada gravador para você escolher — a
+**senha nunca sai do servidor**: a decifragem e a importação acontecem lá,
+e a prévia devolve apenas o que identifica cada um. A exportação também
+deixa escolher **quais gravadores** levar no arquivo.
 
 Por que não o arquivo do SIM Play: a exportação dele é um ZIP cifrado cuja
 senha é a que você digita **mais um segredo embutido no programa** (ver

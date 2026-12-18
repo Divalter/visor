@@ -167,3 +167,68 @@ func TestImportarListaGrande(t *testing.T) {
 	}
 	esperarImportacao(t, c)
 }
+
+// Importar e exportar só os selecionados; a prévia do arquivo cifrado
+// mostra quem há sem devolver a senha.
+func TestImportarExportarSelecao(t *testing.T) {
+	antes := cofre.Iteracoes
+	cofre.Iteracoes = 1000
+	t.Cleanup(func() { cofre.Iteracoes = antes })
+	esperaAntes := esperaImportacao
+	esperaImportacao = 3 * time.Second
+	t.Cleanup(func() { esperaImportacao = esperaAntes })
+
+	_, portaHTTP, portaRTSP := gravadorFalso(t)
+	c, _ := subir(t)
+	if res, b := c.postar("/api/cofre/criar", map[string]string{"senha": "senha-mestra-1"}); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("criar cofre: %d %s", res.StatusCode, b)
+	}
+
+	// Dois na lista, mas seleciona só o índice 0 (Loja A, no ar).
+	lista := map[string]any{"versao": 1, "indices": []int{0}, "gravadores": []map[string]any{
+		{"nome": "Loja A", "endereco": "127.0.0.1", "portaHttp": portaHTTP, "portaRtsp": portaRTSP, "usuario": "admin", "senha": "certa"},
+		{"nome": "Loja B", "endereco": "127.0.0.2", "portaHttp": portaHTTP, "portaRtsp": portaRTSP, "usuario": "admin", "senha": "certa"},
+	}}
+	if res, b := c.postar("/api/gravadores/importar", lista); res.StatusCode != http.StatusOK {
+		t.Fatalf("importar seleção: %d %s", res.StatusCode, b)
+	}
+	prog := esperarImportacao(t, c)
+	if prog.Total != 1 || len(prog.Resultado) != 1 || prog.Resultado[0].Endereco != "127.0.0.1" {
+		t.Fatalf("só o índice 0 deveria importar: %+v", prog)
+	}
+	e := c.estado()
+	if len(e.Gravadores) != 1 || e.Gravadores[0].Nome != "Loja A" {
+		t.Fatalf("cofre após a seleção: %+v", e.Gravadores)
+	}
+	idA := e.Gravadores[0].ID
+
+	// Exportar só o selecionado e conferir pela prévia (sem senha).
+	res, b := c.postar("/api/gravadores/exportar", map[string]any{"senha": "senha-do-arquivo-1", "ids": []string{idA}})
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("exportar seleção: %d %s", res.StatusCode, b)
+	}
+	var env map[string]any
+	if err := json.Unmarshal(b, &env); err != nil {
+		t.Fatalf("envelope: %s", b)
+	}
+	env["senha"] = "senha-do-arquivo-1"
+	resP, bP := c.postar("/api/gravadores/importar/previa", env)
+	if resP.StatusCode != http.StatusOK {
+		t.Fatalf("prévia: %d %s", resP.StatusCode, bP)
+	}
+	if strings.Contains(string(bP), "certa") || strings.Contains(string(bP), "senha") {
+		t.Fatalf("a prévia não pode trazer senha: %s", bP)
+	}
+	var previa struct{ Gravadores []map[string]string }
+	if err := json.Unmarshal(bP, &previa); err != nil {
+		t.Fatalf("prévia json: %s", bP)
+	}
+	if len(previa.Gravadores) != 1 || previa.Gravadores[0]["nome"] != "Loja A" || previa.Gravadores[0]["endereco"] != "127.0.0.1" {
+		t.Fatalf("prévia inesperada: %+v", previa.Gravadores)
+	}
+
+	// Exportar com id que não existe: nada a exportar → 400.
+	if res, _ := c.postar("/api/gravadores/exportar", map[string]any{"senha": "senha-do-arquivo-1", "ids": []string{"nao-existe"}}); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("exportar seleção vazia deveria dar 400: %d", res.StatusCode)
+	}
+}

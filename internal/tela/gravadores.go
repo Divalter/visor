@@ -164,6 +164,7 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 	m.HandleFunc("GET /api/rede/varredura", s.handleVarredura)
 	m.HandleFunc("POST /api/rede/varredura/parar", s.handlePararVarredura)
 	m.HandleFunc("POST /api/gravadores/importar", s.handleImportar)
+	m.HandleFunc("POST /api/gravadores/importar/previa", s.handlePreviaImportacao)
 	m.HandleFunc("GET /api/gravadores/importar", s.handleImportacao)
 	m.HandleFunc("POST /api/gravadores/importar/parar", s.handlePararImportacao)
 	m.HandleFunc("POST /api/gravadores/exportar", s.handleExportar)

@@ -7,6 +7,10 @@
   de vídeo e qualquer outro —, com filtro por tipo e por período. Dá para
   assistir ou baixar cada alerta, como na busca de gravações. Os alertas
   aparecem quando a câmera grava por detecção (aba Configurar). ADR 0019.
+- **Escolher o que importar/exportar:** ao importar ou exportar a lista de
+  gravadores, agora dá para marcar quais, com um **"Selecionar todos"**. Ao
+  importar um arquivo cifrado, o Visor mostra a lista (nome e endereço) para
+  escolher — **sem nunca expor a senha**, que não sai do servidor.
 
 ## 0.14.0 (2026-12-17)
 

@@ -286,21 +286,60 @@ export default function Descoberta({ estado, abrir }: { estado: EstadoTela; abri
       )}
       {importando && (
         <Modal titulo="Importar e exportar gravadores" fechar={() => setImportando(false)}>
-          <PainelImportar fechar={() => setImportando(false)} />
+          <PainelImportar fechar={() => setImportando(false)} gravadores={estado.gravadores} />
         </Modal>
       )}
     </div>
   )
 }
 
+type ItemSelecao = { chave: string; nome: string; endereco: string }
+
+// ListaSelecao: caixas de marcar com "Selecionar todos", para escolher quais
+// gravadores importar ou exportar.
+function ListaSelecao({ itens, sel, mudar }: { itens: ItemSelecao[]; sel: Set<string>; mudar: (s: Set<string>) => void }) {
+  const todos = itens.length > 0 && itens.every((i) => sel.has(i.chave))
+  const alternar = (chave: string) => {
+    const n = new Set(sel)
+    if (n.has(chave)) n.delete(chave)
+    else n.add(chave)
+    mudar(n)
+  }
+  return (
+    <div className="lista-selecao">
+      <label className="item-selecao cabeca">
+        <input type="checkbox" checked={todos} onChange={(e) => mudar(e.target.checked ? new Set(itens.map((i) => i.chave)) : new Set())} />
+        <span>
+          <strong>Selecionar todos</strong> <span className="fraco">({sel.size}/{itens.length})</span>
+        </span>
+      </label>
+      <ul>
+        {itens.map((i) => (
+          <li key={i.chave}>
+            <label className="item-selecao">
+              <input type="checkbox" checked={sel.has(i.chave)} onChange={() => alternar(i.chave)} />
+              <span>
+                {i.nome || '(sem nome)'} <span className="fraco">· {i.endereco}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 // PainelImportar lê um arquivo JSON com a lista de gravadores e importa em
-// lote, mostrando o progresso e, no fim, o relatório por situação.
-function PainelImportar({ fechar }: { fechar: () => void }) {
+// lote (escolhendo quais), e exporta os selecionados num arquivo cifrado.
+export function PainelImportar({ fechar, gravadores }: { fechar: () => void; gravadores: Gravador[] }) {
   const [erro, setErro] = useState('')
   const [prog, setProg] = useState<api.Importacao | null>(null)
   const [enviando, setEnviando] = useState(false)
-  const [modo, setModo] = useState<'menu' | 'exportar' | 'cifrado'>('menu')
+  const [modo, setModo] = useState<'menu' | 'exportar' | 'cifrado' | 'selecionar'>('menu')
   const [cifrado, setCifrado] = useState<api.ListaCifrada | null>(null)
+  const [plainList, setPlainList] = useState<api.GravadorImport[] | null>(null)
+  const [itens, setItens] = useState<ItemSelecao[]>([])
+  const [sel, setSel] = useState<Set<string>>(new Set())
   const [senha, setSenha] = useState('')
   const [repetir, setRepetir] = useState('')
   const rodando = prog?.rodando ?? false
@@ -316,6 +355,9 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
   const voltar = () => {
     setModo('menu')
     setCifrado(null)
+    setPlainList(null)
+    setItens([])
+    setSel(new Set())
     setSenha('')
     setRepetir('')
     setErro('')
@@ -337,7 +379,11 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
       }
       const lista = dados.gravadores
       if (!Array.isArray(lista) || lista.length === 0) throw new Error('O arquivo não tem a lista "gravadores".')
-      setProg(await api.importar(lista))
+      setPlainList(lista)
+      const its = lista.map((grav, i) => ({ chave: String(i), nome: grav.nome, endereco: grav.endereco }))
+      setItens(its)
+      setSel(new Set(its.map((i) => i.chave)))
+      setModo('selecionar')
     } catch (err) {
       setErro(err instanceof SyntaxError ? 'O arquivo não é um JSON válido.' : (err as Error).message)
     } finally {
@@ -345,12 +391,18 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
     }
   }
 
-  const importarCifrado = async () => {
+  // Decifra e mostra a lista (sem senha) para escolher quais importar.
+  const abrirCifrado = async () => {
     if (!cifrado) return
     setErro('')
     setEnviando(true)
     try {
-      setProg(await api.importarCifrado(cifrado, senha))
+      const r = await api.previaImportacao(cifrado, senha)
+      if (r.gravadores.length === 0) throw new Error('O arquivo não tem gravadores.')
+      const its = r.gravadores.map((grav, i) => ({ chave: String(i), nome: grav.nome, endereco: grav.endereco }))
+      setItens(its)
+      setSel(new Set(its.map((i) => i.chave)))
+      setModo('selecionar')
     } catch (err) {
       setErro((err as Error).message)
     } finally {
@@ -358,8 +410,37 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
     }
   }
 
+  // Importa só os índices marcados (lista em claro ou arquivo cifrado).
+  const confirmarImport = async () => {
+    const indices = itens.map((_, n) => n).filter((n) => sel.has(String(n)))
+    if (indices.length === 0) {
+      setErro('Selecione ao menos um gravador.')
+      return
+    }
+    setErro('')
+    setEnviando(true)
+    try {
+      if (cifrado) setProg(await api.importarCifrado(cifrado, senha, indices))
+      else if (plainList) setProg(await api.importar(indices.map((n) => plainList[n])))
+    } catch (err) {
+      setErro((err as Error).message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const abrirExportar = () => {
+    setItens(gravadores.map((grav) => ({ chave: grav.id, nome: grav.nome, endereco: grav.endereco })))
+    setSel(new Set(gravadores.map((grav) => grav.id)))
+    setModo('exportar')
+  }
+
   const exportar = async () => {
     setErro('')
+    if (sel.size === 0) {
+      setErro('Selecione ao menos um gravador para exportar.')
+      return
+    }
     if (senha.length < 10) {
       setErro('A senha precisa ter pelo menos 10 caracteres.')
       return
@@ -370,7 +451,7 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
     }
     setEnviando(true)
     try {
-      const env = await api.exportarGravadores(senha)
+      const env = await api.exportarGravadores(senha, [...sel])
       const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -415,7 +496,7 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
               <IconeImportar /> Escolher arquivo…
               <input type="file" accept=".json,application/json" onChange={(e) => void escolher(e)} hidden disabled={enviando} />
             </label>
-            <button type="button" className="secundario com-icone" onClick={() => setModo('exportar')}>
+            <button type="button" className="secundario com-icone" onClick={abrirExportar} disabled={gravadores.length === 0}>
               <IconeExportar /> Exportar os atuais
             </button>
           </div>
@@ -429,7 +510,8 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
             void exportar()
           }}
         >
-          <p>Escolha uma senha para cifrar o arquivo. Guarde-a: sem ela, o arquivo não abre em outro Visor.</p>
+          <p>Escolha quais gravadores exportar e uma senha para cifrar o arquivo. Guarde a senha: sem ela, o arquivo não abre em outro Visor.</p>
+          <ListaSelecao itens={itens} sel={sel} mudar={setSel} />
           <label className="campo">
             Senha do arquivo
             <input type="password" value={senha} autoFocus onChange={(e) => setSenha(e.target.value)} />
@@ -439,8 +521,8 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
             <input type="password" value={repetir} onChange={(e) => setRepetir(e.target.value)} />
           </label>
           <div className="acoes">
-            <button type="submit" className="com-icone" disabled={enviando}>
-              <IconeExportar /> {enviando ? 'Cifrando…' : 'Baixar cifrado'}
+            <button type="submit" className="com-icone" disabled={enviando || sel.size === 0}>
+              <IconeExportar /> {enviando ? 'Cifrando…' : `Baixar ${sel.size} cifrado${sel.size === 1 ? '' : 's'}`}
             </button>
             <button type="button" className="secundario" onClick={voltar}>
               Voltar
@@ -452,23 +534,37 @@ function PainelImportar({ fechar }: { fechar: () => void }) {
         <form
           onSubmit={(e) => {
             e.preventDefault()
-            void importarCifrado()
+            void abrirCifrado()
           }}
         >
-          <p>Este arquivo é cifrado. Informe a senha usada na exportação.</p>
+          <p>Este arquivo é cifrado. Informe a senha usada na exportação para ver quais gravadores há.</p>
           <label className="campo">
             Senha do arquivo
             <input type="password" value={senha} autoFocus onChange={(e) => setSenha(e.target.value)} />
           </label>
           <div className="acoes">
             <button type="submit" className="com-icone" disabled={enviando || !senha}>
-              <IconeImportar /> {enviando ? 'Abrindo…' : 'Importar'}
+              <IconeImportar /> {enviando ? 'Abrindo…' : 'Continuar'}
             </button>
             <button type="button" className="secundario" onClick={voltar}>
               Voltar
             </button>
           </div>
         </form>
+      )}
+      {!prog && modo === 'selecionar' && (
+        <>
+          <p>Escolha quais gravadores importar. Cada um é conferido no aparelho (uma tentativa só) e vai para o cofre.</p>
+          <ListaSelecao itens={itens} sel={sel} mudar={setSel} />
+          <div className="acoes">
+            <button type="button" className="com-icone" disabled={enviando || sel.size === 0} onClick={() => void confirmarImport()}>
+              <IconeImportar /> {enviando ? 'Importando…' : `Importar ${sel.size}`}
+            </button>
+            <button type="button" className="secundario" onClick={voltar}>
+              Voltar
+            </button>
+          </div>
+        </>
       )}
       {prog && (
         <>

@@ -75,6 +75,7 @@ func (s *servidor) handleImportar(w http.ResponseWriter, r *http.Request) {
 		Nonce      string           `json:"nonce"`
 		Cifra      string           `json:"cifra"`
 		Gravadores []gravadorImport `json:"gravadores"`
+		Indices    []int            `json:"indices"` // seleção: posições a importar (nil = todos)
 	}
 	// Listas grandes (centenas de gravadores, ou cifradas) passam de 64 KiB.
 	if !lerJSONLimite(w, r, &corpo, 16<<20) {
@@ -93,6 +94,16 @@ func (s *servidor) handleImportar(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		corpo.Gravadores = gravs
+	}
+	// Seleção: se vier "indices", importa só esses (posições na lista mostrada).
+	if corpo.Indices != nil {
+		sel := make([]gravadorImport, 0, len(corpo.Indices))
+		for _, i := range corpo.Indices {
+			if i >= 0 && i < len(corpo.Gravadores) {
+				sel = append(sel, corpo.Gravadores[i])
+			}
+		}
+		corpo.Gravadores = sel
 	}
 	if len(corpo.Gravadores) == 0 {
 		erroJSON(w, http.StatusBadRequest, "o arquivo não tem gravadores")
@@ -126,6 +137,48 @@ func (s *servidor) handleImportar(w http.ResponseWriter, r *http.Request) {
 		s.avisar()
 	}()
 	s.handleImportacao(w, r)
+}
+
+// handlePreviaImportacao decifra um arquivo cifrado e devolve só o que
+// identifica cada gravador (nome, endereço, usuário) — nunca a senha —,
+// para a pessoa escolher quais importar antes de importar de fato.
+func (s *servidor) handlePreviaImportacao(w http.ResponseWriter, r *http.Request) {
+	if s.grav.aberto() == nil {
+		erroJSON(w, http.StatusConflict, "abra o cofre primeiro")
+		return
+	}
+	var corpo struct {
+		Formato string `json:"formato"`
+		Senha   string `json:"senha"`
+		Iter    int    `json:"iter"`
+		Sal     string `json:"sal"`
+		Nonce   string `json:"nonce"`
+		Cifra   string `json:"cifra"`
+	}
+	if !lerJSONLimite(w, r, &corpo, 16<<20) {
+		return
+	}
+	if corpo.Formato != formatoListaCifrada {
+		erroJSON(w, http.StatusBadRequest, "o arquivo não é uma lista cifrada do Visor")
+		return
+	}
+	if corpo.Senha == "" {
+		erroJSON(w, http.StatusBadRequest, "informe a senha da exportação")
+		return
+	}
+	gravs, err := decifrarLista(corpo.Senha, listaCifrada{
+		Formato: corpo.Formato, Iter: corpo.Iter, Sal: corpo.Sal, Nonce: corpo.Nonce, Cifra: corpo.Cifra,
+	})
+	if err != nil {
+		erroJSON(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	// Só os campos que identificam; a senha nunca sai do servidor.
+	tipo := make([]map[string]string, len(gravs))
+	for i, g := range gravs {
+		tipo[i] = map[string]string{"nome": g.Nome, "endereco": g.Endereco, "usuario": g.Usuario}
+	}
+	escreverJSON(w, http.StatusOK, map[string]any{"gravadores": tipo})
 }
 
 // importar confere e cadastra os gravadores em paralelo.
@@ -284,7 +337,8 @@ func (s *servidor) handleExportar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var corpo struct {
-		Senha string `json:"senha"`
+		Senha string   `json:"senha"`
+		IDs   []string `json:"ids"` // seleção: só esses gravadores (vazio = todos)
 	}
 	if !lerJSON(w, r, &corpo) {
 		return
@@ -293,12 +347,23 @@ func (s *servidor) handleExportar(w http.ResponseWriter, r *http.Request) {
 		erroJSON(w, http.StatusBadRequest, cofre.ErrSenhaCurta.Error())
 		return
 	}
+	sel := map[string]bool{}
+	for _, id := range corpo.IDs {
+		sel[id] = true
+	}
 	lista := make([]gravadorImport, 0)
 	for _, g := range c.Gravadores() {
+		if len(corpo.IDs) > 0 && !sel[g.ID] {
+			continue
+		}
 		lista = append(lista, gravadorImport{
 			Nome: g.Nome, Endereco: g.Endereco, PortaHTTP: g.PortaHTTP, PortaRTSP: g.PortaRTSP,
 			Usuario: g.Usuario, Senha: g.Senha, Modelo: g.Modelo, Protocolo: g.Protocolo, Seguro: g.Seguro,
 		})
+	}
+	if len(corpo.IDs) > 0 && len(lista) == 0 {
+		erroJSON(w, http.StatusBadRequest, "selecione ao menos um gravador para exportar")
+		return
 	}
 	env, err := cifrarLista(corpo.Senha, lista)
 	if err != nil {
