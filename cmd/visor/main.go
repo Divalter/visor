@@ -326,13 +326,15 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 	janela := fs.Bool("janela", true, "abrir em janela própria (modo app); --janela=false usa o navegador padrão")
 	arqCofre := fs.String("cofre", "", "arquivo do cofre dos gravadores")
 	gravacoes := fs.String("gravacoes", "", "pasta dos trechos gravados ao vivo")
+	demo := fs.Bool("demo", false, "modo demonstração: gravadores fictícios, para capturas de tela")
 	usar(fs, errOut, false,
-		"Abre a interface gráfica (ao vivo, PTZ, busca e download de gravações,\narquivos .dav), só neste computador (127.0.0.1). Sem um navegador Chromium,\nabre no navegador padrão. Fechar a janela encerra o Visor.",
+		"Abre a interface gráfica (ao vivo, PTZ, busca e download de gravações,\narquivos .dav), só neste computador (127.0.0.1). Sem um navegador Chromium,\nabre no navegador padrão. Fechar a janela encerra o Visor.\n\n--demo sobe gravadores fictícios (dados inventados, nada real nem na rede)\ne já entra no app: serve para tirar prints da interface sem expor nada.",
 		"visor abrir [--porta N] [--janela=false] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]",
 		"visor abrir",
 		"visor abrir gravacao.dav",
 		"visor abrir --janela=false        # usa o navegador padrão",
-		"visor abrir --sem-navegador       # só imprime o endereço")
+		"visor abrir --sem-navegador       # só imprime o endereço",
+		"visor abrir --demo                # dados fictícios, para capturas de tela")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -348,7 +350,7 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 	}
 
 	var app *exec.Cmd
-	err := tela.Servir(ctx, tela.Opcoes{
+	op := tela.Opcoes{
 		Endereco:       fmt.Sprintf("127.0.0.1:%d", *porta),
 		Arquivos:       fs.Args(),
 		Cofre:          *arqCofre,
@@ -380,7 +382,16 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 			fmt.Fprintf(out, "Tela do Visor aberta. Se o navegador não abrir sozinho, use este endereço (vale uma vez):\n  %s\nPara encerrar: Ctrl+C ou o botão \"Fechar o Visor\".\n", u)
 			abrirNavegador(u, errOut)
 		},
-	})
+	}
+	if *demo {
+		limpar, err := prepararDemo(&op, errOut)
+		if err != nil {
+			fmt.Fprintln(errOut, "não consegui preparar o modo demo:", err)
+			return 1
+		}
+		defer limpar()
+	}
+	err := tela.Servir(ctx, op)
 	// Ctrl+C ou o botão "Fechar o Visor" também fecham a janela do app.
 	encerrarApp(app)
 	if err != nil {

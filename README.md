@@ -92,6 +92,11 @@ antes.
 - Ctrl+C no terminal;
 - ou ela desliga sozinha depois de 30 min sem uso.
 
+**Demonstração:** `visor abrir --demo` sobe gravadores fictícios (vídeo
+sintético, gravações e alertas inventados) e já entra no app, sem cadastrar
+nada. Serve para conhecer a interface ou tirar capturas de tela sem expor
+nada real — tudo roda em `127.0.0.1` e some ao fechar.
+
 ## Gravadores
 
 Na aba **Gravadores** da tela:

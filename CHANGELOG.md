@@ -1,5 +1,13 @@
 # Mudanças
 
+## Próxima versão
+
+- **Modo demonstração (`visor abrir --demo`):** sobe gravadores fictícios
+  (Matriz, Loja Centro, Depósito) com vídeo sintético, gravações e alertas, e
+  já entra no app com um cofre temporário destrancado. Serve para tirar prints
+  da interface sem expor nada real (IPs, nomes, câmeras, senhas) — tudo roda em
+  `127.0.0.1` e é apagado ao sair. ADR 0024.
+
 ## 0.17.0 (2026-12-19)
 
 - **Resetar o cofre (senha-mestra perdida):** se você esquecer a senha mestra,

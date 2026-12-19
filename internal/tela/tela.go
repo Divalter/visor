@@ -46,8 +46,11 @@ type Opcoes struct {
 	Cofre string
 	// PastaGravacoes recebe os trechos gravados ao vivo ("" = ~/Vídeos/visor).
 	PastaGravacoes string
-	Pronto         func(url string)
-	Log            io.Writer
+	// CofreAberto, se definido, é um cofre já destrancado para a tela usar de
+	// cara (modo demonstração): entra direto no app, sem pedir a senha-mestra.
+	CofreAberto *cofre.Cofre
+	Pronto      func(url string)
+	Log         io.Writer
 }
 
 // Estados de um arquivo na tela.
@@ -169,6 +172,9 @@ func Servir(ctx context.Context, op Opcoes) error {
 		assets: assets, ctx: ctx,
 	}
 	s.grav = &parteGravadores{caminhoCofre: op.Cofre, pastaGrav: op.PastaGravacoes, fluxos: map[string]*aovivo.Fluxo{}}
+	if op.CofreAberto != nil {
+		s.grav.cofre = op.CofreAberto // modo demo: já entra destrancado
+	}
 	s.grav.gerente = aovivo.Novo(s.grav.resolver)
 	s.grav.gerente.ONVIF = s.reproducaoONVIF
 	defer s.grav.fechar()
