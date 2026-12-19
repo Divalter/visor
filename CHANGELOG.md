@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.16.0 (2026-12-19)
 
 - **CLI de automação dos gravadores:** novos subcomandos para scripts e
   `cron` (gravadores Intelbras, API HTTP), com `--json` em quase tudo:
