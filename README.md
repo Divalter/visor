@@ -21,6 +21,35 @@ mandar nada para fora do computador.
 > isso, continua valendo o programa do fabricante (ver
 > [ADR 0001](docs/decisoes/0001-sala-limpa-e-escopo.md)).
 
+## Baixar
+
+Binário pronto (um arquivo só, sem instalar nada), na página de versões:
+
+**→ [github.com/Divalter/visor/releases/latest](https://github.com/Divalter/visor/releases/latest)**
+
+| Arquivo | Para |
+| --- | --- |
+| `visor-linux-amd64` | Linux PC/servidor (x86-64) |
+| `visor-linux-arm64` | Linux ARM (Raspberry Pi 64-bit e afins) |
+| `visor-windows-amd64.exe` | Windows 64-bit |
+
+No Linux (troque `amd64` por `arm64` se for o caso):
+
+```sh
+base=https://github.com/Divalter/visor/releases/latest/download
+curl -LO $base/visor-linux-amd64
+curl -LO $base/SHA256SUMS
+
+sha256sum --ignore-missing -c SHA256SUMS   # confere a integridade (opcional)
+
+chmod +x visor-linux-amd64
+sudo mv visor-linux-amd64 /usr/local/bin/visor
+visor versao
+```
+
+Quem usa Ansible pode instalar em lote pela role `visor`. Para compilar do
+código, veja [Compilar](#compilar).
+
 ## Uso
 
 ```sh
@@ -154,6 +183,63 @@ visor gravacoes --gravador "Loja Centro" --canal 1 --json
 
 As senhas de configuração são sempre ocultadas na saída, e o
 `config gravar` recusa campos de senha (use a tela para isso).
+
+### Exemplos de saída
+
+Dados fictícios, só para mostrar o formato.
+
+```console
+$ visor descobrir --rede 192.168.1.0/24
+192.168.1.10	portas [80 554]	Login to NVD1408
+192.168.1.23	portas [80 554]	Login to MHDX1116
+
+$ visor identificar 192.168.1.10 --usuario admin
+Endereço:   192.168.1.10
+Modelo:     NVD 1408
+Fabricante: Intelbras
+Firmware:   4.000.0000000.5
+Série:      ABC1234567
+Relógio:    2026-12-18 08:00:00 (-92s em relação a este computador)
+Câmeras:    4
+
+$ visor canais 192.168.1.10 --usuario admin
+ 1	Entrada
+ 2	Estacionamento
+ 3	Caixa
+ 4	Estoque
+
+$ visor gravacoes 192.168.1.10 --usuario admin --canal 1 --de 24h
+2026-12-18 08:00:00	5m0s	/mnt/dvr/2026-12-18/001/dav/08.00.00-08.05.00.dav
+2026-12-18 08:05:00	5m0s	/mnt/dvr/2026-12-18/001/dav/08.05.00-08.10.00.dav
+
+$ visor alertas 192.168.1.10 --usuario admin --canal 1 --de 24h
+2026-12-18 08:42:00	1m0s	/mnt/dvr/2026-12-18/001/dav/08.42.00-08.43.00.dav	VideoMotion
+```
+
+Com `--json`, a saída vira dado de máquina (bom para `jq`, scripts, etc.):
+
+```console
+$ visor gravacoes 192.168.1.10 --usuario admin --canal 1 --de 24h --json
+[
+  {
+    "canal": 1,
+    "inicio": "2026-12-18T08:00:00Z",
+    "fim": "2026-12-18T08:05:00Z",
+    "caminho": "/mnt/dvr/2026-12-18/001/dav/08.00.00-08.05.00.dav",
+    "tamanho": 5242880,
+    "tipo": "dav"
+  },
+  {
+    "canal": 1,
+    "inicio": "2026-12-18T08:42:00Z",
+    "fim": "2026-12-18T08:43:00Z",
+    "caminho": "/mnt/dvr/2026-12-18/001/dav/08.42.00-08.43.00.dav",
+    "tamanho": 1048576,
+    "tipo": "dav",
+    "evento": "VideoMotion"
+  }
+]
+```
 
 ## Windows
 

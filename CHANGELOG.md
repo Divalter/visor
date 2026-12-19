@@ -1,5 +1,11 @@
 # Mudanças
 
+## Próxima versão
+
+- **README:** seção **Baixar** com o binário pronto (Linux amd64/arm64 e
+  Windows) pela página de releases e conferência por SHA256, e **exemplos de
+  saída** dos comandos de automação (com dados fictícios).
+
 ## 0.16.0 (2026-12-19)
 
 - **CLI de automação dos gravadores:** novos subcomandos para scripts e
