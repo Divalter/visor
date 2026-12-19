@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.17.0 (2026-12-19)
 
 - **Resetar o cofre (senha-mestra perdida):** se você esquecer a senha mestra,
   o Visor não trava mais. Na tela de abrir o cofre há **"Esqueci a senha
