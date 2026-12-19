@@ -125,6 +125,10 @@ senha **nunca** vai em opção: vem de `VISOR_SENHA` (ad-hoc) ou
 `VISOR_COFRE_SENHA` (pelo cofre), ou é perguntada sem eco
 ([ADR 0022](docs/decisoes/0022-cli-de-automacao.md)).
 
+Cada comando tem ajuda própria, com opções e exemplos: `visor COMANDO -h`
+(ex.: `visor ptz -h`). `visor` sem argumentos mostra a visão geral e um
+"comece assim".
+
 ```sh
 # Descobrir gravadores na rede (ou ONVIF por multicast, sem --rede)
 visor descobrir --rede 192.168.1.0/24 --json

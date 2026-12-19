@@ -8,7 +8,9 @@
   `foto`, `ptz`, `config ler`/`gravar`, `hora` e `reiniciar`. O gravador vem
   do endereço (com `--usuario`) ou de `--gravador NOME` no cofre; a senha
   **nunca** vai em opção — vem de `VISOR_SENHA`/`VISOR_COFRE_SENHA` ou é
-  perguntada sem eco. Senhas são ocultadas na saída. ADR 0022.
+  perguntada sem eco. Senhas são ocultadas na saída. Cada comando tem ajuda
+  própria com exemplos (`visor COMANDO -h`) e, ao errar uma opção
+  obrigatória, mostra essa ajuda. ADR 0022.
 
 ## 0.15.0 (2026-12-18)
 

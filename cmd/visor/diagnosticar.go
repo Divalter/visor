@@ -39,6 +39,12 @@ func cmdDiagnosticar(ctx context.Context, args []string, in io.Reader, out, errO
 	cameras := fs.Bool("cameras", false, "listar as câmeras IP ligadas ao NVR (getCameraAll) e o estado online de cada uma (getCameraState); a senha de cada câmera é ocultada")
 	configCam := fs.Bool("config-camera", false, "ler a configuração da câmera do canal (MotionDetect, VideoColor, LossDetect, BlindDetect) para conferir os campos; só leitura, não grava nada")
 	configCamEscrita := fs.Bool("config-camera-escrita", false, "ensaio de ESCRITA idempotente: grava a sensibilidade do movimento com o mesmo valor lido, para provar que o setConfig é aceito sem mudar a configuração")
+	usar(fs, errOut, true,
+		"Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um relatório\nsem a senha. Bom para descobrir por que o cadastro não conecta.",
+		"visor diagnosticar [opções] [--sem-login | --legado | --onvif] ENDEREÇO",
+		"VISOR_SENHA=... visor diagnosticar 192.168.1.10 --usuario admin",
+		"visor diagnosticar 192.168.1.10 --sem-login     # sem senha, só como atende",
+		"VISOR_SENHA=... visor diagnosticar 192.168.1.10 --onvif --usuario admin")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

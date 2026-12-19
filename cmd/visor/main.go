@@ -28,78 +28,49 @@ import (
 
 var versao = "dev"
 
-const ajuda = `visor: câmeras e gravações dos gravadores (DVR/NVR) no Linux, e
-vídeos .dav.
+const ajuda = `visor — câmeras, gravações e automação dos gravadores (DVR/NVR) no Linux,
+e leitor/conversor de vídeos .dav.
 
-Uso:
-  visor info [--json] ARQUIVO.dav...
-      Mostra canais, codec, resolução, início, fim, duração, áudio e buracos.
+Detalhes e exemplos de cada comando:  visor COMANDO -h   (ex.: visor ptz -h)
 
-  visor converter [-o PASTA] [--audio] ARQUIVO.dav...
-      Gera um MP4 por canal (ARQUIVO-c1.mp4, ...). Com --audio, o áudio
-      G.711/PCM sai num .wav ao lado (o MP4 só leva áudio AAC).
+COMECE ASSIM (automação de um gravador):
+  export VISOR_SENHA='sua-senha'              # a senha nunca vai em opção
+  visor descobrir --rede 192.168.1.0/24       # ache os gravadores na rede
+  visor identificar 192.168.1.10 --usuario admin
+  visor gravacoes  192.168.1.10 --usuario admin --canal 1 --de 24h
+  visor baixar     192.168.1.10 --usuario admin --caminho CAMINHO -o a.dav
 
-  visor abrir [--porta N] [--janela=false] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]
-      Abre o Visor numa janela própria (modo app), só neste computador
-      (127.0.0.1): gravadores (ao vivo, PTZ, busca e download de gravações) e
-      arquivos .dav. Fechar a janela encerra o Visor. Se não houver um
-      navegador Chromium (Chrome, Chromium, Edge…) instalado, abre no
-      navegador padrão em vez da janela.
-      --janela=false: usa sempre o navegador padrão, não a janela própria.
-      --sem-navegador: não abre nada, só imprime o endereço.
-      --cofre: arquivo cifrado dos gravadores (padrão ~/.local/share/visor/cofre;
-      no Windows, %LOCALAPPDATA%\visor\cofre).
-      --gravacoes: onde salvar os trechos gravados ao vivo (padrão ~/Vídeos/visor).
+A SENHA: nunca em opção (apareceria no "ps", no histórico e nos logs). Vem de
+VISOR_SENHA (por endereço) ou VISOR_COFRE_SENHA (cofre); sem elas, é perguntada
+sem aparecer na tela. O gravador vem do ENDEREÇO (com --usuario) ou de
+--gravador NOME, lido do cofre.
 
-  visor diagnosticar [--usuario U] [--porta-http N] [--porta-rtsp N] [--canal N] [--https] [--sem-login | --legado | --onvif] ENDERECO
-      Testa o login num gravador (API HTTP e vídeo RTSP) e imprime um
-      relatório sem a senha. Pede a senha sem mostrar (ou use VISOR_SENHA).
-      --https: aparelho em modo seguro: API e vídeo (RTSP sobre TLS) na
-      porta HTTPS (443).
-      --sem-login: só vê como o aparelho atende (portas, TLS, tipo de login);
-      não pede nem envia senha.
-      --legado: testa também o endereço RTSP antigo (user=…&password=…), sem
-      gastar login se o aparelho pedir Digest.
-      --onvif: testa só o ONVIF (gravadores de outras marcas), com um login:
-      serviços, câmeras e o início das respostas do aparelho.
+ARQUIVOS .dav
+  info          mostra canais, codec, duração, áudio e buracos de um .dav
+  converter     converte um .dav em MP4 por canal (e .wav com --audio)
 
-  Automação (gravadores Intelbras pela API HTTP). O gravador vem do
-  ENDEREÇO (com --usuario; senha em VISOR_SENHA ou perguntada) ou de
-  --gravador NOME no cofre (senha-mestra em VISOR_COFRE_SENHA). A senha
-  nunca vai em opção de linha de comando. Quase todos aceitam --json.
+INTERFACE GRÁFICA
+  abrir         abre a tela (ao vivo, PTZ, busca, download) neste computador
 
-  visor descobrir [--rede 192.168.1.0/24] [--json] [--espera D] [--paralelo N]
-      Sem --rede, procura aparelhos ONVIF por multicast; com --rede, varre
-      a(s) rede(s) atrás de gravadores (portas abertas, modelo no realm).
+GRAVADORES — automação (Intelbras, API HTTP; quase tudo aceita --json)
+  descobrir     procura gravadores na rede (ou ONVIF por multicast)
+  diagnosticar  testa o login e imprime um relatório sem a senha
+  identificar   modelo, firmware, série, relógio, câmeras, capacidades
+  canais        número e nome de cada câmera
+  gravacoes     lista as gravações de um período
+  alertas       gravações disparadas por alarme (com o evento)
+  baixar        baixa um trecho .dav
+  foto          salva uma foto (snapshot) da câmera
+  ptz           move a câmera (cima, baixo, zoom+, foco+, …)
+  config ler    lê um grupo de configuração (senhas ocultadas)
+  config gravar grava chaves de configuração (não grava senha)
+  hora          mostra ou acerta o relógio
+  reiniciar     reinicia o gravador (exige --confirmar)
 
-  visor identificar [opções] [ENDEREÇO]
-      Modelo, firmware, série, MAC, relógio, câmeras e capacidades.
-  visor canais [opções] [ENDEREÇO]
-      Lista o número e o nome de cada câmera.
-  visor gravacoes [--canal N] [--de 24h] [--ate ...] [--json] [opções] [ENDEREÇO]
-      Lista as gravações do período (início, duração, caminho).
-  visor alertas [--canal N] [--de 24h] [--ate ...] [--json] [opções] [ENDEREÇO]
-      Como gravacoes, mas só as disparadas por alarme (com o evento).
-  visor baixar --caminho CAMINHO [-o arquivo.dav] [opções] [ENDEREÇO]
-      Baixa um trecho (o campo "caminho" da listagem) para um .dav.
-  visor foto [--canal N] [-o foto.jpg] [opções] [ENDEREÇO]
-      Salva uma foto (snapshot) da câmera.
-  visor ptz --mover cima|baixo|esquerda|direita|zoom+|... [--canal N]
-            [--velocidade 1-8] [--duracao 500ms] [opções] [ENDEREÇO]
-      Move a câmera (PTZ) por um tempo e para.
-  visor config ler --grupo GRUPO [--json] [opções] [ENDEREÇO]
-      Lê um grupo de configuração (senhas são ocultadas).
-  visor config gravar CHAVE=VALOR... [opções] [ENDEREÇO]
-      Grava chaves de configuração (não grava campos de senha).
-  visor hora [--acertar] [--json] [opções] [ENDEREÇO]
-      Mostra (ou acerta) o relógio do gravador.
-  visor reiniciar --confirmar [opções] [ENDEREÇO]
-      Reinicia o gravador.
+  versao        mostra a versão do Visor
 
-  Opções comuns de conexão: --gravador NOME | --usuario U, --porta-http N,
-  --porta-rtsp N, --https, --cofre ARQUIVO.
-
-  visor versao
+Opções comuns de conexão: --gravador NOME | --usuario U, --porta-http N,
+--porta-rtsp N, --https, --cofre ARQUIVO.
 
 Nada é enviado para fora do computador. Licença GPL-3.0.
 `
@@ -172,6 +143,11 @@ func novoFlags(nome string, errOut io.Writer) *flag.FlagSet {
 func cmdInfo(args []string, out, errOut io.Writer) int {
 	fs := novoFlags("info", errOut)
 	comoJSON := fs.Bool("json", false, "saída em JSON")
+	usar(fs, errOut, false,
+		"Mostra, de cada vídeo .dav: canais, codec, resolução, início, fim,\nduração, áudio e buracos (trechos sem gravação).",
+		"visor info [--json] ARQUIVO.dav...",
+		"visor info gravacao.dav",
+		"visor info --json *.dav")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -259,6 +235,11 @@ func cmdConverter(ctx context.Context, args []string, out, errOut io.Writer) int
 	fs := novoFlags("converter", errOut)
 	pasta := fs.String("o", "", "pasta de saída (padrão: a do arquivo)")
 	audio := fs.Bool("audio", false, "gerar .wav com o áudio G.711/PCM")
+	usar(fs, errOut, false,
+		"Converte cada vídeo .dav num MP4 por canal (NOME-c1.mp4, NOME-c2.mp4…).\nCom --audio, o áudio G.711/PCM sai num .wav ao lado (o MP4 só leva AAC).",
+		"visor converter [-o PASTA] [--audio] ARQUIVO.dav...",
+		"visor converter gravacao.dav",
+		"visor converter -o ~/Vídeos --audio *.dav")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -342,6 +323,13 @@ func cmdAbrir(ctx context.Context, args []string, out, errOut io.Writer) int {
 	janela := fs.Bool("janela", true, "abrir em janela própria (modo app); --janela=false usa o navegador padrão")
 	arqCofre := fs.String("cofre", "", "arquivo do cofre dos gravadores")
 	gravacoes := fs.String("gravacoes", "", "pasta dos trechos gravados ao vivo")
+	usar(fs, errOut, false,
+		"Abre a interface gráfica (ao vivo, PTZ, busca e download de gravações,\narquivos .dav), só neste computador (127.0.0.1). Sem um navegador Chromium,\nabre no navegador padrão. Fechar a janela encerra o Visor.",
+		"visor abrir [--porta N] [--janela=false] [--sem-navegador] [--cofre ARQ] [--gravacoes PASTA] [ARQUIVO.dav...]",
+		"visor abrir",
+		"visor abrir gravacao.dav",
+		"visor abrir --janela=false        # usa o navegador padrão",
+		"visor abrir --sem-navegador       # só imprime o endereço")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}

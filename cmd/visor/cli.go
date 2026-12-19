@@ -130,6 +130,32 @@ func (c *conexao) aparelhoCGI(pos []string, in io.Reader, errOut io.Writer) (*ap
 	return aparelho.Novo(g), g, fechar, nil
 }
 
+// notaSenha lembra como informar a senha nos comandos que fazem login.
+const notaSenha = `A senha NUNCA vai em opção (apareceria no "ps", no histórico do shell e nos
+logs). Informe pelo ambiente, ou deixe o Visor perguntar sem mostrar:
+  VISOR_SENHA        senha do gravador        (modo por ENDEREÇO + --usuario)
+  VISOR_COFRE_SENHA  senha-mestra do cofre    (modo --gravador NOME)
+`
+
+// usar monta uma ajuda focada no comando (resumo, uso, opções e exemplos),
+// no lugar do paredão geral. É mostrada em "visor COMANDO -h" e nos erros de
+// opção. pedeSenha acrescenta a nota sobre a senha.
+func usar(fs *flag.FlagSet, errOut io.Writer, pedeSenha bool, resumo, uso string, exemplos ...string) {
+	fs.Usage = func() {
+		fmt.Fprintf(errOut, "%s\n\nUso:\n  %s\n\nOpções:\n", resumo, uso)
+		fs.PrintDefaults()
+		if len(exemplos) > 0 {
+			fmt.Fprint(errOut, "\nExemplos:\n")
+			for _, e := range exemplos {
+				fmt.Fprintf(errOut, "  %s\n", e)
+			}
+		}
+		if pedeSenha {
+			fmt.Fprint(errOut, "\n"+notaSenha)
+		}
+	}
+}
+
 // escreverJSON imprime v como JSON indentado.
 func escreverJSON(out io.Writer, v any) int {
 	enc := json.NewEncoder(out)
@@ -146,6 +172,14 @@ func escreverJSON(out io.Writer, v any) int {
 func falhar(errOut io.Writer, err error) int {
 	fmt.Fprintf(errOut, "erro: %v\n", err)
 	return 1
+}
+
+// erroUso é para quando falta uma opção obrigatória: mostra o erro e, logo
+// abaixo, a ajuda focada do comando. Devolve 2 (erro de uso).
+func erroUso(fs *flag.FlagSet, errOut io.Writer, msg string) int {
+	fmt.Fprintf(errOut, "erro: %s\n\n", msg)
+	fs.Usage()
+	return 2
 }
 
 const horaLocal = "2006-01-02 15:04:05"
@@ -178,6 +212,13 @@ func cmdDescobrir(ctx context.Context, args []string, out, errOut io.Writer) int
 	espera := fs.Duration("espera", 0, "espera por conexão na varredura (padrão 800ms) ou pela descoberta ONVIF (padrão 2s)")
 	paralelo := fs.Int("paralelo", 256, "quantos endereços varrer ao mesmo tempo")
 	limite := fs.Int("limite", 65536, "máximo de endereços na varredura")
+	usar(fs, errOut, false,
+		"Procura gravadores na rede. Sem --rede, escuta os aparelhos ONVIF\n"+
+			"que se anunciam (multicast); com --rede, varre os endereços dados.",
+		"visor descobrir [--rede REDE] [--json] [--espera D] [--paralelo N]",
+		"visor descobrir --json",
+		"visor descobrir --rede 192.168.1.0/24 --json",
+		"visor descobrir --rede 10.0.0.1-50,10.0.1.0/24")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -252,6 +293,12 @@ func cmdIdentificar(ctx context.Context, args []string, in io.Reader, out, errOu
 	fs := novoFlags("identificar", errOut)
 	con := registrarConexao(fs)
 	comoJSON := fs.Bool("json", false, "saída em JSON")
+	usar(fs, errOut, true,
+		"Identifica o gravador: modelo, firmware, série, MAC, relógio, câmeras\ne capacidades de cada canal.",
+		"visor identificar [opções] ENDEREÇO   (ou --gravador NOME)",
+		"VISOR_SENHA=... visor identificar 192.168.1.10 --usuario admin",
+		"VISOR_SENHA=... visor identificar 192.168.1.10 --usuario admin --json",
+		"VISOR_COFRE_SENHA=... visor identificar --gravador \"Loja Centro\"")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
@@ -326,6 +373,11 @@ func cmdCanais(ctx context.Context, args []string, in io.Reader, out, errOut io.
 	fs := novoFlags("canais", errOut)
 	con := registrarConexao(fs)
 	comoJSON := fs.Bool("json", false, "saída em JSON")
+	usar(fs, errOut, true,
+		"Lista o número e o nome de cada câmera do gravador.",
+		"visor canais [opções] ENDEREÇO   (ou --gravador NOME)",
+		"VISOR_SENHA=... visor canais 192.168.1.10 --usuario admin",
+		"VISOR_SENHA=... visor canais 192.168.1.10 --usuario admin --json")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
@@ -359,9 +411,17 @@ func cmdGravacoes(ctx context.Context, args []string, in io.Reader, out, errOut 
 	fs := novoFlags(nome, errOut)
 	con := registrarConexao(fs)
 	canal := fs.Int("canal", 1, "número da câmera (começa em 1)")
-	deS := fs.String("de", "24h", "início: data/hora ou duração atrás (ex.: 24h)")
+	deS := fs.String("de", "24h", "início: data/hora (2026-12-18 08:00) ou duração atrás (24h, 90m)")
 	ateS := fs.String("ate", "", "fim: data/hora ou duração atrás (padrão: agora)")
 	comoJSON := fs.Bool("json", false, "saída em JSON")
+	resumo := "Lista as gravações de uma câmera num período (início, duração, caminho)."
+	if soEventos {
+		resumo = "Lista só as gravações disparadas por alarme (movimento, obstrução,\nperda de vídeo…), com o código do evento."
+	}
+	usar(fs, errOut, true, resumo,
+		"visor "+nome+" --canal N [--de 24h] [--ate ...] [--json] [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor "+nome+" 192.168.1.10 --usuario admin --canal 1",
+		"VISOR_SENHA=... visor "+nome+" 192.168.1.10 --usuario admin --canal 1 --de \"2026-12-18 08:00\" --ate \"2026-12-18 18:00\" --json")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
@@ -419,12 +479,17 @@ func cmdBaixar(ctx context.Context, args []string, in io.Reader, out, errOut io.
 	con := registrarConexao(fs)
 	caminho := fs.String("caminho", "", "caminho do trecho no gravador (o campo \"caminho\" da listagem)")
 	saida := fs.String("o", "", "arquivo .dav de saída (padrão: o nome do trecho)")
+	usar(fs, errOut, true,
+		"Baixa um trecho gravado para um arquivo .dav. O --caminho é o campo\n\"caminho\" que `visor gravacoes` mostra.",
+		"visor baixar --caminho CAMINHO [-o arquivo.dav] [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor baixar 192.168.1.10 --usuario admin \\",
+		"  --caminho /mnt/dvr/2026-12-18/001/dav/08.00.00-08.05.00.dav -o manha.dav")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
 	}
 	if *caminho == "" {
-		return falhar(errOut, errors.New("informe --caminho (veja em `visor gravacoes`)"))
+		return erroUso(fs, errOut, "informe --caminho (o campo \"caminho\" que `visor gravacoes` mostra)")
 	}
 	ap, _, fechar, err := con.aparelhoCGI(pos, in, errOut)
 	if err != nil {
@@ -471,6 +536,10 @@ func cmdFoto(ctx context.Context, args []string, in io.Reader, out, errOut io.Wr
 	con := registrarConexao(fs)
 	canal := fs.Int("canal", 1, "número da câmera (começa em 1)")
 	saida := fs.String("o", "", "arquivo .jpg de saída (padrão: foto-cN.jpg)")
+	usar(fs, errOut, true,
+		"Salva uma foto (snapshot) do que a câmera vê agora, num .jpg.",
+		"visor foto [--canal N] [-o foto.jpg] [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor foto 192.168.1.10 --usuario admin --canal 1 -o entrada.jpg")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
@@ -513,12 +582,19 @@ func cmdPTZ(ctx context.Context, args []string, in io.Reader, out, errOut io.Wri
 	mover := fs.String("mover", "", "cima|baixo|esquerda|direita|cima-esquerda|...|zoom+|zoom-|foco+|foco- (ou o código cru)")
 	velocidade := fs.Int("velocidade", 4, "velocidade de 1 a 8")
 	dur := fs.Duration("duracao", 500*time.Millisecond, "quanto tempo manter o movimento antes de parar")
+	usar(fs, errOut, true,
+		"Move uma câmera PTZ por um tempo e para sozinho. Direções em português:\n"+
+			"cima, baixo, esquerda, direita, cima-esquerda, cima-direita,\n"+
+			"baixo-esquerda, baixo-direita, zoom+, zoom-, foco+, foco-.",
+		"visor ptz --mover DIREÇÃO [--canal N] [--velocidade 1-8] [--duracao 500ms] [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor ptz 192.168.1.10 --usuario admin --canal 1 --mover cima --duracao 1s",
+		"VISOR_SENHA=... visor ptz 192.168.1.10 --usuario admin --canal 1 --mover zoom+")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
 	}
 	if *mover == "" {
-		return falhar(errOut, errors.New("informe --mover (ex.: --mover cima)"))
+		return erroUso(fs, errOut, "informe --mover (ex.: --mover cima)")
 	}
 	codigo := *mover
 	if c, ok := movimentosPTZ[strings.ToLower(codigo)]; ok {
@@ -569,12 +645,16 @@ func cmdConfigLer(ctx context.Context, args []string, in io.Reader, out, errOut 
 	con := registrarConexao(fs)
 	grupo := fs.String("grupo", "", "grupo de configuração (ex.: Encode, MotionDetect, Network)")
 	comoJSON := fs.Bool("json", false, "saída em JSON")
+	usar(fs, errOut, true,
+		"Lê um grupo de configuração do gravador. Campos de senha são ocultados.\nGrupos permitidos: "+strings.Join(aparelho.Grupos, ", ")+".",
+		"visor config ler --grupo GRUPO [--json] [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor config ler 192.168.1.10 --usuario admin --grupo Encode --json")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
 	}
 	if *grupo == "" {
-		return falhar(errOut, fmt.Errorf("informe --grupo (permitidos: %s)", strings.Join(aparelho.Grupos, ", ")))
+		return erroUso(fs, errOut, "informe --grupo (ex.: --grupo Encode)")
 	}
 	ap, _, fechar, err := con.aparelhoCGI(pos, in, errOut)
 	if err != nil {
@@ -614,6 +694,11 @@ func cmdConfigLer(ctx context.Context, args []string, in io.Reader, out, errOut 
 func cmdConfigGravar(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) int {
 	fs := novoFlags("config gravar", errOut)
 	con := registrarConexao(fs)
+	usar(fs, errOut, true,
+		"Grava chaves de configuração no gravador (CHAVE=VALOR). Não grava campos\nde senha pela linha de comando — use a tela para isso.",
+		"visor config gravar CHAVE=VALOR... [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor config gravar 192.168.1.10 --usuario admin \\",
+		"  Encode[0].MainFormat[0].Video.FPS=15")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
@@ -632,7 +717,7 @@ func cmdConfigGravar(ctx context.Context, args []string, in io.Reader, out, errO
 		}
 	}
 	if len(campos) == 0 {
-		return falhar(errOut, errors.New("informe ao menos um CHAVE=VALOR (ex.: Encode[0].MainFormat[0].Video.FPS=15)"))
+		return erroUso(fs, errOut, "informe ao menos um CHAVE=VALOR (ex.: Encode[0].MainFormat[0].Video.FPS=15)")
 	}
 	ap, _, fechar, err := con.aparelhoCGI(endereco, in, errOut)
 	if err != nil {
@@ -654,6 +739,11 @@ func cmdHora(ctx context.Context, args []string, in io.Reader, out, errOut io.Wr
 	con := registrarConexao(fs)
 	acertar := fs.Bool("acertar", false, "acertar o relógio do gravador com a hora deste computador")
 	comoJSON := fs.Bool("json", false, "saída em JSON")
+	usar(fs, errOut, true,
+		"Mostra o relógio do gravador e quanto ele está adiantado/atrasado em\nrelação a este computador. Com --acertar, acerta pela hora daqui.",
+		"visor hora [--acertar] [--json] [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor hora 192.168.1.10 --usuario admin",
+		"VISOR_SENHA=... visor hora 192.168.1.10 --usuario admin --acertar")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
@@ -690,12 +780,16 @@ func cmdReiniciar(ctx context.Context, args []string, in io.Reader, out, errOut 
 	fs := novoFlags("reiniciar", errOut)
 	con := registrarConexao(fs)
 	confirmar := fs.Bool("confirmar", false, "confirma o reinício (sem isto, não reinicia)")
+	usar(fs, errOut, true,
+		"Reinicia o gravador. Como é uma ação que derruba o aparelho por um tempo,\nexige --confirmar.",
+		"visor reiniciar --confirmar [opções] ENDEREÇO",
+		"VISOR_SENHA=... visor reiniciar 192.168.1.10 --usuario admin --confirmar")
 	pos, err := parsePosicional(fs, args)
 	if err != nil {
 		return 2
 	}
 	if !*confirmar {
-		return falhar(errOut, errors.New("isto reinicia o gravador; repita com --confirmar"))
+		return erroUso(fs, errOut, "isto reinicia o gravador; repita com --confirmar")
 	}
 	ap, _, fechar, err := con.aparelhoCGI(pos, in, errOut)
 	if err != nil {

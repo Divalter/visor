@@ -171,6 +171,32 @@ func TestCLISemAlvoFalha(t *testing.T) {
 	}
 }
 
+func TestCLIAjudaPorComando(t *testing.T) {
+	// "visor ptz -h" mostra a ajuda focada do ptz (não o paredão geral).
+	var out, errOut bytes.Buffer
+	rodar([]string{"ptz", "-h"}, &out, &errOut)
+	a := errOut.String()
+	for _, esperado := range []string{"--mover", "Uso:", "Exemplos:", "VISOR_SENHA"} {
+		if !strings.Contains(a, esperado) {
+			t.Fatalf("ajuda do ptz sem %q:\n%s", esperado, a)
+		}
+	}
+	if strings.Contains(a, "COMECE ASSIM") {
+		t.Fatalf("ajuda do ptz não devia trazer o paredão geral:\n%s", a)
+	}
+
+	// O topo (sem argumentos) traz a visão geral didática.
+	out.Reset()
+	errOut.Reset()
+	rodar(nil, &out, &errOut)
+	geral := out.String() + errOut.String()
+	for _, esperado := range []string{"COMECE ASSIM", "descobrir", "ptz", "visor COMANDO -h"} {
+		if !strings.Contains(geral, esperado) {
+			t.Fatalf("visão geral sem %q:\n%s", esperado, geral)
+		}
+	}
+}
+
 func TestCLIDescobrirRedeVazia(t *testing.T) {
 	var out, errOut bytes.Buffer
 	// Rede de teste (TEST-NET-3), não roteável: ninguém responde, rápido.
