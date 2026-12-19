@@ -27,3 +27,4 @@ com o contexto e o porquê. Próximo número = maior existente + 1.
 | [0020](0020-licenca-tambem-para-uso-fechado.md) | O autor licencia o código também para um sistema fechado onde trabalha; o Visor continua GPL-3.0; só código do autor, contribuição de fora não é levada sem autorização |
 | [0021](0021-tecnologias-da-camera.md) | Ícones de tecnologias por câmera (PTZ, áudio, movimento, PoE, codec, resolução) onde a câmera aparece, do que a identificação já lê; infravermelho e PTZ por CGI ficam para ensaio |
 | [0022](0022-cli-de-automacao.md) | CLI de automação dos gravadores (descobrir, identificar, gravações, alertas, baixar, foto, PTZ, config, hora, reiniciar), com `--json`; senha nunca em opção (VISOR_SENHA / VISOR_COFRE_SENHA) |
+| [0023](0023-resetar-o-cofre.md) | Resetar o cofre quando a senha-mestra é perdida (apaga os cadastros, confirma com "APAGAR"); tela "Esqueci a senha" e `visor cofre resetar`; não revela nada e desencalha o app |

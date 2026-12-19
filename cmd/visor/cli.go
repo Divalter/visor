@@ -774,6 +774,57 @@ func cmdHora(ctx context.Context, args []string, in io.Reader, out, errOut io.Wr
 	return 0
 }
 
+// ---------- cofre ----------
+
+func cmdCofre(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprintln(errOut, "uso: visor cofre resetar [--confirmar] [--cofre ARQUIVO]")
+		return 2
+	}
+	switch args[0] {
+	case "resetar":
+		return cmdCofreResetar(args[1:], out, errOut)
+	}
+	fmt.Fprintf(errOut, "cofre: subcomando desconhecido %q (use resetar)\n", args[0])
+	return 2
+}
+
+func cmdCofreResetar(args []string, out, errOut io.Writer) int {
+	fs := novoFlags("cofre resetar", errOut)
+	arq := fs.String("cofre", "", "arquivo do cofre (padrão: o do aplicativo)")
+	confirmar := fs.Bool("confirmar", false, "confirma apagar o cofre (sem isto, não apaga)")
+	usar(fs, errOut, false,
+		"APAGA o cofre dos gravadores. Use quando a senha-mestra foi perdida:\n"+
+			"sem ela não dá para abrir o cofre, e o app ficaria travado. Apagar não\n"+
+			"revela nada (o conteúdo já é ilegível sem a senha) — mas os cadastros\n"+
+			"somem e você terá que importar/cadastrar tudo de novo.",
+		"visor cofre resetar --confirmar [--cofre ARQUIVO]",
+		"visor cofre resetar --confirmar")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	caminho := *arq
+	if caminho == "" {
+		p, err := cofre.CaminhoPadrao()
+		if err != nil {
+			return falhar(errOut, err)
+		}
+		caminho = p
+	}
+	if !cofre.Existe(caminho) {
+		fmt.Fprintln(errOut, "não há cofre para apagar")
+		return 0
+	}
+	if !*confirmar {
+		return erroUso(fs, errOut, "isto APAGA os cadastros (sem volta); repita com --confirmar")
+	}
+	if err := cofre.Resetar(caminho); err != nil {
+		return falhar(errOut, err)
+	}
+	fmt.Fprintln(errOut, "cofre apagado; um novo será criado no próximo uso")
+	return 0
+}
+
 // ---------- reiniciar ----------
 
 func cmdReiniciar(ctx context.Context, args []string, in io.Reader, out, errOut io.Writer) int {

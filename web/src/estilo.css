@@ -358,6 +358,43 @@ h2 {
   margin: 20px auto;
 }
 
+.esqueci {
+  align-self: flex-start;
+  margin-top: 4px;
+  color: var(--fraco);
+}
+
+.esqueci-senha {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--cor-perigo, #c0392b) 40%, transparent);
+  background: color-mix(in srgb, var(--cor-perigo, #c0392b) 8%, transparent);
+}
+
+.aviso-perigo {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.esqueci-acoes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.esqueci-acoes button.perigo {
+  background: var(--cor-perigo, #c0392b);
+  color: #fff;
+  border-color: transparent;
+}
+
+.esqueci-acoes button.perigo:disabled {
+  background: color-mix(in srgb, var(--cor-perigo, #c0392b) 35%, transparent);
+  color: color-mix(in srgb, #fff 70%, transparent);
+}
+
 .campo {
   display: flex;
   flex-direction: column;

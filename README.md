@@ -179,10 +179,18 @@ visor reiniciar 192.168.1.10 --usuario admin --confirmar
 # Pelo cofre: referencia um gravador salvo pelo nome
 export VISOR_COFRE_SENHA=...
 visor gravacoes --gravador "Loja Centro" --canal 1 --json
+
+# Esqueceu a senha mestra? Apaga o cofre e recomeça (perde os cadastros)
+visor cofre resetar --confirmar
 ```
 
 As senhas de configuração são sempre ocultadas na saída, e o
 `config gravar` recusa campos de senha (use a tela para isso).
+
+Se esquecer a **senha mestra** do cofre, dá para recomeçar: na tela de abrir
+o cofre há **"Esqueci a senha mestra"**, ou no terminal `visor cofre resetar
+--confirmar`. Apaga os cadastros (reimporte depois) sem revelar nada; as
+gravações nos aparelhos ficam intactas.
 
 ### Exemplos de saída
 

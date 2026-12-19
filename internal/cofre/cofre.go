@@ -213,6 +213,20 @@ func Existe(caminho string) bool {
 	return err == nil
 }
 
+// Resetar apaga o cofre (e a cópia anterior). É o recurso para quando a
+// senha-mestra foi perdida: o conteúdo cifrado fica inacessível de vez (vai
+// ter que cadastrar/importar tudo de novo), mas o Visor não fica travado — um
+// cofre novo é criado do zero no próximo uso. Não pede a senha de propósito:
+// só se descarta o que ninguém consegue abrir sem ela; nada é revelado.
+func Resetar(caminho string) error {
+	for _, p := range []string{caminho, caminho + ".anterior"} {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
 func derivar(senha string, sal []byte, iter int) ([]byte, error) {
 	return pbkdf2.Key(sha256.New, senha, sal, iter, 32)
 }

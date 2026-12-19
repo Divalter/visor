@@ -283,6 +283,31 @@ func TestGravadores(t *testing.T) {
 	}
 }
 
+func TestCofreResetar(t *testing.T) {
+	c, _ := subir(t)
+	if res, _ := c.postar("/api/cofre/criar", map[string]string{"senha": "senha-mestra-1"}); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("criar: %d", res.StatusCode)
+	}
+	// Sem a confirmação "APAGAR": recusa e nada é apagado.
+	if res, _ := c.postar("/api/cofre/resetar", map[string]string{"confirmacao": "sim"}); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("resetar sem confirmação deveria recusar: %d", res.StatusCode)
+	}
+	if e := c.estado(); !e.Cofre.Existe {
+		t.Fatal("o cofre não devia ter sido apagado")
+	}
+	// Com "APAGAR": apaga e o cofre some (app não fica travado).
+	if res, _ := c.postar("/api/cofre/resetar", map[string]string{"confirmacao": "APAGAR"}); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("resetar: %d", res.StatusCode)
+	}
+	if e := c.estado(); e.Cofre.Existe || e.Cofre.Aberto {
+		t.Fatalf("o cofre devia ter sumido: %+v", e.Cofre)
+	}
+	// Dá para criar um cofre novo do zero.
+	if res, _ := c.postar("/api/cofre/criar", map[string]string{"senha": "outra-senha-1"}); res.StatusCode != http.StatusNoContent {
+		t.Fatalf("recriar após resetar: %d", res.StatusCode)
+	}
+}
+
 func must(b []byte, err error) []byte {
 	if err != nil {
 		panic(err)

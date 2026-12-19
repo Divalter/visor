@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -194,6 +196,32 @@ func TestCLIAjudaPorComando(t *testing.T) {
 		if !strings.Contains(geral, esperado) {
 			t.Fatalf("visão geral sem %q:\n%s", esperado, geral)
 		}
+	}
+}
+
+func TestCLICofreResetar(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "cofre")
+	if err := os.WriteFile(p, []byte("conteudo cifrado qualquer"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	// Sem --confirmar: não apaga.
+	var out, errOut bytes.Buffer
+	if c := rodar([]string{"cofre", "resetar", "--cofre", p}, &out, &errOut); c == 0 {
+		t.Fatalf("sem --confirmar deveria falhar")
+	}
+	if _, err := os.Stat(p); err != nil {
+		t.Fatalf("o cofre não devia ter sido apagado sem --confirmar")
+	}
+
+	// Com --confirmar: apaga.
+	out.Reset()
+	errOut.Reset()
+	if c := rodar([]string{"cofre", "resetar", "--cofre", p, "--confirmar"}, &out, &errOut); c != 0 {
+		t.Fatalf("resetar: %d %s", c, errOut.String())
+	}
+	if _, err := os.Stat(p); !os.IsNotExist(err) {
+		t.Fatalf("o cofre devia ter sido apagado")
 	}
 }
 

@@ -141,6 +141,7 @@ func (s *servidor) rotasGravadores(m *http.ServeMux) {
 	m.HandleFunc("POST /api/cofre/criar", s.handleCofreCriar)
 	m.HandleFunc("POST /api/cofre/abrir", s.handleCofreAbrir)
 	m.HandleFunc("POST /api/cofre/fechar", s.handleCofreFechar)
+	m.HandleFunc("POST /api/cofre/resetar", s.handleCofreResetar)
 	m.HandleFunc("POST /api/cofre/trocar-senha", s.handleCofreTrocar)
 	m.HandleFunc("POST /api/gravadores", s.handleCadastrar)
 	m.HandleFunc("PUT /api/gravadores/{id}", s.handleCadastrar)
@@ -238,9 +239,9 @@ func (s *servidor) trocarCofre(c *cofre.Cofre) {
 	s.avisar()
 }
 
-// handleCofreFechar tranca o cofre e derruba as câmeras (as gravações em
-// curso são salvas).
-func (s *servidor) handleCofreFechar(w http.ResponseWriter, r *http.Request) {
+// trancarCofre fecha o cofre aberto e derruba as câmeras (as gravações em
+// curso são salvas). Seguro mesmo com o cofre já trancado.
+func (s *servidor) trancarCofre() {
 	p := s.grav
 	for _, gr := range p.gerente.Gravacoes() {
 		s.pararGravacao(gr.ID)
@@ -254,6 +255,35 @@ func (s *servidor) handleCofreFechar(w http.ResponseWriter, r *http.Request) {
 			p.gerente.Esquecer(g.ID)
 		}
 		c.Fechar()
+	}
+}
+
+// handleCofreFechar tranca o cofre e derruba as câmeras (as gravações em
+// curso são salvas).
+func (s *servidor) handleCofreFechar(w http.ResponseWriter, r *http.Request) {
+	s.trancarCofre()
+	s.avisar()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleCofreResetar APAGA o cofre. É para quando a senha-mestra foi perdida:
+// sem ela, não dá para abrir o cofre, e o app ficaria travado. Apagar não
+// revela nada (o conteúdo já é ilegível sem a senha) e deixa criar um cofre
+// novo do zero. Os cadastros somem — tem que importar/cadastrar de novo. Para
+// evitar acidente, exige a confirmação "APAGAR".
+func (s *servidor) handleCofreResetar(w http.ResponseWriter, r *http.Request) {
+	var p struct{ Confirmacao string }
+	if !lerJSON(w, r, &p) {
+		return
+	}
+	if p.Confirmacao != "APAGAR" {
+		erroJSON(w, http.StatusBadRequest, `para apagar o cofre, confirme com "APAGAR"`)
+		return
+	}
+	s.trancarCofre()
+	if err := cofre.Resetar(s.grav.caminhoCofre); err != nil {
+		erroJSON(w, http.StatusInternalServerError, "não deu para apagar o cofre: "+err.Error())
+		return
 	}
 	s.avisar()
 	w.WriteHeader(http.StatusNoContent)

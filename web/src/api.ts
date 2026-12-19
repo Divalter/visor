@@ -239,6 +239,7 @@ export const enderecoOriginal = (id: string) => `/api/arquivos/${id}/original`
 export const criarCofre = (senha: string) => pedir('POST', '/api/cofre/criar', { senha })
 export const abrirCofre = (senha: string) => pedir('POST', '/api/cofre/abrir', { senha })
 export const fecharCofre = () => pedir('POST', '/api/cofre/fechar')
+export const resetarCofre = () => pedir('POST', '/api/cofre/resetar', { confirmacao: 'APAGAR' })
 export const trocarSenhaCofre = (atual: string, nova: string) => pedir('POST', '/api/cofre/trocar-senha', { atual, nova })
 
 export interface Cadastro {

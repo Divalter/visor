@@ -92,7 +92,54 @@ export function Cofre({ existe }: { existe: boolean }) {
       <button type="submit" disabled={ocupado}>
         {ocupado ? 'Aguarde…' : existe ? 'Abrir' : 'Criar o cofre'}
       </button>
+      {existe && <EsqueciSenha />}
     </form>
+  )
+}
+
+// EsqueciSenha deixa recomeçar quando a senha mestra foi perdida: apaga o
+// cofre (cadastros somem) para o app não ficar travado. Pede confirmar com
+// "APAGAR". As gravações nos aparelhos não são afetadas.
+function EsqueciSenha() {
+  const [aberto, setAberto] = useState(false)
+  const [texto, setTexto] = useState('')
+  const [erro, ocupado, rodar] = useAcao()
+  if (!aberto)
+    return (
+      <button type="button" className="secundario pequeno esqueci" onClick={() => setAberto(true)}>
+        Esqueci a senha mestra
+      </button>
+    )
+  return (
+    <div className="esqueci-senha" role="group" aria-label="Apagar o cofre e recomeçar">
+      <p className="aviso-perigo">
+        A senha mestra não pode ser recuperada. Dá para <strong>apagar o cofre e recomeçar do zero</strong>: os
+        gravadores cadastrados (endereços, usuários e senhas) serão <strong>perdidos para sempre</strong> e você terá
+        que importar ou cadastrar tudo de novo. As gravações nos aparelhos não são afetadas.
+      </p>
+      <label className="campo">
+        <span>
+          Digite <strong>APAGAR</strong> para confirmar
+        </span>
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" spellCheck={false} />
+      </label>
+      {erro && <p className="erro">{erro}</p>}
+      <div className="esqueci-acoes">
+        <button type="button" className="perigo" disabled={ocupado || texto !== 'APAGAR'} onClick={() => void rodar(() => api.resetarCofre())}>
+          {ocupado ? 'Apagando…' : 'Apagar o cofre e recomeçar'}
+        </button>
+        <button
+          type="button"
+          className="secundario"
+          onClick={() => {
+            setAberto(false)
+            setTexto('')
+          }}
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
   )
 }
 

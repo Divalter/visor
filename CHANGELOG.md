@@ -2,6 +2,12 @@
 
 ## Próxima versão
 
+- **Resetar o cofre (senha-mestra perdida):** se você esquecer a senha mestra,
+  o Visor não trava mais. Na tela de abrir o cofre há **"Esqueci a senha
+  mestra"**, que apaga o cofre e recomeça do zero (confirmando com `APAGAR`);
+  no CLI, `visor cofre resetar --confirmar`. Os cadastros somem (tem que
+  importar/cadastrar de novo), mas apagar não revela nada e as gravações nos
+  aparelhos não são afetadas. ADR 0023.
 - **README:** seção **Baixar** com o binário pronto (Linux amd64/arm64 e
   Windows) pela página de releases e conferência por SHA256, e **exemplos de
   saída** dos comandos de automação (com dados fictícios).

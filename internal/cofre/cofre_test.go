@@ -117,6 +117,35 @@ func TestTrocarSenhaEAnterior(t *testing.T) {
 	}
 }
 
+func TestResetar(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "cofre")
+	// Sem cofre: resetar não é erro.
+	if err := Resetar(p); err != nil {
+		t.Fatalf("resetar sem cofre: %v", err)
+	}
+	c, _ := Criar(p, "senha-mestra-boa")
+	c.Alterar(func(d *Dados) error { d.Gravadores = append(d.Gravadores, Gravador{ID: "a"}); return nil })
+	if _, err := os.Stat(p + ".anterior"); err != nil {
+		t.Fatal("devia haver cópia anterior para o teste")
+	}
+	if !Existe(p) {
+		t.Fatal("o cofre devia existir")
+	}
+	if err := Resetar(p); err != nil {
+		t.Fatalf("resetar: %v", err)
+	}
+	if Existe(p) {
+		t.Fatal("o cofre (e a cópia) deviam ter sumido")
+	}
+	if _, err := os.Stat(p + ".anterior"); !os.IsNotExist(err) {
+		t.Fatal("a cópia anterior devia ter sumido")
+	}
+	// Depois do reset dá para criar um novo do zero.
+	if _, err := Criar(p, "outra-senha-mestra"); err != nil {
+		t.Fatalf("criar após resetar: %v", err)
+	}
+}
+
 func TestValidar(t *testing.T) {
 	g := Gravador{Nome: " Lab ", Endereco: "10.0.0.5", Usuario: "admin"}
 	if err := Validar(&g); err != nil || g.PortaHTTP != 80 || g.PortaRTSP != 554 || g.Nome != "Lab" {

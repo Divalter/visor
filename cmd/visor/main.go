@@ -67,6 +67,7 @@ GRAVADORES — automação (Intelbras, API HTTP; quase tudo aceita --json)
   hora          mostra ou acerta o relógio
   reiniciar     reinicia o gravador (exige --confirmar)
 
+  cofre resetar APAGA o cofre (senha-mestra perdida); recomeça do zero
   versao        mostra a versão do Visor
 
 Opções comuns de conexão: --gravador NOME | --usuario U, --porta-http N,
@@ -118,6 +119,8 @@ func rodar(args []string, out, errOut io.Writer) int {
 		return cmdPTZ(ctx, args[1:], os.Stdin, out, errOut)
 	case "config":
 		return cmdConfig(ctx, args[1:], os.Stdin, out, errOut)
+	case "cofre":
+		return cmdCofre(ctx, args[1:], os.Stdin, out, errOut)
 	case "hora":
 		return cmdHora(ctx, args[1:], os.Stdin, out, errOut)
 	case "reiniciar":
