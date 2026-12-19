@@ -1,5 +1,15 @@
 # Mudanças
 
+## Próxima versão
+
+- **CLI de automação dos gravadores:** novos subcomandos para scripts e
+  `cron` (gravadores Intelbras, API HTTP), com `--json` em quase tudo:
+  `descobrir`, `identificar`, `canais`, `gravacoes`, `alertas`, `baixar`,
+  `foto`, `ptz`, `config ler`/`gravar`, `hora` e `reiniciar`. O gravador vem
+  do endereço (com `--usuario`) ou de `--gravador NOME` no cofre; a senha
+  **nunca** vai em opção — vem de `VISOR_SENHA`/`VISOR_COFRE_SENHA` ou é
+  perguntada sem eco. Senhas são ocultadas na saída. ADR 0022.
+
 ## 0.15.0 (2026-12-18)
 
 - **Alertas gravados:** aba **Alertas** no gravador (Intelbras) que lista as

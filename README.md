@@ -117,6 +117,40 @@ outras marcas, o ONVIF; nada de SDK nem de nuvem.
 navegador e da placa de vídeo. Se não tocar, a câmera avisa: mude a câmera
 para H.264 em **Configurar → Câmeras** (o stream extra costuma já ser H.264).
 
+## Automação (CLI)
+
+Para scripts e `cron`, o mesmo programa opera o gravador pela linha de
+comando (gravadores Intelbras, API HTTP), com `--json` em quase tudo. A
+senha **nunca** vai em opção: vem de `VISOR_SENHA` (ad-hoc) ou
+`VISOR_COFRE_SENHA` (pelo cofre), ou é perguntada sem eco
+([ADR 0022](docs/decisoes/0022-cli-de-automacao.md)).
+
+```sh
+# Descobrir gravadores na rede (ou ONVIF por multicast, sem --rede)
+visor descobrir --rede 192.168.1.0/24 --json
+
+# Ad-hoc: endereço + usuário, senha no ambiente
+export VISOR_SENHA=...                 # nunca em argumento
+visor identificar 192.168.1.10 --usuario admin --json
+visor canais 192.168.1.10 --usuario admin
+visor gravacoes 192.168.1.10 --usuario admin --canal 1 --de 24h --json
+visor alertas  192.168.1.10 --usuario admin --canal 1 --json
+visor baixar   192.168.1.10 --usuario admin --caminho /mnt/dvr/.../a.dav -o a.dav
+visor foto     192.168.1.10 --usuario admin --canal 1 -o foto.jpg
+visor ptz      192.168.1.10 --usuario admin --canal 1 --mover cima --duracao 1s
+visor config ler    192.168.1.10 --usuario admin --grupo Encode --json
+visor config gravar 192.168.1.10 --usuario admin Encode[0].MainFormat[0].Video.FPS=15
+visor hora     192.168.1.10 --usuario admin --acertar
+visor reiniciar 192.168.1.10 --usuario admin --confirmar
+
+# Pelo cofre: referencia um gravador salvo pelo nome
+export VISOR_COFRE_SENHA=...
+visor gravacoes --gravador "Loja Centro" --canal 1 --json
+```
+
+As senhas de configuração são sempre ocultadas na saída, e o
+`config gravar` recusa campos de senha (use a tela para isso).
+
 ## Windows
 
 O mesmo programa também sai para Windows (`visor-windows-amd64.exe`,

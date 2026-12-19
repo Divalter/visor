@@ -63,6 +63,42 @@ Uso:
       --onvif: testa só o ONVIF (gravadores de outras marcas), com um login:
       serviços, câmeras e o início das respostas do aparelho.
 
+  Automação (gravadores Intelbras pela API HTTP). O gravador vem do
+  ENDEREÇO (com --usuario; senha em VISOR_SENHA ou perguntada) ou de
+  --gravador NOME no cofre (senha-mestra em VISOR_COFRE_SENHA). A senha
+  nunca vai em opção de linha de comando. Quase todos aceitam --json.
+
+  visor descobrir [--rede 192.168.1.0/24] [--json] [--espera D] [--paralelo N]
+      Sem --rede, procura aparelhos ONVIF por multicast; com --rede, varre
+      a(s) rede(s) atrás de gravadores (portas abertas, modelo no realm).
+
+  visor identificar [opções] [ENDEREÇO]
+      Modelo, firmware, série, MAC, relógio, câmeras e capacidades.
+  visor canais [opções] [ENDEREÇO]
+      Lista o número e o nome de cada câmera.
+  visor gravacoes [--canal N] [--de 24h] [--ate ...] [--json] [opções] [ENDEREÇO]
+      Lista as gravações do período (início, duração, caminho).
+  visor alertas [--canal N] [--de 24h] [--ate ...] [--json] [opções] [ENDEREÇO]
+      Como gravacoes, mas só as disparadas por alarme (com o evento).
+  visor baixar --caminho CAMINHO [-o arquivo.dav] [opções] [ENDEREÇO]
+      Baixa um trecho (o campo "caminho" da listagem) para um .dav.
+  visor foto [--canal N] [-o foto.jpg] [opções] [ENDEREÇO]
+      Salva uma foto (snapshot) da câmera.
+  visor ptz --mover cima|baixo|esquerda|direita|zoom+|... [--canal N]
+            [--velocidade 1-8] [--duracao 500ms] [opções] [ENDEREÇO]
+      Move a câmera (PTZ) por um tempo e para.
+  visor config ler --grupo GRUPO [--json] [opções] [ENDEREÇO]
+      Lê um grupo de configuração (senhas são ocultadas).
+  visor config gravar CHAVE=VALOR... [opções] [ENDEREÇO]
+      Grava chaves de configuração (não grava campos de senha).
+  visor hora [--acertar] [--json] [opções] [ENDEREÇO]
+      Mostra (ou acerta) o relógio do gravador.
+  visor reiniciar --confirmar [opções] [ENDEREÇO]
+      Reinicia o gravador.
+
+  Opções comuns de conexão: --gravador NOME | --usuario U, --porta-http N,
+  --porta-rtsp N, --https, --cofre ARQUIVO.
+
   visor versao
 
 Nada é enviado para fora do computador. Licença GPL-3.0.
@@ -93,6 +129,28 @@ func rodar(args []string, out, errOut io.Writer) int {
 		return cmdAbrir(ctx, args[1:], out, errOut)
 	case "diagnosticar":
 		return cmdDiagnosticar(ctx, args[1:], os.Stdin, out, errOut)
+	case "descobrir":
+		return cmdDescobrir(ctx, args[1:], out, errOut)
+	case "identificar":
+		return cmdIdentificar(ctx, args[1:], os.Stdin, out, errOut)
+	case "canais":
+		return cmdCanais(ctx, args[1:], os.Stdin, out, errOut)
+	case "gravacoes":
+		return cmdGravacoes(ctx, args[1:], os.Stdin, out, errOut, false)
+	case "alertas":
+		return cmdGravacoes(ctx, args[1:], os.Stdin, out, errOut, true)
+	case "baixar":
+		return cmdBaixar(ctx, args[1:], os.Stdin, out, errOut)
+	case "foto":
+		return cmdFoto(ctx, args[1:], os.Stdin, out, errOut)
+	case "ptz":
+		return cmdPTZ(ctx, args[1:], os.Stdin, out, errOut)
+	case "config":
+		return cmdConfig(ctx, args[1:], os.Stdin, out, errOut)
+	case "hora":
+		return cmdHora(ctx, args[1:], os.Stdin, out, errOut)
+	case "reiniciar":
+		return cmdReiniciar(ctx, args[1:], os.Stdin, out, errOut)
 	case "versao", "--versao", "-v":
 		fmt.Fprintf(out, "visor %s\n", versao)
 		return 0
