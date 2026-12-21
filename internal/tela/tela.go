@@ -49,6 +49,9 @@ type Opcoes struct {
 	// CofreAberto, se definido, é um cofre já destrancado para a tela usar de
 	// cara (modo demonstração): entra direto no app, sem pedir a senha-mestra.
 	CofreAberto *cofre.Cofre
+	// RedesLocais, se definido, substitui as redes deste computador mostradas
+	// na tela (modo demonstração: nada da rede real aparece).
+	RedesLocais []string
 	Pronto      func(url string)
 	Log         io.Writer
 }
@@ -96,6 +99,7 @@ type servidor struct {
 	trabalhos sync.WaitGroup
 	ctx       context.Context
 	grav      *parteGravadores
+	redes     []string // redes fixas a mostrar (modo demo); nil = as reais
 	varre     varredura
 	importa   importacao
 }
@@ -175,6 +179,7 @@ func Servir(ctx context.Context, op Opcoes) error {
 	if op.CofreAberto != nil {
 		s.grav.cofre = op.CofreAberto // modo demo: já entra destrancado
 	}
+	s.redes = op.RedesLocais
 	s.grav.gerente = aovivo.Novo(s.grav.resolver)
 	s.grav.gerente.ONVIF = s.reproducaoONVIF
 	defer s.grav.fechar()

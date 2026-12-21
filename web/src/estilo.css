@@ -2055,8 +2055,9 @@ button.arvore-expandir:hover:not(:disabled) {
 button.canal {
   width: 100%;
   display: flex;
+  flex-wrap: wrap; /* sem espaço, as tecnologias descem para a linha de baixo */
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   text-align: left;
   background: transparent;
   border: none;
@@ -2069,7 +2070,7 @@ button.canal {
 }
 
 .canal-nome {
-  flex: 1;
+  flex: 1 1 9em;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

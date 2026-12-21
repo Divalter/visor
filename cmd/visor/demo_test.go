@@ -50,6 +50,9 @@ func TestPrepararDemo(t *testing.T) {
 		res.Body.Close()
 	}
 
+	if len(op.RedesLocais) == 0 {
+		t.Fatal("as redes reais do computador apareceriam na tela")
+	}
 	// Nenhum dado real: só IPs de loopback e nomes fictícios combinados.
 	if gs[0].Nome == "" || !strings.HasPrefix(gs[0].Endereco, "127.") {
 		t.Fatalf("esperava dados fictícios em loopback: %+v", gs[0])

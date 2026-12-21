@@ -65,6 +65,7 @@ func (g *Gravador) conexaoRTSP(c net.Conn) {
 	}()
 	defer c.Close()
 	reproducao := false
+	quadros := g.Quadros
 	r := textproto.NewReader(bufio.NewReader(c))
 	var escrita sync.Mutex
 	escrever := func(b []byte) error {
@@ -125,7 +126,8 @@ func (g *Gravador) conexaoRTSP(c net.Conn) {
 			g.registrar(&g.Pedidos, "RTSP "+uri)
 			// Reprodução: a da API ou a do ONVIF (Require: onvif-replay).
 			reproducao = strings.Contains(uri, "/cam/playback") || cab.Get("Require") == "onvif-replay"
-			responder("200 OK", "Content-Type: application/sdp\r\nContent-Base: "+uri+"/\r\n", g.sdp())
+			quadros = g.quadrosDe(uri)
+			responder("200 OK", "Content-Type: application/sdp\r\nContent-Base: "+uri+"/\r\n", g.sdp(quadros))
 		case "SETUP":
 			responder("200 OK", "Transport: RTP/AVP/TCP;unicast;interleaved=0-1\r\nSession: 7788;timeout=60\r\n", "")
 		case "PLAY":
@@ -140,7 +142,7 @@ func (g *Gravador) conexaoRTSP(c net.Conn) {
 				g.mu.Unlock()
 				go func(umaVez bool) {
 					// Gravação toca uma vez e o gravador fecha a conexão.
-					if g.transmitir(escrever, parar, umaVez) {
+					if g.transmitir(quadros, escrever, parar, umaVez) {
 						c.Close()
 					}
 				}(reproducao)
@@ -156,9 +158,26 @@ func (g *Gravador) conexaoRTSP(c net.Conn) {
 	}
 }
 
-func (g *Gravador) sdp() string {
+// quadrosDe escolhe o vídeo do canal pedido no endereço (channel=N).
+func (g *Gravador) quadrosDe(uri string) []Quadro {
+	if i := strings.Index(uri, "channel="); i >= 0 {
+		n := 0
+		for _, c := range uri[i+len("channel="):] {
+			if c < '0' || c > '9' {
+				break
+			}
+			n = n*10 + int(c-'0')
+		}
+		if qs := g.QuadrosCanal[n]; len(qs) > 0 {
+			return qs
+		}
+	}
+	return g.Quadros
+}
+
+func (g *Gravador) sdp(quadros []Quadro) string {
 	var vps, sps, pps []byte
-	for _, q := range g.Quadros {
+	for _, q := range quadros {
 		for _, n := range q.NALs {
 			t := h26x.TipoNAL(g.Codec, n)
 			switch {
@@ -187,7 +206,7 @@ func (g *Gravador) sdp() string {
 
 // transmitir manda os quadros em laço (ou uma vez só), no ritmo dos tempos
 // deles. Devolve true se acabou por ter tocado tudo uma vez.
-func (g *Gravador) transmitir(escrever func([]byte) error, parar chan struct{}, umaVez bool) bool {
+func (g *Gravador) transmitir(quadros []Quadro, escrever func([]byte) error, parar chan struct{}, umaVez bool) bool {
 	seq := uint16(40000)
 	base := uint32(3_000_000_000)
 	ritmo := g.Ritmo
@@ -197,8 +216,8 @@ func (g *Gravador) transmitir(escrever func([]byte) error, parar chan struct{}, 
 	inicio := time.Now()
 	var desloc int64 // ms acumulados das voltas anteriores
 	for volta := 0; ; volta++ {
-		for i, q := range g.Quadros {
-			ms := desloc + q.Ms - g.Quadros[0].Ms
+		for i, q := range quadros {
+			ms := desloc + q.Ms - quadros[0].Ms
 			alvo := inicio.Add(time.Duration(float64(ms)/ritmo) * time.Millisecond)
 			select {
 			case <-parar:
@@ -225,7 +244,7 @@ func (g *Gravador) transmitir(escrever func([]byte) error, parar chan struct{}, 
 					return false
 				}
 			}
-			if i == len(g.Quadros)-1 {
+			if i == len(quadros)-1 {
 				desloc = ms + 40
 			}
 		}

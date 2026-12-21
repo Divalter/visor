@@ -21,6 +21,16 @@ mandar nada para fora do computador.
 > isso, continua valendo o programa do fabricante (ver
 > [ADR 0001](docs/decisoes/0001-sala-limpa-e-escopo.md)).
 
+## Telas
+
+![Ao vivo: mosaico 3×3 com câmeras de três gravadores](docs/telas/ao-vivo.webp)
+
+| | |
+|---|---|
+| **Gravadores** — cadastro no cofre cifrado e situação de cada um<br>![Gravadores](docs/telas/gravadores.webp) | **Gravações** — linha do tempo de até 4 câmeras, para assistir ou baixar<br>![Gravações](docs/telas/gravacoes.webp) |
+| **Câmera** — ao vivo com PTZ, foto e gravação neste computador<br>![Câmera em foco com PTZ](docs/telas/camera.webp) | **Alertas** — gravações disparadas por movimento ou obstrução<br>![Alertas](docs/telas/alertas.webp) |
+| **Informações** — o que o aparelho diz de si e das câmeras<br>![Informações](docs/telas/informacoes.webp) | Tudo aqui é **fictício**: as telas vêm do modo demonstração (`visor abrir --demo`), com gravadores inventados e cenas desenhadas por código. Nenhuma câmera real aparece. |
+
 ## Baixar
 
 Binário pronto (um arquivo só, sem instalar nada), na página de versões:
@@ -92,9 +102,9 @@ antes.
 - Ctrl+C no terminal;
 - ou ela desliga sozinha depois de 30 min sem uso.
 
-**Demonstração:** `visor abrir --demo` sobe gravadores fictícios (vídeo
-sintético, gravações e alertas inventados) e já entra no app, sem cadastrar
-nada. Serve para conhecer a interface ou tirar capturas de tela sem expor
+**Demonstração:** `visor abrir --demo` sobe gravadores fictícios (câmeras
+com cenas desenhadas por código, gravações e alertas inventados) e já entra
+no app, sem cadastrar nada. Serve para conhecer a interface ou tirar capturas de tela sem expor
 nada real — tudo roda em `127.0.0.1` e some ao fechar.
 
 ## Gravadores

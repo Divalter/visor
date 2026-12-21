@@ -41,6 +41,8 @@ type Trecho struct {
 	Caminho string
 	Dados   []byte
 	Evento  string // código do alarme que gravou o trecho (vazio = gravação comum)
+	// Tamanho anunciado na busca (0 = o de Dados).
+	Tamanho int64
 }
 
 // Gravador fictício.
@@ -54,10 +56,17 @@ type Gravador struct {
 	Firmware   string // como vem do aparelho: "2.800.0,build:2022-01-10"
 	Hardware   string
 	Canais     []string // nomes; canal 1 = Canais[0]
-	Relogio    func() time.Time
-	Codec      h26x.Codec
-	Quadros    []Quadro // o vídeo de todos os canais
-	Trechos    []Trecho
+	// Serie é o número de série ("" = FALSO0001). CamerasIP, se preenchido,
+	// é a resposta de getCameraAll no lugar da câmera única dos testes.
+	Serie     string
+	CamerasIP string
+	Relogio   func() time.Time
+	Codec     h26x.Codec
+	Quadros   []Quadro // o vídeo de todos os canais
+	// QuadrosCanal troca o vídeo de um canal (1 = primeiro); os demais
+	// seguem com Quadros.
+	QuadrosCanal map[int][]Quadro
+	Trechos      []Trecho
 	// Ritmo multiplica a velocidade do vídeo (1 = tempo real).
 	Ritmo float64
 	// SemAutoridade lista pedidos ("magicBox.cgi?action=getDeviceType") que
@@ -179,7 +188,7 @@ func (g *Gravador) HTTP() http.Handler {
 			case "getDeviceType":
 				texto("type=" + g.Modelo + "\r\n")
 			case "getSystemInfo":
-				texto("deviceType=" + g.Modelo + "\r\nserialNumber=FALSO0001\r\n")
+				texto("deviceType=" + g.Modelo + "\r\nserialNumber=" + g.serie() + "\r\n")
 			case "reboot":
 				g.mu.Lock()
 				g.Reinicios++
@@ -194,7 +203,7 @@ func (g *Gravador) HTTP() http.Handler {
 			case "getHardwareVersion":
 				texto("version=" + g.Hardware + "\r\n")
 			case "getSerialNo":
-				texto("sn=FALSO0001\r\n")
+				texto("sn=" + g.serie() + "\r\n")
 			}
 		case "/cgi-bin/configManager.cgi":
 			g.config(w, r)
@@ -225,6 +234,10 @@ func (g *Gravador) HTTP() http.Handler {
 		case "/cgi-bin/LogicDeviceManager.cgi":
 			switch q.Get("action") {
 			case "getCameraAll":
+				if g.CamerasIP != "" {
+					texto(g.CamerasIP)
+					return
+				}
 				// Chave=valor, como o firmware real; uma câmera com senha em
 				// texto puro (o diagnóstico tem que mascará-la).
 				texto("camera[0].UniqueChannel=0\r\ncamera[0].Enable=true\r\ncamera[0].Type=Remote\r\n" +
@@ -248,6 +261,13 @@ func (g *Gravador) HTTP() http.Handler {
 			http.NotFound(w, r)
 		}
 	})
+}
+
+func (g *Gravador) serie() string {
+	if g.Serie != "" {
+		return g.Serie
+	}
+	return "FALSO0001"
 }
 
 func (g *Gravador) agora() time.Time {
@@ -312,8 +332,12 @@ func (g *Gravador) busca(w http.ResponseWriter, q map[string][]string) {
 		fim := min(b.pos+n, len(b.achados))
 		fmt.Fprintf(w, "found=%d\r\n", fim-b.pos)
 		for i, t := range b.achados[b.pos:fim] {
+			tam := t.Tamanho
+			if tam == 0 {
+				tam = int64(len(t.Dados))
+			}
 			fmt.Fprintf(w, "items[%d].Channel=%d\r\nitems[%d].StartTime=%s\r\nitems[%d].EndTime=%s\r\nitems[%d].FilePath=%s\r\nitems[%d].Length=%d\r\nitems[%d].Type=dav\r\n",
-				i, t.Canal-1, i, t.Inicio.Format("2006-01-02 15:04:05"), i, t.Fim.Format("2006-01-02 15:04:05"), i, t.Caminho, i, len(t.Dados), i)
+				i, t.Canal-1, i, t.Inicio.Format("2006-01-02 15:04:05"), i, t.Fim.Format("2006-01-02 15:04:05"), i, t.Caminho, i, tam, i)
 			if t.Evento != "" {
 				fmt.Fprintf(w, "items[%d].Events[0]=%s\r\n", i, t.Evento)
 			}

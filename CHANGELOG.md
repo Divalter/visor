@@ -3,10 +3,16 @@
 ## Próxima versão
 
 - **Modo demonstração (`visor abrir --demo`):** sobe gravadores fictícios
-  (Matriz, Loja Centro, Depósito) com vídeo sintético, gravações e alertas, e
-  já entra no app com um cofre temporário destrancado. Serve para tirar prints
-  da interface sem expor nada real (IPs, nomes, câmeras, senhas) — tudo roda em
+  (Matriz, Loja Centro, Depósito) e já entra no app com um cofre temporário
+  destrancado. Cada câmera mostra uma cena desenhada por código (entrada,
+  estacionamento, caixas, estoque, doca…) em H.264 de verdade, com gravações
+  e alertas inventados. Serve para conhecer a interface ou tirar prints sem
+  expor nada real (IPs, redes, nomes, câmeras, senhas) — tudo roda em
   `127.0.0.1` e é apagado ao sair. ADR 0024.
+- **README:** seção **Telas**, com capturas da interface tiradas do modo
+  demonstração (`docs/telas/`).
+- **Lista de câmeras:** quando não cabem na linha, os ícones de tecnologias
+  descem para baixo do nome em vez de cortá-lo.
 
 ## 0.17.0 (2026-12-19)
 

@@ -83,6 +83,10 @@ type achadoVarredura struct {
 // handleRedesLocais lista as redes IPv4 das interfaces deste computador,
 // para sugerir o que varrer.
 func (s *servidor) handleRedesLocais(w http.ResponseWriter, r *http.Request) {
+	if s.redes != nil {
+		escreverJSON(w, http.StatusOK, map[string]any{"redes": s.redes})
+		return
+	}
 	redes := []string{}
 	ifs, _ := net.Interfaces()
 	for _, i := range ifs {
