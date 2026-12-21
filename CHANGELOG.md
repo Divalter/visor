@@ -1,6 +1,6 @@
 # Mudanças
 
-## Próxima versão
+## 0.18.0 (2026-12-21)
 
 - **Modo demonstração (`visor abrir --demo`):** sobe gravadores fictícios
   (Matriz, Loja Centro, Depósito) e já entra no app com um cofre temporário
